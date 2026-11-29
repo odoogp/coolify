@@ -35,6 +35,21 @@
             </div>
 
             @if ($currentState === 'getodoo-welcome')
+                {{-- data-mission-celebrate: the scene fires the arrival fireworks once per session. --}}
+                <div class="auth-boarding-arrival" data-mission-celebrate>
+                    <span class="auth-boarding-arrival-check" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"
+                            stroke-linecap="round" stroke-linejoin="round">
+                            <path d="m5 12.5 4.5 4.5L19 7.5" />
+                        </svg>
+                    </span>
+                    <span class="min-w-0">
+                        <b>{{ __('Your plan is active') }}</b>
+                        @if (filled($getOdooPlanName))
+                            <span class="block truncate">{{ __('Plan :name', ['name' => $getOdooPlanName]) }}</span>
+                        @endif
+                    </span>
+                </div>
                 <ul class="auth-boarding-plan">
                     <li>
                         <span class="auth-boarding-plan-num">1</span>

@@ -77,6 +77,149 @@ const store = {
 /**
  * @param {HTMLElement} shell
  */
+/**
+ * Arrival celebration for the plan onboarding welcome: fireworks drawn in the
+ * free sky beside the card, over the photo and under the card. ~4 s, then gone.
+ */
+const CELEBRATE_KEY = 'gc-celebrated';
+
+function launchFireworks(shell, card) {
+    const host = shell.querySelector('[data-auth-mission]');
+    if (! host) {
+        return;
+    }
+    const canvas = document.createElement('canvas');
+    canvas.className = 'auth-mission-fireworks';
+    host.appendChild(canvas);
+    const ctx = canvas.getContext('2d');
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    canvas.width = Math.round(vw * dpr);
+    canvas.height = Math.round(vh * dpr);
+    ctx.scale(dpr, dpr);
+
+    const rect = card.getBoundingClientRect();
+    const side = shell.dataset.side;
+    const area = side === 'left'
+        ? { x0: Math.min(rect.right + 70, vw * 0.62), x1: vw - 70, y0: vh * 0.12, y1: vh * 0.46 }
+        : side === 'right'
+            ? { x0: 70, x1: Math.max(rect.left - 70, vw * 0.38), y0: vh * 0.12, y1: vh * 0.46 }
+            : { x0: 30, x1: vw - 30, y0: vh * 0.06, y1: vh * 0.22 };
+    const rand = (a, b) => a + Math.random() * (b - a);
+    const palette = ['#38bdf8', '#60a5fa', '#f8fafc', '#ffd166', '#ff7ab8', '#8affc1'];
+    const rockets = [];
+    const sparks = [];
+    const flashes = [];
+    const bursts = [0, 380, 820, 1180, 1640, 2050, 2500, 2950];
+
+    bursts.forEach((delay) => {
+        setTimeout(() => {
+            const tx = rand(area.x0, area.x1);
+            rockets.push({
+                x0: tx + rand(-40, 40), y0: vh + 10, tx, ty: rand(area.y0, area.y1),
+                t: 0, dur: rand(620, 820), color: palette[Math.floor(Math.random() * palette.length)],
+            });
+        }, delay);
+    });
+
+    function burst(x, y, color) {
+        const count = Math.round(rand(80, 110));
+        const power = rand(4.2, 6);
+        for (let i = 0; i < count; i++) {
+            const angle = (Math.PI * 2 * i) / count + rand(-0.06, 0.06);
+            const speed = power * rand(0.55, 1);
+            sparks.push({
+                x, y, px: x, py: y,
+                vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+                life: 1, decay: rand(0.008, 0.013),
+                color: Math.random() < 0.2 ? '#ffffff' : color,
+            });
+        }
+        flashes.push({ x, y, life: 1, color });
+    }
+
+    let last = performance.now();
+    const ends = performance.now() + bursts[bursts.length - 1] + 3200;
+
+    function tick(now) {
+        const dt = Math.min(48, now - last) / 16.7;
+        last = now;
+        ctx.clearRect(0, 0, vw, vh);
+        ctx.globalCompositeOperation = 'lighter';
+
+        for (let i = rockets.length - 1; i >= 0; i--) {
+            const r = rockets[i];
+            r.t += dt * 16.7;
+            const k = Math.min(1, r.t / r.dur);
+            const e = 1 - Math.pow(1 - k, 3);
+            const x = r.x0 + (r.tx - r.x0) * e;
+            const y = r.y0 + (r.ty - r.y0) * e;
+            const trail = ctx.createLinearGradient(x, y, x, y + 46);
+            trail.addColorStop(0, 'rgba(255,240,210,0.9)');
+            trail.addColorStop(1, 'rgba(255,240,210,0)');
+            ctx.strokeStyle = trail;
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(x, y);
+            ctx.lineTo(x - (r.tx - r.x0) * 0.04, y + 46);
+            ctx.stroke();
+            if (k >= 1) {
+                burst(r.tx, r.ty, r.color);
+                rockets.splice(i, 1);
+            }
+        }
+
+        for (let i = flashes.length - 1; i >= 0; i--) {
+            const f = flashes[i];
+            const glow = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, 180);
+            glow.addColorStop(0, `rgba(255,255,255,${0.5 * f.life})`);
+            glow.addColorStop(1, 'rgba(255,255,255,0)');
+            ctx.fillStyle = glow;
+            ctx.fillRect(f.x - 180, f.y - 180, 360, 360);
+            f.life -= 0.045 * dt;
+            if (f.life <= 0) {
+                flashes.splice(i, 1);
+            }
+        }
+
+        ctx.lineCap = 'round';
+        for (let i = sparks.length - 1; i >= 0; i--) {
+            const p = sparks[i];
+            p.px = p.x;
+            p.py = p.y;
+            p.vx *= Math.pow(0.975, dt);
+            p.vy = p.vy * Math.pow(0.975, dt) + 0.045 * dt;
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+            p.life -= p.decay * dt;
+            if (p.life <= 0) {
+                sparks.splice(i, 1);
+                continue;
+            }
+            ctx.globalAlpha = Math.min(1, p.life * 1.4);
+            ctx.strokeStyle = p.color;
+            ctx.lineWidth = 1.6 + p.life * 2;
+            ctx.beginPath();
+            ctx.moveTo(p.px - p.vx * 3, p.py - p.vy * 3);
+            ctx.lineTo(p.x, p.y);
+            ctx.stroke();
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, 0.8 + p.life * 1.2, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        if (now < ends || rockets.length || sparks.length) {
+            requestAnimationFrame(tick);
+        } else {
+            canvas.remove();
+        }
+    }
+    requestAnimationFrame(tick);
+}
+
 function mountMission(shell) {
     if (shell.dataset.missionBound === '1') {
         return;
@@ -422,6 +565,12 @@ function mountMission(shell) {
             setTimeout(showCard, 180);
         }
         store.remove(SHOT_KEY);
+
+        // Plan onboarding welcome: once per session, the arrival is celebrated.
+        if (scene === 'boarding-welcome' && shell.querySelector('[data-mission-celebrate]') && ! store.get(CELEBRATE_KEY)) {
+            store.set(CELEBRATE_KEY, '1');
+            setTimeout(() => launchFireworks(shell, card), 700);
+        }
     }
 
     /* Leaving: links glide out, forms remember the shot. */

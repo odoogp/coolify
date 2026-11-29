@@ -993,3 +993,73 @@ html body .auth-shell.auth-shell-mission .listbox-option[aria-selected='true'] {
     background: rgb(255 255 255 / 0.08);
     color: var(--mission-text);
 }
+
+/* Arrival: fireworks canvas (auth-mission.js launchFireworks) and the "plan active" badge. */
+.auth-mission-fireworks {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+
+.auth-shell-mission .auth-boarding-arrival {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    border: 1px solid rgb(138 255 193 / 0.3);
+    border-radius: 14px;
+    background: linear-gradient(135deg, rgb(18 163 106 / 0.22), rgb(56 189 248 / 0.1));
+    font-size: 13px;
+    color: var(--mission-text-2);
+}
+
+.auth-shell-mission .auth-boarding-arrival b {
+    display: block;
+    font-size: 15px;
+    font-weight: 650;
+    color: var(--mission-text);
+}
+
+.auth-shell-mission .auth-boarding-arrival-check {
+    display: inline-flex;
+    width: 34px;
+    height: 34px;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    background: #12a36a;
+    color: #fff;
+    box-shadow: 0 0 0 6px rgb(18 163 106 / 0.18), 0 0 24px rgb(138 255 193 / 0.45);
+}
+
+.auth-shell-mission .auth-boarding-arrival-check svg {
+    width: 18px;
+    height: 18px;
+    stroke-dasharray: 24;
+}
+
+.auth-shell-mission .auth-card.is-in .auth-boarding-arrival-check {
+    animation: auth-mission-arrival-pop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) 0.35s both;
+}
+
+.auth-shell-mission .auth-card.is-in .auth-boarding-arrival-check svg {
+    animation: auth-mission-arrival-draw 0.5s ease-out 0.75s both;
+}
+
+@keyframes auth-mission-arrival-pop {
+    from { transform: scale(0.4); opacity: 0; }
+    to { transform: none; opacity: 1; }
+}
+
+@keyframes auth-mission-arrival-draw {
+    from { stroke-dashoffset: 24; }
+    to { stroke-dashoffset: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .auth-shell-mission .auth-card.is-in .auth-boarding-arrival-check,
+    .auth-shell-mission .auth-card.is-in .auth-boarding-arrival-check svg { animation: none; }
+}

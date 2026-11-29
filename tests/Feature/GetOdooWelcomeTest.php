@@ -165,3 +165,17 @@ it('moves the camera to a new shot on every step', function () {
         ->assertSee('data-scene="boarding-team"', false)
         ->assertSee('Continue without inviting');
 });
+
+it('celebrates the arrival with the active plan on the welcome step', function () {
+    $js = file_get_contents(resource_path('js/auth-mission.js'));
+
+    Livewire::test(Index::class)
+        ->assertSee('data-mission-celebrate', false)
+        ->assertSee('Your plan is active')
+        ->assertSee('Plan Welcome plan')
+        ->call('startGetOdooProject')
+        ->assertDontSee('data-mission-celebrate', false);
+
+    expect($js)->toContain('function launchFireworks(shell, card)')
+        ->toContain("scene === 'boarding-welcome' && shell.querySelector('[data-mission-celebrate]')");
+});

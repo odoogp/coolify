@@ -5263,5 +5263,7 @@
     "Continue without inviting": "Continuar sin invitar",
     "Do it later and open my project": "Hacerlo después y abrir mi proyecto",
     "Your plan runs your apps on the servers we prepared for you. An advisor can add more if you need them.": "Tu plan corre tus apps en los servidores que preparamos para ti. Un asesor puede agregar más si los necesitas.",
-    "Open my project": "Abrir mi proyecto"
+    "Open my project": "Abrir mi proyecto",
+    "Your plan is active": "¡Tu plan está activo!",
+    "Plan :name": "Plan :name"
 }

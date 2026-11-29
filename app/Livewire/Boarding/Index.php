@@ -801,6 +801,7 @@ class Index extends Component
             'getOdooBoarding' => $getOdooBoarding,
             'canAddServers' => (bool) auth()->user()?->canAddServers(),
             'canLaunchOnInstanceServer' => (bool) auth()->user()?->canLaunchOnInstanceServer(),
+            'getOdooPlanName' => $getOdooBoarding ? currentTeam()?->getodooPlan?->name : null,
             'getOdooScene' => match ($this->currentState) {
                 'getodoo-project' => 'boarding-project',
                 'getodoo-invite' => 'boarding-team',
