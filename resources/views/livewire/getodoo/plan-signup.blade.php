@@ -72,8 +72,8 @@
 
         <div class="auth-plan-account">
             <div>
-                <h2 class="text-base font-semibold">{{ __('Admin account') }}</h2>
-                <p class="mt-1 text-[13px] leading-5 text-neutral-500 dark:text-fg-dim">
+                <h2 class="auth-plan-account-title text-base font-semibold">{{ __('Admin account') }}</h2>
+                <p class="auth-plan-copy mt-1 text-[13px] leading-5 text-neutral-500 dark:text-fg-dim">
                     {{ __('This account manages the package.') }}
                 </p>
             </div>
@@ -129,12 +129,12 @@
                     </div>
 
                     <div>
-                        <label class="flex items-start gap-2 text-[13px] leading-5 text-neutral-700 dark:text-fg">
+                        <label class="auth-terms flex items-start gap-2 text-[13px] leading-5 text-neutral-700 dark:text-fg">
                             <input type="checkbox" class="mt-0.5 rounded" wire:model="acceptedTerms">
                             <span>
                                 {{ __('I have read and accept the') }}
                                 <a href="{{ route('getodoo.terms') }}" target="_blank" rel="noopener noreferrer"
-                                    class="font-medium text-coollabs underline decoration-coollabs/30 underline-offset-2 hover:decoration-coollabs dark:text-warning dark:decoration-warning/30 dark:hover:decoration-warning">
+                                    class="auth-text-link font-medium text-coollabs underline decoration-coollabs/30 underline-offset-2 hover:decoration-coollabs dark:text-warning dark:decoration-warning/30 dark:hover:decoration-warning">
                                     {{ __('terms and conditions') }}
                                 </a>.
                             </span>
@@ -146,10 +146,10 @@
 
                     @if ($quote['amount'] > 0)
                         <fieldset class="flex flex-col gap-2">
-                            <legend class="text-[13px] font-medium text-neutral-800 dark:text-fg">{{ __('Payment method') }}</legend>
+                            <legend class="auth-payment-legend text-[13px] font-medium text-neutral-800 dark:text-fg">{{ __('Payment method') }}</legend>
                             <x-getodoo.payment-methods :gateways="$gateways ?? []" model="gateway" />
                             @if (in_array('transfer', $gateways ?? [], true) && filled($bankTransfer))
-                                <p class="whitespace-pre-wrap text-[13px] text-neutral-700 dark:text-fg">{{ $bankTransfer }}</p>
+                                <p class="auth-payment-note whitespace-pre-wrap text-[13px] text-neutral-700 dark:text-fg">{{ $bankTransfer }}</p>
                             @endif
                             @if (count($gateways ?? []) === 0)
                                 <p class="text-[12px] text-red-600 dark:text-red-400">{{ __('No payment method is ready.') }}</p>
@@ -172,7 +172,7 @@
     @if (! auth()->check())
         <x-slot:footer>
             <span>{{ __('Already have an account?') }}</span>
-            <a href="{{ route('login') }}" class="auth-text-link underline">{{ __('auth.already_registered') }}</a>
+            <a href="{{ route('login') }}" class="auth-text-link underline">{{ __('Sign in') }}</a>
         </x-slot:footer>
     @endif
 </x-auth.shell>

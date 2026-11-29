@@ -16,7 +16,8 @@
     <x-auth.mission :scene="$scene" />
 
     <div class="auth-shell-content">
-        <div @class(['auth-card', 'auth-card-wide' => $wide]) data-mission-card>
+        {{-- wire:ignore.self: Livewire keeps the classes the scene adds (is-in) when it morphs the page. --}}
+        <div @class(['auth-card', 'auth-card-wide' => $wide]) data-mission-card wire:ignore.self>
             <div class="auth-card-heading">
                 <div class="auth-mission-brand-row">
                     <span class="auth-mission-brand">

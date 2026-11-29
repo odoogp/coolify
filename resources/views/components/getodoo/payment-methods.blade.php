@@ -11,11 +11,11 @@
 @endphp
 
 @if ($gateways !== [])
-    <div class="flex flex-col gap-2">
+    <div class="auth-payment-methods flex flex-col gap-2">
         @foreach ($gateways as $gateway)
             @php $tag = $model ? 'label' : 'div'; @endphp
             <{{ $tag }} @class([
-                'group flex items-center gap-3 rounded-xl border border-neutral-200 bg-white px-3 py-2.5 dark:border-white/10 dark:bg-white/[0.03]',
+                'auth-payment-option group flex items-center gap-3 rounded-xl border border-neutral-200 bg-white px-3 py-2.5 dark:border-white/10 dark:bg-white/[0.03]',
                 'cursor-pointer has-[:checked]:border-neutral-900 has-[:checked]:ring-1 has-[:checked]:ring-neutral-900 dark:has-[:checked]:border-white dark:has-[:checked]:ring-white' => $model,
                 'ring-1 ring-neutral-900 dark:ring-white' => ! $model,
             ])>
@@ -30,7 +30,7 @@
                     {{ $gateway === 'wompi' ? 'W' : 'n1' }}
                 </span>
                 <span class="min-w-0 flex-1">
-                    <span class="block text-sm font-semibold tracking-tight text-neutral-900 dark:text-fg">
+                    <span class="auth-payment-name block text-sm font-semibold tracking-tight text-neutral-900 dark:text-fg">
                         {{ $gateway === 'wompi' ? 'Wompi' : 'n1co' }}
                     </span>
                     <span class="mt-1.5 flex flex-wrap items-center gap-1.5">
@@ -48,7 +48,7 @@
                     </span>
                 </span>
                 @if ($model)
-                    <span class="size-4 shrink-0 rounded-full border border-neutral-300 group-has-[:checked]:border-[5px] group-has-[:checked]:border-neutral-900 dark:border-white/30 dark:group-has-[:checked]:border-white" aria-hidden="true"></span>
+                    <span class="auth-payment-radio size-4 shrink-0 rounded-full border border-neutral-300 group-has-[:checked]:border-[5px] group-has-[:checked]:border-neutral-900 dark:border-white/30 dark:group-has-[:checked]:border-white" aria-hidden="true"></span>
                 @endif
             </{{ $tag }}>
         @endforeach

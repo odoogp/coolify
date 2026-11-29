@@ -52,11 +52,35 @@
     aspect-ratio: 16 / 9;
 }
 
-.auth-mission-plate > img {
+.auth-mission-plate::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: #000 var(--mission-plate-blur, none) center / cover no-repeat;
+    filter: blur(22px) brightness(0.85);
+    transform: scale(1.04);
+}
+
+.auth-mission-plate picture {
+    display: contents;
+}
+
+.auth-mission-plate img {
+    position: relative;
     display: block;
+    opacity: 0;
+    transition: opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1);
     width: 100%;
     height: 100%;
     user-select: none;
+}
+
+.auth-mission-plate.is-loaded img {
+    opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .auth-mission-plate img { transition: none; }
 }
 
 .auth-mission-fx {
@@ -247,6 +271,30 @@
     display: none;
 }
 
+/* Painted before the scripts: the mark is already there and breathes while the photo loads. */
+.auth-mission-aperture[data-boot] {
+    /* If the scripts never arrive, step aside rather than leave a black screen. */
+    animation: auth-mission-boot-failsafe 0.6s ease 8s forwards;
+}
+
+@keyframes auth-mission-boot-failsafe {
+    to { opacity: 0; visibility: hidden; }
+}
+
+.auth-mission-aperture[data-boot] .auth-mission-aperture-mark {
+    animation: auth-mission-mark-in 0.8s cubic-bezier(0.22, 1, 0.36, 1) both, auth-mission-mark-wait 2.4s ease-in-out 0.8s infinite;
+}
+
+@keyframes auth-mission-mark-in {
+    from { opacity: 0; transform: scale(0.9); filter: blur(8px); }
+    to { opacity: 1; transform: none; filter: blur(0); }
+}
+
+@keyframes auth-mission-mark-wait {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.6; }
+}
+
 .auth-mission-aperture-mark {
     display: flex;
     flex-direction: column;
@@ -396,6 +444,7 @@ html body .auth-shell.auth-shell-mission .auth-card.auth-card-wide {
 }
 
 .auth-shell-mission .auth-plan-name,
+.auth-shell-mission .auth-plan-account-title,
 .auth-shell-mission .auth-plan-price {
     color: var(--mission-text);
 }
@@ -542,8 +591,13 @@ html body .auth-shell.auth-shell-mission .auth-card .auth-field-icon:has(> input
 }
 
 html body .auth-shell.auth-shell-mission .auth-card .auth-field-icon:has(> input[type='password'])::before,
-html body .auth-shell.auth-shell-mission .auth-card .auth-field-icon:has(> input[type='text'])::before {
+html body .auth-shell.auth-shell-mission .auth-card .auth-field-icon:has(> input[type='text'][id*='password'])::before {
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' stroke='%23ebebf5' stroke-opacity='.55' stroke-width='1.6' viewBox='0 0 24 24'%3E%3Crect x='5' y='11' width='14' height='9' rx='2'/%3E%3Cpath d='M8 11V8a4 4 0 0 1 8 0v3'/%3E%3C/svg%3E");
+}
+
+/* Name and organization fields: a person, not a padlock. */
+html body .auth-shell.auth-shell-mission .auth-card .auth-field-icon:has(> input[type='text']:not([id*='password']))::before {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' stroke='%23ebebf5' stroke-opacity='.55' stroke-width='1.6' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='8' r='4'/%3E%3Cpath d='M4 20a8 8 0 0 1 16 0'/%3E%3C/svg%3E");
 }
 
 html body .auth-shell.auth-shell-mission .password-toggle {
@@ -736,4 +790,206 @@ html.gc-enter body {
         animation-duration: 0.2s;
         animation-delay: 0s;
     }
+}
+
+/* ── Plan signup: payment methods and terms on glass ── */
+html body .auth-shell.auth-shell-mission .auth-payment-legend {
+    margin-bottom: 2px;
+    color: var(--mission-text);
+}
+
+html body .auth-shell.auth-shell-mission .auth-payment-option {
+    border-color: var(--mission-field-edge);
+    background: var(--mission-field);
+    color: var(--mission-text);
+    transition: border-color 0.25s, background-color 0.25s, box-shadow 0.25s;
+}
+
+html body .auth-shell.auth-shell-mission .auth-payment-option:hover {
+    background: rgb(255 255 255 / 0.08);
+}
+
+html body .auth-shell.auth-shell-mission .auth-payment-option:has(:checked) {
+    border-color: rgb(56 189 248 / 0.7);
+    background: rgb(37 99 235 / 0.16);
+    box-shadow: 0 0 0 1px rgb(56 189 248 / 0.7);
+}
+
+html body .auth-shell.auth-shell-mission .auth-payment-option:has(:focus-visible) {
+    outline: 2px solid #38bdf8;
+    outline-offset: 2px;
+}
+
+html body .auth-shell.auth-shell-mission .auth-payment-name {
+    color: var(--mission-text);
+}
+
+html body .auth-shell.auth-shell-mission .auth-payment-radio {
+    border-color: rgb(255 255 255 / 0.3);
+}
+
+html body .auth-shell.auth-shell-mission .auth-payment-option:has(:checked) .auth-payment-radio {
+    border-width: 5px;
+    border-color: #38bdf8;
+}
+
+html body .auth-shell.auth-shell-mission .auth-payment-note,
+html body .auth-shell.auth-shell-mission .auth-terms {
+    color: var(--mission-text-2);
+}
+
+html body .auth-shell.auth-shell-mission .auth-terms input[type='checkbox'] {
+    border-color: rgb(255 255 255 / 0.3);
+    background-color: var(--mission-field);
+}
+
+html body .auth-shell.auth-shell-mission .auth-terms input[type='checkbox']:checked {
+    border-color: #2563eb;
+    background-color: #2563eb;
+}
+
+/* Wide card: keep the caption off the launch plume. */
+.auth-shell-mission:has(.auth-card-wide):not([data-side='bottom']) .auth-mission-caption {
+    top: calc(20px + env(safe-area-inset-top));
+    bottom: auto;
+}
+
+/* ── Plan onboarding (boarding-* scenes) ───────────── */
+.auth-shell-mission .auth-boarding-progress-label {
+    margin: 0 0 8px;
+    font-size: 12px;
+    letter-spacing: 0.02em;
+    color: var(--mission-text-3);
+}
+
+.auth-shell-mission .auth-boarding-progress-label b {
+    font-weight: 600;
+    color: var(--mission-text);
+}
+
+.auth-shell-mission .auth-boarding-progress-bar {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.auth-shell-mission .auth-boarding-progress-bar li {
+    height: 4px;
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.12);
+    transition: background-color 0.5s var(--mission-ease-out), box-shadow 0.5s var(--mission-ease-out);
+}
+
+.auth-shell-mission .auth-boarding-progress-bar li.is-done {
+    background: #38bdf8;
+}
+
+.auth-shell-mission .auth-boarding-progress-bar li.is-current {
+    background: linear-gradient(90deg, #38bdf8, #2563eb);
+    box-shadow: 0 0 12px rgb(56 189 248 / 0.55);
+}
+
+.auth-shell-mission .auth-boarding-plan {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.auth-shell-mission .auth-boarding-plan li {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    border: 1px solid var(--mission-field-edge);
+    border-radius: 14px;
+    background: var(--mission-field);
+    font-size: 13px;
+    line-height: 1.35;
+    color: var(--mission-text-2);
+}
+
+.auth-shell-mission .auth-boarding-plan b {
+    display: block;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--mission-text);
+}
+
+.auth-shell-mission .auth-boarding-plan-num {
+    display: inline-flex;
+    width: 28px;
+    height: 28px;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    background: rgb(37 99 235 / 0.22);
+    color: #bfe6ff;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.auth-shell-mission .auth-boarding-list-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--mission-text);
+}
+
+.auth-shell-mission .auth-boarding-person {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 12px;
+    border: 1px solid var(--mission-field-edge);
+    border-radius: 12px;
+    background: var(--mission-field);
+    font-size: 13px;
+    color: var(--mission-text);
+}
+
+.auth-shell-mission .auth-boarding-person-email {
+    color: var(--mission-text-3);
+}
+
+.auth-shell-mission .auth-boarding-person-role {
+    flex: none;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.08);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+/* Select menus (onboarding profile) on glass. */
+html body .auth-shell.auth-shell-mission .listbox-trigger {
+    height: 52px;
+    border-radius: 14px;
+    border: 1px solid var(--mission-field-edge);
+    background: var(--mission-field);
+    color: var(--mission-text);
+    box-shadow: none;
+}
+
+html body .auth-shell.auth-shell-mission .listbox-panel {
+    border: 1px solid var(--mission-edge);
+    background: rgb(16 20 32 / 0.96);
+    color: var(--mission-text);
+    backdrop-filter: blur(18px);
+}
+
+html body .auth-shell.auth-shell-mission .listbox-option {
+    color: var(--mission-text-2);
+}
+
+html body .auth-shell.auth-shell-mission .listbox-option:hover,
+html body .auth-shell.auth-shell-mission .listbox-option[aria-selected='true'] {
+    background: rgb(255 255 255 / 0.08);
+    color: var(--mission-text);
 }

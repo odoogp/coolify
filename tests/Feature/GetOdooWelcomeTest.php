@@ -53,8 +53,8 @@ it('shows the platform name from configuration on the welcome screen', function 
 it('walks a new account from welcome to a project, an invite, and the server step', function () {
     Livewire::test(Index::class)
         ->assertSet('currentState', 'getodoo-welcome')
-        ->assertSee('Continue to create your first project')
-        ->assertSee('getodoo-fireworks')
+        ->assertSee('data-scene="boarding-welcome"', false)
+        ->assertSee('Create your project')
         ->assertDontSee('What you can do')
         ->assertDontSee('animate-spin')
         ->call('startGetOdooProject')
@@ -80,9 +80,10 @@ it('walks a new account from welcome to a project, an invite, and the server ste
         ->assertSee('Ana Lopez')
         ->call('continueToGetOdooServer')
         ->assertSet('currentState', 'getodoo-servers')
-        ->assertSee('This finishes the assistant.')
-        ->assertSee('Thank you for being part of the getcloud.sh team.')
-        ->assertSee('Create a new server')
+        ->assertSee('data-scene="boarding-server"', false)
+        ->assertSee('Where will your apps run?')
+        ->assertSee('Add a server')
+        ->assertSee('Do it later and open my project')
         ->assertDontSee('animate-spin');
 
     $project = Project::query()->where('team_id', $this->team->id)->where('name', 'Acme')->first();
@@ -116,4 +117,51 @@ it('skips the removed product explanation when that step is in the url', functio
         ->test(Index::class)
         ->assertSet('currentState', 'getodoo-project')
         ->assertDontSee('How :product works');
+});
+
+it('ends the assistant inside the project it created instead of an empty dashboard', function () {
+    $component = Livewire::test(Index::class)
+        ->call('startGetOdooProject')
+        ->set('projectName', 'Acme')
+        ->call('createGetOdooProject')
+        ->call('continueToGetOdooServer');
+
+    $project = Project::query()->where('team_id', $this->team->id)->where('name', 'Acme')->firstOrFail();
+
+    $component->call('finishGetOdooBoarding')
+        ->assertRedirect(route('project.show', ['project_uuid' => $project->uuid]));
+
+    expect((bool) $this->team->fresh()->show_boarding)->toBeFalse();
+});
+
+it('still opens the project when the page was reloaded during the assistant', function () {
+    Livewire::test(Index::class)
+        ->call('startGetOdooProject')
+        ->set('projectName', 'Acme')
+        ->call('createGetOdooProject');
+
+    $project = Project::query()->where('team_id', $this->team->id)->where('name', 'Acme')->firstOrFail();
+
+    Livewire::test(Index::class)
+        ->set('currentState', 'getodoo-servers')
+        ->call('finishGetOdooBoarding')
+        ->assertRedirect(route('project.show', ['project_uuid' => $project->uuid]));
+});
+
+it('goes to the dashboard when the assistant is skipped before a project exists', function () {
+    Livewire::test(Index::class)
+        ->call('finishGetOdooBoarding')
+        ->assertRedirect(route('dashboard'));
+});
+
+it('moves the camera to a new shot on every step', function () {
+    Livewire::test(Index::class)
+        ->assertSee('data-scene="boarding-welcome"', false)
+        ->call('startGetOdooProject')
+        ->assertSee('data-scene="boarding-project"', false)
+        ->assertSee('Name your project')
+        ->set('projectName', 'Acme')
+        ->call('createGetOdooProject')
+        ->assertSee('data-scene="boarding-team"', false)
+        ->assertSee('Continue without inviting');
 });

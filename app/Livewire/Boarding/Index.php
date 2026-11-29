@@ -310,8 +310,21 @@ class Index extends Component
         return null;
     }
 
+    /**
+     * The assistant ends inside the project it created, where the first app is launched,
+     * instead of on an empty dashboard.
+     */
     public function finishGetOdooBoarding(): mixed
     {
+        // After a reload mid-assistant the id is gone: fall back to the last project this person created.
+        $project = $this->getOdooProjectId === null
+            ? Project::ownedByCurrentTeam()->where('created_by', auth()->id())->latest('id')->first()
+            : Project::ownedByCurrentTeam()->whereKey($this->getOdooProjectId)->first();
+
+        if ($project instanceof Project) {
+            return $this->skipBoarding(routeName: 'project.show', parameters: ['project_uuid' => $project->uuid]);
+        }
+
         return $this->skipBoarding();
     }
 
@@ -788,11 +801,23 @@ class Index extends Component
             'getOdooBoarding' => $getOdooBoarding,
             'canAddServers' => (bool) auth()->user()?->canAddServers(),
             'canLaunchOnInstanceServer' => (bool) auth()->user()?->canLaunchOnInstanceServer(),
+            'getOdooScene' => match ($this->currentState) {
+                'getodoo-project' => 'boarding-project',
+                'getodoo-invite' => 'boarding-team',
+                'getodoo-servers' => 'boarding-server',
+                default => 'boarding-welcome',
+            },
+            'getOdooShellHeading' => match ($this->currentState) {
+                'getodoo-project' => __('Name your project'),
+                'getodoo-invite' => __('Invite your team'),
+                'getodoo-servers' => __('Where will your apps run?'),
+                default => __('Welcome to :product', ['product' => product_name()]),
+            },
             'getOdooShellDescription' => match ($this->currentState) {
-                'getodoo-welcome' => __('Your account is ready.'),
-                'getodoo-project' => __('Name the project. A production environment is created with it.'),
-                'getodoo-invite' => __('Add each person. The list shows who is already invited.'),
-                'getodoo-servers' => __('Thank you for being part of the :product team.', ['product' => product_name()]),
+                'getodoo-welcome' => __('Your account and your plan are ready. Three short steps and you can launch your first app.'),
+                'getodoo-project' => __('A project groups your apps. It starts with a production environment.'),
+                'getodoo-invite' => __('Add the people who work with you. You can also do this later.'),
+                'getodoo-servers' => __('Connect your own server with one command, or choose another way. You can also do this later.'),
                 default => __('Getting started'),
             },
         ])->layout($getOdooBoarding ? 'layouts.simple' : 'layouts.boarding');

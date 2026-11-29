@@ -26,6 +26,11 @@ const VIEWS = {
     // Artemis I launch plate: the plan payment link and its "waiting for payment" page.
     launch: { focus: [0.62, 0.48], mf: [0.59, 0.4], s: 1.05, ms: 1.2, side: 'left' },
     payment: { focus: [0.586, 0.6], mf: [0.586, 0.52], s: 1.45, ms: 1.5, side: 'left' },
+    // Plan onboarding after the payment: the landing, then one shot per step (Livewire swaps data-scene).
+    'boarding-welcome': { focus: [0.69, 0.44], mf: [0.69, 0.3], s: 1.2, ms: 1.1, side: 'left' },
+    'boarding-project': { focus: [0.5, 0.7], mf: [0.5, 0.62], s: 1.7, ms: 1.5, side: 'left' },
+    'boarding-team': { focus: [0.845, 0.72], mf: [0.845, 0.64], s: 2.1, ms: 1.9, side: 'left' },
+    'boarding-server': { focus: [0.842, 0.406], mf: [0.842, 0.36], s: 2, ms: 1.8, side: 'left' },
 };
 
 const MARGIN = 22;
@@ -78,7 +83,7 @@ function mountMission(shell) {
     }
     shell.dataset.missionBound = '1';
 
-    const scene = VIEWS[shell.dataset.scene] ? shell.dataset.scene : 'login';
+    let scene = VIEWS[shell.dataset.scene] ? shell.dataset.scene : 'login';
     const photo = shell.querySelector('[data-auth-mission]')?.dataset.plate || 'artemis3';
     const occluders = OCCLUDERS_BY_PLATE[photo] || OCCLUDERS_BY_PLATE.artemis3;
     const camera = shell.querySelector('[data-mission-camera]');
@@ -140,9 +145,18 @@ function mountMission(shell) {
         const v = VIEWS[name] || VIEWS.login;
         const f = override.focus || (mobile && v.mf) || v.focus;
         const side = mobile ? 'bottom' : v.side;
-        const ax = side === 'right' ? 0.32 : side === 'left' ? 0.68 : 0.5;
-        const ay = side === 'bottom' ? 0.2 : 0.5;
         let s = override.s ?? (mobile ? v.ms : v.s);
+        let ax = side === 'right' ? 0.32 : side === 'left' ? 0.68 : 0.5;
+        // A wide card (plan payment link) leaves less sky: aim at the middle of what is left.
+        if ((side === 'left' || side === 'right') && card.offsetWidth > vw * 0.4) {
+            const free = side === 'left'
+                ? (card.offsetLeft + card.offsetWidth + vw) / 2
+                : card.offsetLeft / 2;
+            ax = Math.min(0.9, Math.max(0.1, free / vw));
+            // Zoom in until the photo can slide that far without showing its edge.
+            s = Math.max(s, (ax * vw) / (f[0] * W), ((1 - ax) * vw) / ((1 - f[0]) * W));
+        }
+        const ay = side === 'bottom' ? 0.2 : 0.5;
         if (side === 'bottom') {
             // Portrait: zoom just enough that the subject can rise above the sheet.
             s = Math.max(s, (vh * (1 - ay) + MARGIN) / (H * (1 - f[1])));
@@ -338,13 +352,18 @@ function mountMission(shell) {
     }
 
     async function intro(target) {
+        // The inline boot script may already have painted the aperture and the mark.
+        const booted = aperture.hasAttribute('data-boot');
+        aperture.style.animation = 'none';
         aperture.hidden = false;
         aperture.style.setProperty('--mission-r', '0%');
-        mark.animate([
-            { opacity: 0, transform: 'scale(.9)', filter: 'blur(8px)' },
-            { opacity: 1, transform: 'none', filter: 'blur(0)' },
-        ], { duration: 800, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards' });
-        await sleep(1000);
+        if (! booted) {
+            mark.animate([
+                { opacity: 0, transform: 'scale(.9)', filter: 'blur(8px)' },
+                { opacity: 1, transform: 'none', filter: 'blur(0)' },
+            ], { duration: 800, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards' });
+        }
+        await sleep(booted ? Math.max(0, 1000 - performance.now()) : 1000);
         Object.assign(cam, zoomAbout(target, 1.32));
         moveTo(target, 2800, ease.outExpo);
         mark.animate([{ opacity: 1 }, { opacity: 0, transform: 'scale(1.08)', filter: 'blur(6px)' }], { duration: 450, easing: 'ease-in', fill: 'forwards' });
@@ -352,6 +371,8 @@ function mountMission(shell) {
         setTimeout(showCard, 1150);
         await open.finished.catch(() => {});
         aperture.hidden = true;
+        delete aperture.dataset.boot;
+        aperture.style.animation = '';
         open.cancel();
     }
 
@@ -359,10 +380,16 @@ function mountMission(shell) {
         layout();
         card.classList.add('is-hidden');
         const target = targetFor(scene);
+        const photoImg = shell.querySelector('.auth-mission-plate img');
         try {
-            await shell.querySelector('.auth-mission-plate img')?.decode();
+            // Wait for the photo, but never keep the aperture closed for more than a few seconds:
+            // after that the blurred preview shows and the photo fades in when it arrives.
+            await Promise.race([photoImg?.decode(), sleep(aperture?.hasAttribute('data-boot') ? 3500 : 2000)]);
         } catch {
             // Show the scene anyway; the image paints when it arrives.
+        }
+        if (photoImg?.complete && photoImg.naturalWidth) {
+            photoImg.closest('[data-mission-plate]')?.classList.add('is-loaded');
         }
         layout();
         const fresh = targetFor(scene);
@@ -382,11 +409,11 @@ function mountMission(shell) {
             previous = null;
         }
 
-        if (previous && previous.scene !== scene && plateOf(previous.scene) === photo && Date.now() - previous.t < 15000 && VIEWS[previous.scene]) {
+        if (! aperture?.hasAttribute('data-boot') && previous && previous.scene !== scene && plateOf(previous.scene) === photo && Date.now() - previous.t < 15000 && VIEWS[previous.scene]) {
             Object.assign(cam, targetFor(previous.scene));
             moveTo(target, 1500, ease.io);
             setTimeout(showCard, 640);
-        } else if (! store.get(INTRO_KEY)) {
+        } else if (aperture?.hasAttribute('data-boot') || ! store.get(INTRO_KEY)) {
             store.set(INTRO_KEY, '1');
             await intro(target);
         } else {
@@ -512,6 +539,31 @@ function mountMission(shell) {
             store.remove(ENTER_KEY);
         }
     });
+
+    /*
+     * Livewire pages (plan signup, onboarding) morph the shell on every request:
+     * put back what the scene owns, and glide to the new shot when the step changes.
+     */
+    new MutationObserver(() => {
+        if (shell.dataset.missionBound !== '1') {
+            shell.dataset.missionBound = '1';
+        }
+        if (! shell.dataset.side) {
+            shell.dataset.side = sideFor();
+        }
+        const next = shell.dataset.scene;
+        if (next && next !== scene && VIEWS[next]) {
+            scene = next;
+            layout();
+            moveTo(targetFor(scene), reduced ? 0 : 1600, ease.io);
+            if (! reduced) {
+                card.querySelector('.auth-card-body')?.animate([
+                    { opacity: 0, transform: 'translateY(10px)' },
+                    { opacity: 1, transform: 'none' },
+                ], { duration: 420, easing: 'cubic-bezier(.22,1,.36,1)' });
+            }
+        }
+    }).observe(shell, { attributes: true, attributeFilter: ['data-scene', 'data-side', 'data-mission-bound'] });
 
     layout();
     Object.assign(cam, targetFor(scene));

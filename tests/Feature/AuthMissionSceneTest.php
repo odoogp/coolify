@@ -111,7 +111,7 @@ test('the app only hides itself for the sign-in entrance outside auth pages', fu
         ->toContain("ENTER_KEY + '-mark'")
         ->toContain('{ opacity: 0 }, { opacity: 1 }');
 
-    expect($app)->toContain("import { bootAppEnter, bootAuthMission } from './auth-mission.js';");
+    expect($app)->toContain("import { bootAppEnter, bootAppExit, bootAuthMission } from './auth-mission.js';");
 });
 
 test('the NASA plate ships in both sizes with its credit', function () {
@@ -150,4 +150,70 @@ test('the plan payment link and its waiting page use the Artemis I launch plate'
         ->toContain('.auth-shell-mission .auth-plan-package')
         ->and(file_get_contents(resource_path('views/livewire/getodoo/plan-return.blade.php')))->toContain('scene="payment"')
         ->and(file_get_contents(public_path('brand/illustrations/space/README.md')))->toContain('NHQ202211160203');
+});
+
+test('the first paint of a fresh session is the black aperture, not the bare page', function () {
+    $html = $this->get('/login')->assertSuccessful()->getContent();
+    $component = file_get_contents(resource_path('views/components/auth/mission.blade.php'));
+    $css = file_get_contents(resource_path('css/auth-mission.css'));
+    $js = file_get_contents(resource_path('js/auth-mission.js'));
+
+    // An inline script right after the aperture shows it before the bundle loads.
+    expect($html)->toMatch('/data-mission-aperture[^>]*>.*?<\/div>\s*<\/div>\s*(<!--.*?-->\s*)?<script>.*?sessionStorage\.getItem\(\'gc-intro\'\).*?aperture\.hidden = false/s')
+        ->and($css)->toContain('.auth-mission-aperture[data-boot] .auth-mission-aperture-mark')
+        ->toContain('auth-mission-boot-failsafe')
+        ->and($js)->toContain("aperture.hasAttribute('data-boot')")
+        ->toContain('Promise.race([photoImg?.decode()');
+});
+
+test('the plate loads as light AVIF and fades in over a blurred preview', function () {
+    $html = $this->get('/login')->assertSuccessful()->getContent();
+    $css = file_get_contents(resource_path('css/auth-mission.css'));
+
+    expect($html)
+        ->toContain('<source type="image/avif"')
+        ->toContain('mission-hero-1920.avif 1920w')
+        ->toContain('--mission-plate-blur: url(\'data:image/jpeg;base64,')
+        ->toContain("classList.add('is-loaded')")
+        ->and($css)->toContain('.auth-mission-plate.is-loaded img')
+        ->toContain('var(--mission-plate-blur, none)');
+
+    foreach (['mission-hero', 'launch-hero'] as $plate) {
+        expect(public_path("brand/illustrations/space/{$plate}.avif"))->toBeFile()
+            ->and(public_path("brand/illustrations/space/{$plate}-1920.avif"))->toBeFile()
+            ->and(filesize(public_path("brand/illustrations/space/{$plate}-1920.avif")))
+            ->toBeLessThan(filesize(public_path("brand/illustrations/space/{$plate}-1920.jpg")))
+            ->and(filesize(public_path("brand/illustrations/space/{$plate}-blur.jpg")))->toBeLessThan(2048);
+    }
+});
+
+test('livewire pages keep the scene state when they re-render', function () {
+    $shell = file_get_contents(resource_path('views/components/auth/shell.blade.php'));
+    $mission = file_get_contents(resource_path('views/components/auth/mission.blade.php'));
+    $js = file_get_contents(resource_path('js/auth-mission.js'));
+
+    expect($shell)->toContain('data-mission-card wire:ignore.self')
+        ->and($mission)->toContain('data-mission-camera wire:ignore')
+        ->toContain('data-mission-sky wire:ignore')
+        ->toContain('data-mission-aperture wire:ignore')
+        ->and($js)->toContain('new MutationObserver(')
+        ->toContain("attributeFilter: ['data-scene', 'data-side', 'data-mission-bound']")
+        ->toContain("'boarding-welcome'")
+        ->toContain("'boarding-server'");
+});
+
+test('the plan payment link keeps the rocket in view and the payment options on glass', function () {
+    $signup = file_get_contents(resource_path('views/livewire/getodoo/plan-signup.blade.php'));
+    $methods = file_get_contents(resource_path('views/components/getodoo/payment-methods.blade.php'));
+    $css = file_get_contents(resource_path('css/auth-mission.css'));
+    $js = file_get_contents(resource_path('js/auth-mission.js'));
+
+    expect($signup)->toContain('auth-payment-legend')
+        ->toContain('auth-plan-account-title')
+        ->toContain("{{ __('Sign in') }}")
+        ->not->toContain("__('auth.already_registered')")
+        ->and($methods)->toContain('auth-payment-option')
+        ->toContain('auth-payment-radio')
+        ->and($css)->toContain('.auth-shell-mission .auth-payment-option:has(:checked)')
+        ->and($js)->toContain('card.offsetWidth > vw * 0.4');
 });
