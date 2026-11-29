@@ -318,9 +318,9 @@
 
 /* ── Launch plate (Artemis I liftoff, payment link) ── */
 .auth-mission-ignition {
-    left: 58.6%;
-    top: 67.8%;
-    width: 11%;
+    left: 60%;
+    top: 78%;
+    width: 12%;
     aspect-ratio: 1;
     transform: translate(-50%, -50%);
     background: radial-gradient(circle, rgb(255 246 222 / 0.9) 0%, rgb(255 196 120 / 0.55) 18%, rgb(255 140 60 / 0.18) 40%, transparent 66%);
@@ -328,10 +328,10 @@
 }
 
 .auth-mission-plume {
-    left: 57.4%;
-    top: 58%;
-    width: 2.6%;
-    height: 20%;
+    left: 58.7%;
+    top: 72%;
+    width: 2.8%;
+    height: 14%;
     background: linear-gradient(180deg, rgb(255 236 200 / 0.75), rgb(255 190 110 / 0.35) 55%, transparent);
     filter: blur(6px);
     animation: auth-mission-shimmer 0.9s ease-in-out infinite alternate;

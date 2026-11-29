@@ -13,7 +13,7 @@
     $plateUrl = fn (string $suffix, string $ext) => asset('brand/illustrations/space/'.$plateFile.$suffix.'.'.$ext);
     $blurPath = public_path('brand/illustrations/space/'.$plateFile.'-blur.jpg');
     $plateBlur = is_file($blurPath) ? 'data:image/jpeg;base64,'.base64_encode(file_get_contents($blurPath)) : null;
-    $mission = $plate === 'launch' ? 'Artemis I · NASA/Bill Ingalls' : 'Artemis III · NASA';
+    $mission = $plate === 'launch' ? 'Artemis I · NASA/Joel Kowsky' : 'Artemis III · NASA';
     $captions = [
         'login' => __('Lunar surface'),
         'register' => 'Starship HLS',

@@ -24,8 +24,8 @@ const VIEWS = {
     verify: { focus: [0.5, 0.64], mf: [0.5, 0.56], s: 1.75, ms: 1.6, side: 'right' },
     invitation: { focus: [0.25, 0.52], mf: [0.26, 0.44], s: 1.1, ms: 1.05, side: 'right' },
     // Artemis I launch plate: the plan payment link and its "waiting for payment" page.
-    launch: { focus: [0.62, 0.48], mf: [0.59, 0.4], s: 1.05, ms: 1.2, side: 'left' },
-    payment: { focus: [0.586, 0.6], mf: [0.586, 0.52], s: 1.45, ms: 1.5, side: 'left' },
+    launch: { focus: [0.61, 0.36], mf: [0.61, 0.32], s: 1.05, ms: 1.2, side: 'left' },
+    payment: { focus: [0.6, 0.66], mf: [0.6, 0.58], s: 1.45, ms: 1.5, side: 'left' },
     // Plan onboarding after the payment: the landing, then one shot per step (Livewire swaps data-scene).
     'boarding-welcome': { focus: [0.69, 0.44], mf: [0.69, 0.3], s: 1.2, ms: 1.1, side: 'left' },
     'boarding-project': { focus: [0.5, 0.7], mf: [0.5, 0.62], s: 1.7, ms: 1.5, side: 'left' },
@@ -38,7 +38,7 @@ const plateOf = (name) => (['launch', 'payment'].includes(name) ? 'launch' : 'ar
 /** Parts of each photo the stars never draw over (x0, y0, x1, y1 in photo space). */
 const OCCLUDERS_BY_PLATE = {
     artemis3: [[0.63, 0.08, 0.76, 0.8], [0.1, 0.29, 0.36, 1], [0.45, 0.58, 0.56, 0.95]],
-    launch: [[0.56, 0.1, 0.62, 1], [0.14, 0.08, 0.19, 1], [0.47, 0.18, 0.53, 1], [0.8, 0.1, 0.86, 1], [0.64, 0.52, 0.69, 1]],
+    launch: [[0.57, 0.04, 0.65, 0.82], [0.52, 0.06, 0.6, 0.88], [0.43, 0, 0.54, 1], [0.91, 0, 1, 1], [0.65, 0.42, 0.73, 0.84]],
 };
 
 const ease = {

@@ -139,7 +139,7 @@ test('the plan payment link and its waiting page use the Artemis I launch plate'
         ->and($mission)
         ->toContain("in_array(\$scene, ['launch', 'payment'], true) ? 'launch' : 'artemis3'")
         ->toContain('auth-mission-ignition')
-        ->toContain('Artemis I · NASA/Bill Ingalls')
+        ->toContain('Artemis I · NASA/Joel Kowsky')
         ->and($shell)->toContain("'auth-card-wide' => \$wide")
         ->and($script)
         ->toContain('launch: { focus:')
