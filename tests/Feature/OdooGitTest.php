@@ -1460,6 +1460,69 @@ it('creates an odoo addons application so github pushes can sync', function () {
     Queue::assertPushed(SyncOdooAddonsJob::class);
 });
 
+it('queues a github push for an environment that tracks its own repository', function () {
+    $production = $this->project->environments()->where('name', 'production')->firstOrFail();
+    $staging = $this->project->environments()->where('name', '!=', 'production')->firstOrFail();
+    $this->project->odooProfile->update([
+        'github_app_id' => $this->githubApp->id,
+        'repository_id' => 1427635072,
+        'git_repository' => 'Arielmim97/odoogp20',
+    ]);
+    OdooEnvironmentBranch::query()->updateOrCreate(['environment_id' => $production->id], ['git_branch' => 'main']);
+    OdooEnvironmentBranch::query()->updateOrCreate(['environment_id' => $staging->id], [
+        'git_branch' => 'main',
+        'git_repository' => 'Arielmim97/odoogp19_demo',
+        'repository_id' => 555,
+    ]);
+
+    Queue::fake();
+
+    expect(OdooGit::queueBranchUpdate($this->githubApp, 555, 'main'))->toBe(1)
+        ->and($staging->fresh()->odooBranch->status)->toBe('updating')
+        ->and($production->fresh()->odooBranch->status)->not->toBe('updating');
+
+    expect(OdooGit::queueBranchUpdate($this->githubApp, 1427635072, 'main'))->toBe(1)
+        ->and($production->fresh()->odooBranch->status)->toBe('updating');
+    Queue::assertPushed(SyncOdooAddonsJob::class, 2);
+});
+
+it('queues a github push sent by another github app of the same team', function () {
+    $production = $this->project->environments()->where('name', 'production')->firstOrFail();
+    $reconnected = GithubApp::create([
+        'name' => 'Reconnected GitHub',
+        'api_url' => 'https://api.github.com',
+        'html_url' => 'https://github.com',
+        'app_id' => 789,
+        'installation_id' => 999,
+        'team_id' => $this->team->id,
+        'is_public' => false,
+    ]);
+    $this->project->odooProfile->update([
+        'github_app_id' => $reconnected->id,
+        'repository_id' => 1427635072,
+        'git_repository' => 'Arielmim97/odoogp20',
+    ]);
+    OdooEnvironmentBranch::query()->updateOrCreate(['environment_id' => $production->id], ['git_branch' => 'main']);
+
+    $otherTeamApp = GithubApp::create([
+        'name' => 'Other team GitHub',
+        'api_url' => 'https://api.github.com',
+        'html_url' => 'https://github.com',
+        'app_id' => 321,
+        'installation_id' => 654,
+        'team_id' => Team::factory()->create()->id,
+        'is_public' => false,
+    ]);
+
+    Queue::fake();
+
+    expect(OdooGit::queueBranchUpdate($otherTeamApp, 1427635072, 'main'))->toBe(0);
+    Queue::assertNothingPushed();
+
+    expect(OdooGit::queueBranchUpdate($this->githubApp, 1427635072, 'main'))->toBe(1);
+    Queue::assertPushed(SyncOdooAddonsJob::class, 1);
+});
+
 it('lets an admin change the github account and keeps members out', function () {
     $admin = User::factory()->create();
     $admin->teams()->attach($this->team, ['role' => 'admin']);

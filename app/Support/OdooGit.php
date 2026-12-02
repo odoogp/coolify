@@ -3202,9 +3202,19 @@ BASH;
     {
         $rows = OdooEnvironmentBranch::query()
             ->where('git_branch', $branch)
-            ->whereHas('environment.project.odooProfile', function ($query) use ($githubApp, $repositoryId) {
-                $query->where('github_app_id', $githubApp->id)
-                    ->where('repository_id', $repositoryId);
+            // An environment may track its own repository; otherwise it follows the profile's.
+            ->where(function ($query) use ($repositoryId) {
+                $query->where('repository_id', $repositoryId)
+                    ->orWhere(function ($query) use ($repositoryId) {
+                        $query->where(fn ($query) => $query->whereNull('repository_id')->orWhere('repository_id', 0))
+                            ->whereHas('environment.project.odooProfile', fn ($query) => $query->where('repository_id', $repositoryId));
+                    });
+            })
+            // The signed push may come from any GitHub App of the project's team (e.g. after a
+            // reconnect the repository can still be installed on the previous App).
+            ->whereHas('environment.project', function ($query) use ($githubApp) {
+                $query->where('team_id', $githubApp->team_id)
+                    ->orWhereHas('odooProfile', fn ($query) => $query->where('github_app_id', $githubApp->id));
             })
             ->with('environment')
             ->get();
