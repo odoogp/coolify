@@ -149,6 +149,7 @@ trait LaunchesCatalogService
                 'description' => $row['description'] ?? null,
                 'category' => $row['category'] ?? null,
                 'logo' => $row['logo'] ?? null,
+                'popular' => (bool) ($row['popular'] ?? false),
             ])
             ->values()
             ->all();

@@ -1105,8 +1105,10 @@ BASH], $local, false);
      * Public waiting page while Odoo mounts (same tunnel + isologo as plan signup).
      *
      * @param  list<string>  $tips
+     * @param  string|null  $message  Headline; null keeps the placeholder the container fills in.
+     * @param  string|null  $sub  Line under the headline.
      */
-    public static function waitingPageMarkup(array $tips = []): string
+    public static function waitingPageMarkup(array $tips = [], ?string $message = null, ?string $sub = null): string
     {
         $tips = array_values(array_map(
             fn (string $tip): string => (string) __($tip),
@@ -1206,8 +1208,8 @@ BASH], $local, false);
                 : '')
             .'</div>'
             .'<div class="panel">'.$logoHtml
-            .'<div class="card"><p class="msg" id="gpsh-msg">__GPSH_WAITING_MESSAGE__</p>'
-            .'<p class="sub" id="gpsh-sub">Esta página se actualiza sola.</p>'
+            .'<div class="card"><p class="msg" id="gpsh-msg">'.($message === null ? '__GPSH_WAITING_MESSAGE__' : htmlspecialchars($message, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')).'</p>'
+            .'<p class="sub" id="gpsh-sub">'.htmlspecialchars($sub ?? 'Esta página se actualiza sola.', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').'</p>'
             .$tipBlock
             .'</div></div></div>'.$script.'</body></html>';
     }
@@ -1246,7 +1248,12 @@ def page(text):
     tpl = Path("/tmp/gpsh-waiting.tpl").read_text()
     Path("/tmp/gpsh-status.html").write_text(tpl.replace("__GPSH_WAITING_MESSAGE__", html.escape(text)))
     Path("/tmp/gpsh-page-at").write_text(str(time.time()))
-page("Estamos preparando todo.")
+# /tmp survives a docker restart: a database that was ready before means this is an update, not a first install.
+try:
+    restarting = Path("/tmp/odoo-db-ready").read_text().strip() == "1"
+except Exception:
+    restarting = False
+page("Estamos actualizando tu instancia. Vuelve en unos segundos." if restarting else "Estamos preparando todo.")
 PY
 cat > /tmp/gpsh-page.py << 'ENDPAGE'
 import html, sys, time
@@ -1350,6 +1357,21 @@ class H(BaseHTTPRequestHandler):
             self.waiting()
     def waiting(self):
         self.promote()
+        accept = (self.headers.get("Accept") or "").lower()
+        if self.command not in ("GET", "HEAD") or ("text/html" not in accept and "*/*" not in accept and accept != ""):
+            try:
+                body = b"Odoo is restarting"
+                self.send_response(503)
+                self.send_header("Content-Type", "text/plain; charset=utf-8")
+                self.send_header("Retry-After", "5")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                if self.command != "HEAD":
+                    self.wfile.write(body)
+            except Exception:
+                pass
+            return
         try:
             page = open("/tmp/gpsh-status.html", "rb").read()
             self.send_response(200)
@@ -1858,9 +1880,20 @@ with registry.cursor() as cr:
     if url:
         env["ir.config_parameter"].sudo().set_param("web.base.url", url)
         env["ir.config_parameter"].sudo().set_param("web.base.url.freeze", "True")
-    env["ir.config_parameter"].sudo().set_param("gpsh.admin_password_push", "1")
-    env.ref("base.user_admin").sudo().write({"password": password})
-    env["ir.config_parameter"].sudo().set_param("gpsh.admin_password_push", "0")
+    admin = env.ref("base.user_admin").sudo()
+    # Rewriting the same password still stores a new hash, and Odoo derives session tokens
+    # from that hash: every restart (each GitHub push) logged the admin out. Write only on change.
+    unchanged = False
+    try:
+        cr.execute("SELECT COALESCE(password, '') FROM res_users WHERE id = %s", (admin.id,))
+        stored = (cr.fetchone() or [""])[0] or ""
+        unchanged = bool(stored) and admin._crypt_context().verify(password, stored)
+    except Exception:
+        unchanged = False
+    if not unchanged:
+        env["ir.config_parameter"].sudo().set_param("gpsh.admin_password_push", "1")
+        admin.write({"password": password})
+        env["ir.config_parameter"].sudo().set_param("gpsh.admin_password_push", "0")
     Server = env["ir.mail_server"].sudo()
     neutralized = (env["ir.config_parameter"].sudo().get_param("database.is_neutralized") or "") in ("true", "True", "1")
     if neutralized:

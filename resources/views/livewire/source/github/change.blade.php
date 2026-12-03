@@ -401,6 +401,8 @@
                 }
                 if (forOdooProject) {
                     default_permissions.contents = 'write';
+                    // "GetCloud deploy" ✅/❌ next to each pushed commit.
+                    default_permissions.statuses = 'write';
                 }
 
                 const data = {

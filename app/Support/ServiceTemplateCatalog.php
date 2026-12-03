@@ -14,6 +14,30 @@ use InvalidArgumentException;
 
 class ServiceTemplateCatalog
 {
+    /**
+     * The ten services most SMBs launch first (ERP, website, automation, WhatsApp, support,
+     * monitoring, BI, files, passwords, analytics), in rank order. They lead the catalog.
+     */
+    public const POPULAR_SERVICES = [
+        'odoo',
+        'wordpress-with-mariadb',
+        'n8n-with-postgresql',
+        'evolution-api',
+        'chatwoot',
+        'uptime-kuma',
+        'metabase',
+        'nextcloud-with-postgres',
+        'vaultwarden',
+        'umami',
+    ];
+
+    public static function popularRank(string $name): ?int
+    {
+        $rank = array_search($name, self::POPULAR_SERVICES, true);
+
+        return $rank === false ? null : $rank;
+    }
+
     public static function apply(Collection $templates): Collection
     {
         if (! Schema::hasTable('service_template_overrides')) {
@@ -221,7 +245,7 @@ class ServiceTemplateCatalog
     /**
      * Picker rows: Odoo first, then the rest of the launchable catalog.
      *
-     * @return list<array{value: string, label: string, description: ?string, category: ?string, logo: ?string}>
+     * @return list<array{value: string, label: string, description: ?string, category: ?string, logo: ?string, popular: bool}>
      */
     public static function launchOptions(): array
     {
@@ -242,15 +266,19 @@ class ServiceTemplateCatalog
                     'description' => is_string(data_get($template, 'description')) ? data_get($template, 'description') : null,
                     'category' => is_string(data_get($template, 'category')) ? data_get($template, 'category') : null,
                     'logo' => self::logoUrl(is_string($logo) ? $logo : null),
+                    'popular' => self::popularRank($name) !== null,
                 ];
             })
-            ->sortBy(fn (array $row): array => [$row['value'] === 'odoo' ? 0 : 1, strtolower($row['label'])])
+            ->sortBy(fn (array $row): array => [
+                self::popularRank($row['value']) ?? count(self::POPULAR_SERVICES),
+                strtolower($row['label']),
+            ])
             ->values()
             ->all();
     }
 
     /**
-     * @return list<array{value: string, label: string, description: ?string, category: ?string, logo: ?string}>
+     * @return list<array{value: string, label: string, description: ?string, category: ?string, logo: ?string, popular: bool}>
      */
     public static function launchOptionsForTeam(?Team $team = null): array
     {

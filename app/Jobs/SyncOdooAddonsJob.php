@@ -9,6 +9,10 @@ use App\Models\OdooAuditLog;
 use App\Models\OdooEnvironmentBranch;
 use App\Models\Service;
 use App\Notifications\Internal\GeneralNotification;
+use App\Support\GitSync\GitCheckout;
+use App\Support\GitSync\GitCommit;
+use App\Support\GitSync\GithubCommitStatus;
+use App\Support\GitSync\GitSyncRunner;
 use App\Support\OdooAddons;
 use App\Support\OdooGit;
 use Illuminate\Bus\Queueable;
@@ -22,10 +26,18 @@ class SyncOdooAddonsJob implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
+    /** @var array<string, string> GitCommit::toArray() from the push; empty for manual updates. */
+    public array $commit = [];
+
+    /**
+     * @param  array<string, string>  $commit
+     */
     public function __construct(
         public int $application_deployment_queue_id = 0,
         public int $odooEnvironmentBranchId = 0,
+        array $commit = [],
     ) {
+        $this->commit = $commit;
         $this->onQueue('high');
     }
 
@@ -45,6 +57,7 @@ class SyncOdooAddonsJob implements ShouldQueue
 
         try {
             $branch->update(['status' => 'updating']);
+            $this->reportToGithub($environment, $branch, $service, GithubCommitStatus::PENDING, (string) __('Deploying to GetCloud…'));
 
             if ($service === null) {
                 throw new \RuntimeException('No Odoo service is linked to this environment branch, so addons cannot be cloned.');
@@ -64,6 +77,7 @@ class SyncOdooAddonsJob implements ShouldQueue
             $deployment?->addLogEntry('Running git clone into the addons volume…');
             OdooGit::cloneIntoService($service);
             $modulesSynced = true;
+            $this->rememberCheckedOutCommit($service, $volume);
             $deployment?->addLogEntry('Clone finished. Modules are on disk.');
 
             try {
@@ -144,6 +158,53 @@ class SyncOdooAddonsJob implements ShouldQueue
         $this->failDeployment($deployment, $reason, $this->branch($deployment));
     }
 
+    private bool $reportedFinished = false;
+
+    /**
+     * Manual updates carry no push payload: read the commit the volume now holds.
+     */
+    private function rememberCheckedOutCommit(Service $service, string $volume): void
+    {
+        if (app()->runningUnitTests()) {
+            return;
+        }
+        try {
+            $server = $service->destination?->server;
+            if ($server === null) {
+                return;
+            }
+            $head = GitCommit::fromLogLine(app(GitSyncRunner::class)->run([GitCheckout::headCommand($volume)], $server));
+            if ($head !== null) {
+                $pushed = GitCommit::fromArray($this->commit);
+                // Keep the push's richer data (author login, URL) when it is the same commit.
+                $this->commit = ($pushed !== null && $pushed->sha === $head->sha ? $pushed : $head)->toArray();
+            }
+        } catch (Throwable) {
+            // The commit is display-only; the sync already succeeded.
+        }
+    }
+
+    private function reportToGithub(?Environment $environment, OdooEnvironmentBranch $branch, ?Service $service, string $state, string $description): void
+    {
+        try {
+            $environment ??= $branch->environment;
+            $profile = $environment?->project?->odooProfile;
+            $repository = $environment instanceof Environment ? OdooGit::environmentGitRepository($environment) : null;
+            $service ??= $environment instanceof Environment ? $this->service($environment->loadMissing('services'), $branch) : null;
+            $targetUrl = $service instanceof Service && $environment instanceof Environment
+                ? route('project.service.deployments', [
+                    'project_uuid' => $environment->project->uuid,
+                    'environment_uuid' => $environment->uuid,
+                    'service_uuid' => $service->uuid,
+                ])
+                : null;
+
+            GithubCommitStatus::report($profile?->githubApp, $repository, GitCommit::fromArray($this->commit), $state, $description, $targetUrl);
+        } catch (Throwable) {
+            // Best effort: GitHub status never decides the deploy result.
+        }
+    }
+
     private function deployment(): ?ApplicationDeploymentQueue
     {
         if ($this->application_deployment_queue_id <= 0) {
@@ -172,8 +233,16 @@ class SyncOdooAddonsJob implements ShouldQueue
             }
         }
 
-        $branch?->update(['status' => 'idle']);
+        $branch?->update([
+            ...(GitCommit::fromArray($this->commit)?->columns() ?? []),
+            'status' => 'idle',
+            'last_synced_at' => now(),
+        ]);
         $environment ??= $branch?->environment;
+        if ($branch !== null && ! $this->reportedFinished) {
+            $this->reportedFinished = true;
+            $this->reportToGithub($environment, $branch, null, GithubCommitStatus::SUCCESS, (string) __('Live on GetCloud'));
+        }
         if ($environment !== null) {
             $this->record($environment, 'odoo.addons.synced', 'finished', [
                 'volume' => $volume,
@@ -218,6 +287,9 @@ class SyncOdooAddonsJob implements ShouldQueue
 
         $branch?->update(['status' => 'failed']);
         $environment ??= $branch?->environment;
+        if ($branch !== null) {
+            $this->reportToGithub($environment, $branch, null, GithubCommitStatus::FAILURE, mb_substr($reason, 0, 140));
+        }
         $this->record(
             $environment,
             'odoo.addons.synced',

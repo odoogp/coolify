@@ -8,9 +8,11 @@ use App\Jobs\CloneOdooStagingJob;
 use App\Livewire\Project\Concerns\LaunchesCatalogService;
 use App\Models\Environment;
 use App\Models\GithubApp;
+use App\Models\OdooEnvironmentBranch;
 use App\Models\Project;
 use App\Models\Server;
 use App\Models\Service;
+use App\Models\ServiceGitSync;
 use App\Models\User;
 use App\Services\AdminCreationQuota;
 use App\Support\OdooGit;
@@ -77,6 +79,31 @@ class Show extends Component
     /** @var list<array<string, mixed>> */
     public array $environmentPayload = [];
 
+    /**
+     * True while any environment is building, updating or starting (e.g. after a GitHub push),
+     * so the list keeps polling until it settles.
+     */
+    public bool $environmentsBusy = false;
+
+    /** Statuses that mean the row is still changing on its own. */
+    private const BUSY_STATUSES = ['updating', 'starting', 'queued', 'in_progress'];
+
+    /**
+     * @return array<string, string>
+     */
+    public function getListeners(): array
+    {
+        $teamId = auth()->user()?->currentTeam()?->id;
+        if ($teamId === null) {
+            return [];
+        }
+
+        return [
+            "echo-private:team.{$teamId},ServiceStatusChanged" => 'refreshCloneProgress',
+            "echo-private:team.{$teamId},ApplicationStatusChanged" => 'refreshCloneProgress',
+        ];
+    }
+
     protected function rules(): array
     {
         return [
@@ -118,15 +145,12 @@ class Show extends Component
             }
             $this->absorbWork(redirectOnDone: false);
             $this->markWorkRunning();
-            $this->project->loadMissing('odooProfile', 'environments.odooBranch', 'environments.services');
+            $this->project->loadMissing('odooProfile', 'environments.odooBranch', 'environments.services.gitSync.githubApp');
             $production = $this->project->productionEnvironment();
             if ($production instanceof Environment) {
                 $this->defaultCatalogServerId($this->project, $production);
             }
-            $this->environmentPayload = $this->environmentRows(
-                auth()->user()->can('update', $this->project),
-                $this->project->odooProfile()->exists(),
-            );
+            $this->syncEnvironmentPayload();
             $this->suggestCatalogEnvironmentName();
         } catch (\Throwable $e) {
             return handleError($e, $this);
@@ -475,14 +499,11 @@ class Show extends Component
                     ])
                     ->orderBy('created_at'),
                 'environments.odooBranch',
-                'environments.services',
+                'environments.services.gitSync',
             ]);
             $redirect = $this->absorbWork(redirectOnDone: true);
             $this->markWorkRunning();
-            $this->environmentPayload = $this->environmentRows(
-                auth()->user()->can('update', $this->project),
-                $this->project->odooProfile()->exists(),
-            );
+            $this->syncEnvironmentPayload();
             if ($redirect !== null) {
                 return $redirect;
             }
@@ -730,6 +751,8 @@ class Show extends Component
             'name' => OdooStaging::nextName($this->project),
             'description' => null,
             'branch' => null,
+            'repository' => null,
+            'commit' => null,
             'odoo' => true,
             'serviceHref' => null,
             'enterHref' => null,
@@ -898,6 +921,57 @@ class Show extends Component
         ]);
     }
 
+    private function syncEnvironmentPayload(): void
+    {
+        $this->environmentPayload = $this->environmentRows(
+            auth()->user()->can('update', $this->project),
+            $this->project->odooProfile()->exists(),
+        );
+        $this->environmentsBusy = collect($this->environmentPayload)->contains(
+            fn (array $row): bool => in_array($row['status'] ?? null, self::BUSY_STATUSES, true)
+                || (bool) data_get($row, 'activity.running', false)
+        );
+    }
+
+    /**
+     * Last deployed commit for the row: short sha, subject and a link to it on GitHub.
+     *
+     * @return array{short: string, message: string, author: string, url: ?string}|null
+     */
+    private function commitPayload(OdooEnvironmentBranch|ServiceGitSync|null $source, ?string $repository): ?array
+    {
+        $sha = (string) ($source?->last_commit_sha ?? '');
+        if ($sha === '') {
+            return null;
+        }
+        $host = $source instanceof ServiceGitSync
+            ? (string) ($source->githubApp?->html_url ?: 'https://github.com')
+            : (string) ($this->project->odooProfile?->githubApp?->html_url ?: 'https://github.com');
+
+        return [
+            'short' => substr($sha, 0, 7),
+            'message' => (string) $source->last_commit_message,
+            'author' => (string) $source->last_commit_author,
+            'url' => filled($repository) ? rtrim($host, '/').'/'.$repository.'/commit/'.$sha : null,
+        ];
+    }
+
+    /**
+     * owner/repo the environment deploys from: its own repository, else the project's.
+     */
+    private function environmentRepository(Environment $environment): ?string
+    {
+        $repository = trim((string) ($environment->odooBranch?->git_repository
+            ?: $this->project->odooProfile?->git_repository));
+        if ($repository === '') {
+            return null;
+        }
+
+        $repository = preg_replace('#^(?:https?://|git@)github\.com[/:]#i', '', $repository) ?? $repository;
+
+        return preg_replace('#\.git$#i', '', trim($repository, '/')) ?: null;
+    }
+
     /**
      * @return list<array<string, mixed>>
      */
@@ -924,6 +998,7 @@ class Show extends Component
             $service = $environment->services->first(fn (Service $candidate): bool => $candidate->supportsOdooJupyter())
                 ?? $environment->services->first();
             $isOdooService = $service instanceof Service && $service->supportsOdooJupyter();
+            $gitSync = $service instanceof Service && ! $isOdooService ? $service->gitSync : null;
             $domain = $odooOnly
                 ? (string) ($environment->odooBranch?->domain
                     ?: ($service instanceof Service ? $service->publicHttpsUrl() : ''))
@@ -933,6 +1008,9 @@ class Show extends Component
                 : ($service instanceof Service
                     ? ($service->isStarting() ? 'starting' : ($service->isRunning() ? 'ready' : ''))
                     : '');
+            if ($gitSync?->status === ServiceGitSync::STATUS_UPDATING) {
+                $statusKey = 'updating';
+            }
             $statusLabel = $statusKey === '' ? null : (string) __(match ($statusKey) {
                 'idle' => 'Idle',
                 'updating' => 'Updating',
@@ -1001,7 +1079,14 @@ class Show extends Component
                 'role' => (string) $environment->role,
                 'role_label' => $environment->isProduction() ? (string) __('Production') : (string) __('Staging'),
                 'description' => $environment->description,
-                'branch' => $environment->odooBranch?->git_branch,
+                'branch' => $environment->odooBranch?->git_branch ?? $gitSync?->git_branch,
+                'repository' => filled($environment->odooBranch?->git_branch)
+                    ? $this->environmentRepository($environment)
+                    : $gitSync?->repository,
+                'commit' => $this->commitPayload(
+                    $gitSync ?? $environment->odooBranch,
+                    $gitSync?->repository ?? $this->environmentRepository($environment),
+                ),
                 'domain' => $domain !== '' ? $domain : null,
                 'version' => $version !== '' ? $version : null,
                 'status' => $statusKey !== '' ? $statusKey : null,

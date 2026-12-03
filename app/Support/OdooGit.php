@@ -23,6 +23,8 @@ use App\Models\StandaloneDocker;
 use App\Models\SwarmDocker;
 use App\Models\User;
 use App\Rules\ValidGitBranch;
+use App\Support\GitSync\GitCheckout;
+use App\Support\GitSync\GitCommit;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Collection;
@@ -2444,47 +2446,17 @@ BASH;
      */
     public static function gitSafeDirectorySetup(): string
     {
-        return 'git config --global --add safe.directory /addons; '
-            .'git config --global --add safe.directory "*"; ';
+        return GitCheckout::safeDirectorySetup('/addons');
     }
 
     /**
+     * Preserve .gpsh (logs / owner-package markers) while syncing addons; the checkout itself is shared.
+     *
      * @return list<string>
      */
     public static function cloneCommands(string $volume, string $cloneUrl, string $branch): array
     {
-        // Preserve .gpsh (logs / owner-package markers). A bare `git init` without a
-        // working tree used to make the fetch path a no-op and leave Jupyter empty.
-        // Drop stale *.lock files — concurrent syncs / killed containers leave index.lock
-        // and make a good volume look like a failed update.
-        $clearLocks = 'rm -f /addons/.git/index.lock /addons/.git/HEAD.lock '
-            .'/addons/.git/refs/heads/*.lock /addons/.git/refs/remotes/*/HEAD.lock 2>/dev/null || true; ';
-        $script = 'set -e; '
-            .self::gitSafeDirectorySetup()
-            .'mkdir -p /addons; '
-            .$clearLocks
-            .'if [ -d /addons/.gpsh ]; then cp -a /addons/.gpsh /tmp/gpsh-keep; fi; '
-            .'if [ -d /addons/.git ] && git -C /addons remote get-url origin >/dev/null 2>&1 '
-            .'&& git -C /addons rev-parse --verify HEAD >/dev/null 2>&1; then '
-            .'git -C /addons remote set-url origin '.escapeshellarg($cloneUrl).'; '
-            .$clearLocks
-            .'git -C /addons fetch --depth 1 origin '.escapeshellarg($branch).'; '
-            .$clearLocks
-            .'git -C /addons checkout -B '.escapeshellarg($branch).' FETCH_HEAD; '
-            .'else '
-            .'find /addons -mindepth 1 -maxdepth 1 ! -name .gpsh -exec rm -rf {} +; '
-            .'git clone --depth 1 --branch '.escapeshellarg($branch).' '.escapeshellarg($cloneUrl).' /tmp/src; '
-            .'cp -a /tmp/src/. /addons/; '
-            .'fi; '
-            .'if [ -d /tmp/gpsh-keep ]; then mkdir -p /addons/.gpsh; cp -a /tmp/gpsh-keep/. /addons/.gpsh/; fi; '
-            .'test -d /addons/.git; '
-            .'chown -R 100:101 /addons || true; '
-            .'chmod -R a+rX /addons || true';
-
-        return [
-            'docker volume create '.escapeshellarg($volume),
-            'docker run --rm --entrypoint sh -v '.escapeshellarg($volume).':/addons alpine/git -c '.escapeshellarg($script),
-        ];
+        return GitCheckout::commands($volume, $cloneUrl, $branch);
     }
 
     public static function cloneIntoService(Service $service): void
@@ -3198,7 +3170,7 @@ BASH;
      * The existing GitHub webhook calls this for a push. It marks only the
      * environment whose saved branch is exactly that GitHub branch.
      */
-    public static function queueBranchUpdate(GithubApp $githubApp, int $repositoryId, string $branch): int
+    public static function queueBranchUpdate(GithubApp $githubApp, int $repositoryId, string $branch, ?GitCommit $commit = null): int
     {
         $rows = OdooEnvironmentBranch::query()
             ->where('git_branch', $branch)
@@ -3224,7 +3196,7 @@ BASH;
                 self::ensureAddonsApplication($row->environment);
             }
             $row->update(['status' => 'updating']);
-            SyncOdooAddonsJob::dispatch(odooEnvironmentBranchId: $row->id);
+            SyncOdooAddonsJob::dispatch(odooEnvironmentBranchId: $row->id, commit: $commit?->toArray() ?? []);
         }
 
         return $rows->count();

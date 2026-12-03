@@ -1,16 +1,21 @@
 <?php
 
 use App\Actions\Odoo\ProvisionOdooEnvironment;
+use App\Domain\Odoo\OdooAbilities;
 use App\Enums\ApplicationDeploymentStatus;
 use App\Jobs\ApplicationDeploymentJob;
 use App\Jobs\CloneProductionDataJob;
 use App\Jobs\CreateOdooBackupJob;
+use App\Jobs\DatabaseBackupJob;
 use App\Jobs\RestoreOdooBackupJob;
 use App\Jobs\SyncOdooAddonsJob;
+use App\Jobs\SyncOdooBackupLegsJob;
 use App\Jobs\SyncStagingBranchJob;
+use App\Jobs\VolumeBackupJob;
 use App\Livewire\Team\Member as TeamMember;
 use App\Models\Application;
 use App\Models\ApplicationDeploymentQueue;
+use App\Models\GetOdooPlan;
 use App\Models\GithubApp;
 use App\Models\InstanceSettings;
 use App\Models\OdooBackup;
@@ -21,7 +26,6 @@ use App\Models\Server;
 use App\Models\StandaloneDocker;
 use App\Models\Team;
 use App\Models\User;
-use App\Domain\Odoo\OdooAbilities;
 use App\Support\OdooAddons;
 use App\Support\OdooGit;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -174,7 +178,7 @@ it('restores only from a complete odoo zip backup', function () {
     ProvisionOdooEnvironment::run($staging, $this->destination, 'staging.cliente.com');
 
     $this->team->update([
-        'getodoo_plan_id' => \App\Models\GetOdooPlan::query()->create([
+        'getodoo_plan_id' => GetOdooPlan::query()->create([
             'name' => 'Backup plan',
             'price' => 0,
             'currency' => 'USD',
@@ -187,9 +191,9 @@ it('restores only from a complete odoo zip backup', function () {
 
     CreateOdooBackupJob::dispatch($staging->id);
     Queue::assertPushed(CreateOdooBackupJob::class);
-    Queue::assertNotPushed(\App\Jobs\DatabaseBackupJob::class);
-    Queue::assertNotPushed(\App\Jobs\VolumeBackupJob::class);
-    Queue::assertNotPushed(\App\Jobs\SyncOdooBackupLegsJob::class);
+    Queue::assertNotPushed(DatabaseBackupJob::class);
+    Queue::assertNotPushed(VolumeBackupJob::class);
+    Queue::assertNotPushed(SyncOdooBackupLegsJob::class);
 
     $backup = OdooBackup::query()->create([
         'environment_id' => $staging->id,
@@ -271,4 +275,24 @@ it('exposes the odoo project through the api using the same rules', function () 
     $this->getJson('/api/v1/projects/'.$this->project->uuid.'/odoo', [
         'Authorization' => 'Bearer '.$memberToken->plainTextToken,
     ])->assertOk();
+});
+
+it('remembers the pushed commit on the odoo branch after the addons sync', function () {
+    Queue::fake();
+    $production = $this->project->environments()->where('name', 'production')->first();
+    ProvisionOdooEnvironment::run($production, $this->destination, 'erp.cliente.com');
+    $application = Application::query()->where('is_odoo_addons', true)->first();
+    queue_application_deployment($application, 'deploy-odoo-commit', commit: 'abc');
+    $deployment = ApplicationDeploymentQueue::query()->where('application_id', $application->id)->first();
+    $production->services()->first()->applications()->delete();
+    $sha = str_repeat('9', 40);
+
+    (new SyncOdooAddonsJob($deployment->id, commit: ['sha' => $sha, 'message' => 'Add invoice report', 'author' => 'ana', 'url' => '']))->handle();
+
+    $branch = $production->odooBranch->fresh();
+    expect($branch->last_commit_sha)->toBe($sha)
+        ->and($branch->last_commit_message)->toBe('Add invoice report')
+        ->and($branch->last_commit_author)->toBe('ana')
+        ->and($branch->last_synced_at)->not->toBeNull()
+        ->and($branch->status)->toBe('idle');
 });

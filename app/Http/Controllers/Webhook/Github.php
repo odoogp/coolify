@@ -7,10 +7,12 @@ use App\Http\Controllers\Webhook\Concerns\DetectsSkipDeployCommits;
 use App\Http\Controllers\Webhook\Concerns\MatchesManualWebhookApplications;
 use App\Jobs\GithubAppPermissionJob;
 use App\Jobs\ProcessGithubPullRequestWebhook;
-use App\Support\OdooGit;
 use App\Models\Application;
 use App\Models\GithubApp;
 use App\Models\PrivateKey;
+use App\Models\ServiceGitSync;
+use App\Support\GitSync\GitCommit;
+use App\Support\OdooGit;
 use Exception;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\RedirectResponse;
@@ -330,13 +332,15 @@ class Github extends Controller
                 ->whereRelation('source', 'is_public', false);
             if ($x_github_event === 'push') {
                 $applications = $applications->where('git_branch', $branch)->get();
-                $odooUpdates = OdooGit::queueBranchUpdate($github_app, (int) $id, (string) $branch);
+                $commit = GitCommit::fromPushPayload($payload);
+                $odooUpdates = OdooGit::queueBranchUpdate($github_app, (int) $id, (string) $branch, $commit);
+                $serviceUpdates = ServiceGitSync::queueForPush($github_app, (int) $id, (string) $branch, $commit);
                 if ($applications->isEmpty()) {
-                    if ($odooUpdates === 0) {
+                    if ($odooUpdates === 0 && $serviceUpdates === 0) {
                         return response("Nothing to do. No applications found with branch '$branch'.");
                     }
 
-                    return response("Odoo branch '$branch' is updating.");
+                    return response($odooUpdates > 0 ? "Odoo branch '$branch' is updating." : "Services on branch '$branch' are updating.");
                 }
             }
             if ($x_github_event === 'pull_request') {

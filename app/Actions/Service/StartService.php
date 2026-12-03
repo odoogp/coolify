@@ -6,6 +6,7 @@ use App\Models\Service;
 use App\Notifications\Internal\GeneralNotification;
 use App\Support\OdooGit;
 use App\Support\OdooJupyter;
+use App\Support\OdooOfflinePage;
 use Lorisleiva\Actions\Concerns\AsAction;
 use Lorisleiva\Actions\Decorators\JobDecorator;
 use Symfony\Component\Yaml\Yaml;
@@ -60,6 +61,10 @@ class StartService
         $commands[] = 'echo Starting service.';
         $commands[] = "docker compose --project-directory {$workdir} -f {$workdir}/docker-compose.yml --project-name {$service->uuid} up -d --remove-orphans --force-recreate --build";
         $commands[] = coolifyProxyNetworkConnectCommand($service->uuid, $service->server);
+        $offlinePage = OdooOfflinePage::installCommand($service);
+        if ($offlinePage !== null) {
+            $commands[] = $offlinePage;
+        }
         if ($service->supportsOdooJupyter()) {
             $commands[] = "echo 'Waiting until the service containers are running.'";
             $commands[] = OdooGit::containersReadyCommand($service);

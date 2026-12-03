@@ -2,11 +2,14 @@
 
 namespace App\Models;
 
+use App\Traits\AnnouncesStatusChanges;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class OdooEnvironmentBranch extends Model
 {
+    use AnnouncesStatusChanges;
+
     protected $fillable = [
         'environment_id',
         'git_branch',
@@ -22,6 +25,10 @@ class OdooEnvironmentBranch extends Model
         'jupyter_enabled',
         'service_id',
         'addons_application_id',
+        'last_commit_sha',
+        'last_commit_message',
+        'last_commit_author',
+        'last_synced_at',
     ];
 
     protected function casts(): array
@@ -30,7 +37,15 @@ class OdooEnvironmentBranch extends Model
             'workers' => 'integer',
             'jupyter_enabled' => 'boolean',
             'repository_id' => 'integer',
+            'last_synced_at' => 'datetime',
         ];
+    }
+
+    protected function statusTeamId(): ?int
+    {
+        $teamId = $this->environment()->with('project:id,team_id')->first()?->project?->team_id;
+
+        return $teamId === null ? null : (int) $teamId;
     }
 
     public function environment(): BelongsTo

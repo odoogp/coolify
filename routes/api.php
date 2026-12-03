@@ -35,6 +35,7 @@ use App\Http\Controllers\Api\TagsController;
 use App\Http\Controllers\Api\TeamController;
 use App\Http\Controllers\Api\VolumeBackupsController;
 use App\Http\Controllers\Api\VultrController;
+use App\Http\Controllers\OdooOfflineController;
 use App\Http\Middleware\ApiAllowed;
 use Illuminate\Support\Facades\Route;
 
@@ -44,6 +45,9 @@ Route::group([
 ], function () {
     Route::get('/health', [OtherController::class, 'healthcheck']);
 });
+
+// Public: Traefik proxies an Odoo domain here while that instance is not running (see OdooOfflinePage).
+Route::get('/instance-offline', OdooOfflineController::class)->name('odoo.offline');
 
 Route::post('/feedback', [OtherController::class, 'feedback'])
     ->middleware('throttle:feedback');

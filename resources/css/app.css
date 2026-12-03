@@ -5968,23 +5968,32 @@ html[data-theme="custom"] .logs-viewer-timestamp {
     }
 }
 
+/* Each row is its own grid, so every column needs a width that does not depend on the
+   row's content: a max-content actions column shifted Status/Repository on rows with
+   fewer buttons. Status and actions are fixed; name and repository share the rest. */
 .environments-table-grid {
     display: grid;
     grid-template-columns:
-        minmax(220px, 1.5fr)
-        minmax(90px, 0.55fr)
-        minmax(160px, 1.2fr)
-        minmax(14rem, max-content);
-    column-gap: 1rem;
+        minmax(200px, 1.15fr)
+        7.5rem
+        minmax(180px, 1.5fr)
+        19.5rem;
+    column-gap: 1.25rem;
+}
+
+.environments-table-grid > .compact-actions,
+.environments-table-grid > .environment-actions-header {
+    justify-self: end;
 }
 
 .environments-table-grid .environment-mobile-meta {
     display: none;
 }
 
-@media (max-width: 900px) {
+/* Sidebar + four columns no longer fit: repository/domain moves under the name. */
+@media (max-width: 1180px) {
     .environments-table-grid {
-        grid-template-columns: minmax(180px, 1fr) 4.5rem auto;
+        grid-template-columns: minmax(180px, 1fr) 7.5rem 19.5rem;
     }
 
     .environments-table-grid .environment-description {

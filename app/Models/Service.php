@@ -12,6 +12,7 @@ use App\Traits\HasSafeStringAttribute;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Collection;
 use OpenApi\Attributes as OA;
@@ -1586,6 +1587,14 @@ class Service extends BaseModel
     public function server()
     {
         return $this->belongsTo(Server::class);
+    }
+
+    /**
+     * GitHub repository this catalog service follows (WordPress, n8n…). Odoo uses odoo_environment_branches.
+     */
+    public function gitSync(): HasOne
+    {
+        return $this->hasOne(ServiceGitSync::class);
     }
 
     public function byUuid(string $uuid)

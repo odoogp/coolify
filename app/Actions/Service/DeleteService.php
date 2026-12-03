@@ -3,6 +3,7 @@
 namespace App\Actions\Service;
 
 use App\Models\Service;
+use App\Support\OdooOfflinePage;
 
 class DeleteService
 {
@@ -34,6 +35,10 @@ class DeleteService
             $service->deleteConfigurations();
         }
         instant_remote_process(["docker rm -f $service->uuid"], $server, throwError: false);
+        $offlinePage = OdooOfflinePage::removeCommand($service);
+        if ($offlinePage !== null) {
+            instant_remote_process([$offlinePage], $server, throwError: false);
+        }
     }
 
     public function deleteLocal(Service $service): void

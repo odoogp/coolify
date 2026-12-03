@@ -443,6 +443,9 @@
                     @endif
                     @if (! $odooIsOdoo || $odooPanel === 'mounted')
                     <livewire:project.service.stack-form :service="$service" />
+                    @unless ($odooIsOdoo)
+                        <livewire:project.service.git-sync :service="$service" :key="'git-sync-'.$service->uuid" />
+                    @endunless
 
                     <div class="mt-8" x-data="{
                         viewMode: localStorage.getItem('service-compose-resources-view') || 'table',

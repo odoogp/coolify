@@ -1,4 +1,5 @@
-<div @if ($workRunning) wire:poll.2s="refreshCloneProgress" @endif>
+{{-- Fast poll while a launch/clone or a build (GitHub push) is in flight; slow safety net otherwise in case WebSockets drop. --}}
+<div @if ($workRunning) wire:poll.2s="refreshCloneProgress" @elseif ($environmentsBusy) wire:poll.4s="refreshCloneProgress" @else wire:poll.30s.visible="refreshCloneProgress" @endif>
     <x-slot:title>
         {{ data_get_str($project, 'name')->limit(10) }} > {{ __('Environments') }} | {{ product_name() }}
     </x-slot>
@@ -414,14 +415,14 @@
                                             x-text="environment.role_label"></span>
                                     </div>
                                     <p class="mt-0.5 break-words text-[11px] text-neutral-500 dark:text-fg-faint"
-                                        x-text="environment.branch || environment.description || @js(__('Environment'))"></p>
+                                        x-text="sourceLabel(environment) || environment.description || @js(__('Environment'))"></p>
                                 </div>
                             </div>
 
                             <div class="mt-auto flex flex-col gap-2 pt-4">
                                 <p class="min-w-0 truncate text-[11px] text-neutral-500 dark:text-fg-dim"
                                     x-text="environment.odoo
-                                        ? [environment.version ? ('Odoo ' + environment.version) : null, environment.statusLabel, environment.domain].filter(Boolean).join(' · ') || @js(__('Branch'))
+                                        ? [environment.version ? ('Odoo ' + environment.version) : null, environment.statusLabel, displayDomain(environment)].filter(Boolean).join(' · ') || @js(__('Branch'))
                                         : `${environment.resourceCount} ${environment.resourceCount === 1 ? @js(__('resource')) : @js(__('resources'))}`">
                                 </p>
 
@@ -468,7 +469,7 @@
                     class="environments-table-grid border-b border-neutral-200 bg-neutral-50 px-4 py-2.5 text-[11px] font-medium text-neutral-500 dark:border-white/[0.08] dark:bg-white/[0.025] dark:text-fg-faint">
                     <div>{{ __('Environment') }}</div>
                     <div class="environment-resource-count">{{ $project->odooProfile ? __('Status') : __('Resources') }}</div>
-                    <div class="environment-description">{{ $project->odooProfile ? __('Branch / domain') : __('Description') }}</div>
+                    <div class="environment-description">{{ $project->odooProfile ? __('Repository / domain') : __('Description') }}</div>
                     <div class="environment-actions-header"></div>
                 </div>
 
@@ -503,19 +504,58 @@
                                 </div>
                                 <p class="environment-mobile-meta mt-0.5 truncate text-[11px] text-neutral-500 dark:text-fg-dim"
                                     x-text="environment.odoo
-                                        ? [environment.branch, environment.domain].filter(Boolean).join(' · ') || environment.statusLabel || '-'
+                                        ? [sourceLabel(environment), displayDomain(environment)].filter(Boolean).join(' · ') || environment.statusLabel || '-'
                                         : (environment.branch || environment.description || '-')"></p>
                             </div>
                         </div>
 
-                        <div class="environment-resource-count text-[12px] text-neutral-600 dark:text-fg-dim"
-                            x-text="environment.odoo
-                                ? (environment.statusLabel || (environment.version ? ('Odoo ' + environment.version) : '—'))
-                                : environment.resourceCount"></div>
-                        <p class="environment-description truncate text-[12px] text-neutral-500 dark:text-fg-dim"
-                            x-text="environment.odoo
-                                ? [environment.branch, environment.domain].filter(Boolean).join(' · ') || '-'
-                                : (environment.branch || environment.description || '-')"></p>
+                        <div class="environment-resource-count min-w-0">
+                            <template x-if="environment.odoo">
+                                <span class="inline-flex max-w-full items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium"
+                                    :class="statusTone(environment.status).pill">
+                                    <span class="size-1.5 shrink-0 rounded-full" :class="statusTone(environment.status).dot"></span>
+                                    <span class="truncate" x-text="environment.statusLabel || (environment.version ? ('Odoo ' + environment.version) : '—')"></span>
+                                </span>
+                            </template>
+                            <span x-show="!environment.odoo" class="text-[12px] tabular-nums text-neutral-600 dark:text-fg-dim"
+                                x-text="environment.resourceCount"></span>
+                        </div>
+                        <div class="environment-description min-w-0">
+                            <template x-if="environment.odoo">
+                                <div class="min-w-0">
+                                    <div x-show="environment.repository || environment.branch"
+                                        class="flex min-w-0 items-center gap-1.5 text-[12px]">
+                                        <svg x-show="environment.repository" class="size-3.5 shrink-0 text-neutral-400 dark:text-fg-faint"
+                                            viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                                            <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z" />
+                                        </svg>
+                                        <span x-show="environment.repository" class="truncate font-medium text-neutral-700 dark:text-fg"
+                                            :title="environment.repository" x-text="environment.repository"></span>
+                                        <span x-show="environment.branch"
+                                            class="inline-flex shrink-0 items-center gap-1 rounded-md border border-neutral-200 bg-neutral-50 px-1.5 py-px font-mono text-[11px] text-neutral-600 dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-fg-dim">
+                                            <svg class="size-3 opacity-70" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                                                <circle cx="4.5" cy="3.5" r="1.5" stroke="currentColor" stroke-width="1.3" />
+                                                <circle cx="4.5" cy="12.5" r="1.5" stroke="currentColor" stroke-width="1.3" />
+                                                <circle cx="11.5" cy="5" r="1.5" stroke="currentColor" stroke-width="1.3" />
+                                                <path d="M4.5 5v6M11.5 6.5c0 2.5-2.5 3-5.5 4.2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" />
+                                            </svg>
+                                            <span x-text="environment.branch"></span>
+                                        </span>
+                                        <a x-show="environment.commit" x-cloak :href="environment.commit?.url || '#'"
+                                            target="_blank" rel="noopener noreferrer" @click.stop
+                                            :title="[environment.commit?.message, environment.commit?.author].filter(Boolean).join(' · ')"
+                                            class="shrink-0 font-mono text-[11px] text-neutral-400 hover:text-black hover:underline dark:text-fg-faint dark:hover:text-fg"
+                                            x-text="'@ ' + (environment.commit?.short || '')"></a>
+                                    </div>
+                                    <p class="truncate font-mono text-[11px] text-neutral-500 dark:text-fg-dim"
+                                        :class="environment.repository || environment.branch ? 'mt-0.5' : ''"
+                                        :title="environment.domain || ''"
+                                        x-text="displayDomain(environment) || '—'"></p>
+                                </div>
+                            </template>
+                            <p x-show="!environment.odoo" class="truncate text-[12px] text-neutral-500 dark:text-fg-dim"
+                                x-text="sourceLabel(environment) || environment.description || '-'"></p>
+                        </div>
 
                         <div class="compact-actions relative flex items-center justify-end gap-0.5" x-show="!environment.activity">
                             @include('livewire.project.environment-shortcuts')
@@ -673,7 +713,7 @@
             get filteredEnvironments() {
                 const query = this.search.trim().toLowerCase();
                 const environments = this.environments.filter((environment) => {
-                    const searchable = [environment.name, environment.description]
+                    const searchable = [environment.name, environment.description, environment.repository, environment.branch, environment.domain]
                         .filter(Boolean)
                         .join(' ')
                         .toLowerCase();
@@ -709,6 +749,37 @@
             },
             get rangeEnd() {
                 return Math.min(this.page * this.pageSize, this.filteredEnvironments.length);
+            },
+            sourceLabel(environment) {
+                return [environment.repository, environment.branch].filter(Boolean).join(' · ');
+            },
+            displayDomain(environment) {
+                return (environment.domain || '').replace(/^https?:\/\//, '').replace(/\/$/, '');
+            },
+            statusTone(status) {
+                if (status === 'ready') {
+                    return {
+                        pill: 'border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400',
+                        dot: 'bg-emerald-500'
+                    };
+                }
+                if (['updating', 'starting', 'queued', 'in_progress'].includes(status)) {
+                    return {
+                        pill: 'border-sky-500/25 bg-sky-500/10 text-sky-700 dark:text-sky-300',
+                        dot: 'bg-sky-400 animate-pulse'
+                    };
+                }
+                if (status === 'failed') {
+                    return {
+                        pill: 'border-red-500/25 bg-red-500/10 text-red-700 dark:text-red-400',
+                        dot: 'bg-red-500'
+                    };
+                }
+
+                return {
+                    pill: 'border-neutral-200 bg-neutral-50 text-neutral-600 dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-fg-dim',
+                    dot: 'bg-neutral-400 dark:bg-white/40'
+                };
             },
             setViewMode(mode) {
                 this.viewMode = mode;

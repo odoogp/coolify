@@ -313,6 +313,8 @@
                             <span class="min-w-0 flex-1">
                                 <span class="flex min-w-0 items-baseline gap-1.5">
                                     <span class="truncate font-medium" x-text="option.label"></span>
+                                    <span x-show="option.popular" x-cloak
+                                        class="shrink-0 rounded px-1 py-px text-[9px] font-semibold uppercase tracking-wide bg-accent/10 text-accent">{{ __('Popular') }}</span>
                                     <span x-show="option.category"
                                         class="truncate text-[11px] font-normal text-neutral-500 dark:text-fg-faint"
                                         x-text="option.category"></span>
