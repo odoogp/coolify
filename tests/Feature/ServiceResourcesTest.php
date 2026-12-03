@@ -172,3 +172,11 @@ it('recreates only the monitor container, never odoo', function () {
         ->and($command)->toEndWith('up -d --no-deps --force-recreate monitor')
         ->and($command)->not->toContain('--remove-orphans');
 });
+
+it('ships the resources program and page in the production image', function () {
+    $dockerfile = (string) file_get_contents(base_path('docker/production/Dockerfile'));
+
+    expect($dockerfile)->toContain('COPY --chown=www-data:www-data resources/getcloud-monitor ./resources/getcloud-monitor')
+        ->and(OdooMonitor::script())->not->toBe('')
+        ->and(OdooMonitor::page('x', '/data', '/back'))->not->toBeNull();
+});

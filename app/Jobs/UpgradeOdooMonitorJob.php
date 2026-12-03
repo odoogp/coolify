@@ -55,7 +55,7 @@ class UpgradeOdooMonitorJob implements ShouldBeUnique, ShouldQueue
 
     public static function needsUpgrade(Service $service): bool
     {
-        if (! $service->supportsOdooJupyter()) {
+        if (! $service->supportsOdooJupyter() || OdooMonitor::script() === '') {
             return false;
         }
         try {

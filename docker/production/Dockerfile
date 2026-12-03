@@ -187,6 +187,8 @@ COPY --chown=www-data:www-data routes ./routes
 COPY --chown=www-data:www-data storage ./storage
 COPY --chown=www-data:www-data templates ./templates
 COPY --chown=www-data:www-data resources/views ./resources/views
+# GetCloud Resources: the monitor container program and the page GetCloud serves.
+COPY --chown=www-data:www-data resources/getcloud-monitor ./resources/getcloud-monitor
 COPY --chown=www-data:www-data scripts ./scripts
 COPY --chown=www-data:www-data artisan artisan
 COPY --chown=www-data:www-data openapi.yaml ./openapi.yaml

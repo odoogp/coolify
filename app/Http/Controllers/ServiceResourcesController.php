@@ -30,11 +30,14 @@ class ServiceResourcesController extends Controller
         ];
         $title = trim($service->environment->project->name.' · '.$service->environment->name, ' ·');
 
-        return response(OdooMonitor::page(
+        $page = OdooMonitor::page(
             $title,
             route('project.service.resources.data', $parameters),
             route('project.service.configuration', $parameters),
-        ))->header('Cache-Control', 'no-store')
+        );
+        abort_if($page === null, 503, __('Resources are not available in this GetCloud version yet.'));
+
+        return response($page)->header('Cache-Control', 'no-store')
             ->header('X-Frame-Options', 'SAMEORIGIN')
             ->header('Referrer-Policy', 'same-origin');
     }

@@ -37,11 +37,16 @@ class OdooMonitor
         if (! is_array($services)) {
             return $compose;
         }
+        $script = self::script();
+        if ($script === '') {
+            // Program missing from this build: keep whatever monitor the stack already has.
+            return $compose;
+        }
         $command = (string) data_get($services, self::SERVICE_NAME.'.command.0', '');
         $volumes = $yaml['volumes'] ?? [];
         // A changed monitor.py rewrites the command, so updates roll out on the next start.
         if (
-            $command === self::script()
+            $command === $script
             && ! isset($services['beszelagent'])
             && ! isset($services['beszelfilter'])
             && is_array($volumes) && ! array_key_exists('beszel-data', $volumes)
@@ -55,7 +60,7 @@ class OdooMonitor
             'restart' => 'unless-stopped',
             'user' => '0:0',
             'entrypoint' => ['python', '-c'],
-            'command' => [self::script()],
+            'command' => [$script],
             // No SERVICE_URL_*: the monitor gets no domain and no Traefik route.
             'environment' => [
                 'SUFFIX=-'.$project,
@@ -183,28 +188,42 @@ class OdooMonitor
     }
 
     /**
-     * The container program, resources/getcloud-monitor/monitor.py.
+     * The container program, resources/getcloud-monitor/monitor.py, or '' when the build lacks it.
      * It may not contain a dollar sign: Compose would read it as a variable.
      */
     public static function script(): string
     {
-        static $script = null;
-
-        return $script ??= (string) file_get_contents(dirname(__DIR__, 2).'/resources/getcloud-monitor/monitor.py');
+        return self::bundledFile('monitor.py');
     }
 
     /**
-     * The Resources page, served by GetCloud.
+     * The Resources page, served by GetCloud, or null when the build lacks it.
      */
-    public static function page(string $title, string $dataUrl, string $backUrl): string
+    public static function page(string $title, string $dataUrl, string $backUrl): ?string
     {
-        $html = (string) file_get_contents(dirname(__DIR__, 2).'/resources/getcloud-monitor/index.html');
+        $html = self::bundledFile('index.html');
+        if ($html === '') {
+            return null;
+        }
 
         return strtr($html, [
             '__TITLE__' => e($title),
             '__BACK_URL__' => e($backUrl),
             '__DATA_URL__' => (string) json_encode($dataUrl, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT),
         ]);
+    }
+
+    /**
+     * Reads a file from resources/getcloud-monitor without warnings (the production image must COPY it).
+     */
+    private static function bundledFile(string $name): string
+    {
+        $path = dirname(__DIR__, 2).'/resources/getcloud-monitor/'.$name;
+        if (! is_file($path) || ! is_readable($path)) {
+            return '';
+        }
+
+        return (string) file_get_contents($path);
     }
 
     private static function monitorApplication(Service $service): ?ServiceApplication
