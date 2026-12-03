@@ -6,6 +6,7 @@ use App\Enums\ActivityTypes;
 use App\Enums\ApplicationDeploymentStatus;
 use App\Jobs\CheckHelperImageJob;
 use App\Jobs\PullChangelog;
+use App\Jobs\UpgradeOdooMonitorJob;
 use App\Models\ApplicationDeploymentQueue;
 use App\Models\Environment;
 use App\Models\InstanceSettings;
@@ -75,6 +76,15 @@ class Init extends Command
         //
         $this->updateTraefikLabels();
         $this->cleanupUnusedNetworkFromCoolifyProxy();
+
+        try {
+            $queued = UpgradeOdooMonitorJob::dispatchForOutdated();
+            if ($queued > 0) {
+                echo "Queued the Resources monitor update for {$queued} Odoo services\n";
+            }
+        } catch (\Throwable $e) {
+            echo "Could not queue the Resources monitor update: {$e->getMessage()}\n";
+        }
 
         try {
             $this->call('cleanup:redis', ['--restart' => true, '--clear-locks' => true]);

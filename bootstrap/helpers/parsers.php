@@ -2691,6 +2691,14 @@ function serviceParser(Service $resource): Collection
             ]) ?? $resource);
             $savedService->refresh();
         }
+        // GetCloud Resources lives under Odoo's own domain (/_recursos), never on a sslip host.
+        if (
+            $savedService instanceof ServiceApplication
+            && $serviceName === OdooMonitor::SERVICE_NAME
+            && OdooMonitor::alignRoute($resource)
+        ) {
+            $savedService->refresh();
+        }
         if ($savedService->serviceType()) {
             $fqdns = generateServiceSpecificFqdns($savedService);
         } else {

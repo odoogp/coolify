@@ -755,7 +755,7 @@ test('client jupyter mounts that environment addon volume', function () {
     ]);
 });
 
-test('launching odoo adds one beszel container for that stack', function () {
+test('launching odoo adds one getcloud resources container for that stack', function () {
     $compose = OdooMonitor::inject(odooCompose(), 'abc123');
     $parsed = Yaml::parse($compose);
     $services = $parsed['services'];
@@ -764,36 +764,63 @@ test('launching odoo adds one beszel container for that stack', function () {
 
     expect(array_keys($services))->toContain('monitor')
         ->and(array_keys($services))->not->toContain('beszelagent')
-        ->and(array_keys($services))->not->toContain('beszelfilter')
         ->and(array_keys($services))->not->toContain('cadvisor')
-        ->and(array_keys($services))->not->toContain('prometheus')
         ->and($again)->toBe($compose)
         ->and($services['monitor']['image'])->toBe('python:3.12-alpine')
         ->and($services['monitor']['environment'])->toContain('SERVICE_URL_MONITOR_8090')
-        ->and($services['monitor']['environment'])->toContain('APP_URL=https://${SERVICE_FQDN_MONITOR}')
-        ->and($services['monitor']['environment'])->toContain('AUTO_LOGIN=monitor@gpsh.local')
-        ->and($services['monitor']['environment'])->toContain('ALLOW=odoo-abc123,postgresql-abc123,postgres-abc123')
+        ->and($services['monitor']['environment'])->toContain('TOKEN=${SERVICE_PASSWORD_MONITOR}')
+        ->and($services['monitor']['environment'])->toContain('BASE_PATH=/_recursos')
+        ->and($services['monitor']['environment'])->toContain('SUFFIX=-abc123')
+        ->and($services['monitor']['environment'])->toContain('SELF=monitor-abc123')
+        ->and($services['monitor']['environment'])->toContain('VOLUME_PREFIX=abc123_')
         ->and($services['monitor']['volumes'])->toBe(OdooMonitor::filterVolumes())
-        ->and($script)->toContain('universal-token')
-        ->and($script)->toContain('/containers/json')
-        ->and($script)->toContain('0.21.0')
-        ->and($script)->toContain('beszel-agent_linux_')
+        ->and($parsed['volumes'])->toHaveKey('monitor-data')
+        ->and($parsed['volumes'])->not->toHaveKey('beszel-data')
+        ->and($script)->toStartWith('# getcloud-monitor v1')
+        ->and($script)->toContain('INDEX = "<!doctype html>')
+        ->and($script)->not->toContain('__INDEX_HTML__')
+        ->and($script)->not->toContain('beszel-agent')
         ->and(OdooMonitor::alignServices([
             'monitor' => [
                 'image' => 'python:3.12-alpine',
-                'volumes' => ['abc_beszel-data:/beszel_data', '/var/run/docker.sock:/elsewhere'],
+                'volumes' => ['abc_monitor-data:/data', '/var/run/docker.sock:/elsewhere'],
             ],
         ])['monitor']['volumes'])->toBe([
             '/var/run/docker.sock:/var/run/docker.sock:ro',
-            'abc_beszel-data:/beszel_data',
+            'abc_monitor-data:/data',
         ])
-        ->and($parsed['volumes'])->toHaveKey('beszel-data')
-        ->and($parsed['volumes'])->not->toHaveKey('beszel-run')
         ->and(OdooMonitor::hidesTerminal('monitor'))->toBeTrue()
         ->and(OdooMonitor::hidesTerminal('odoo'))->toBeFalse()
-        ->and(OdooMonitor::dashboardUrl('https://monitor.example.test', 'odoo-abc123', 'postgresql-abc123'))
-        ->toBe('https://monitor.example.test')
         ->and(OdooMonitor::inject(odooCompose(), 'not a project'))->toBe(odooCompose());
+});
+
+test('an existing beszel monitor is replaced by the resources container', function () {
+    $old = Yaml::parse(OdooMonitor::inject(odooCompose(), 'abc123'));
+    $old['services']['monitor']['command'] = ['import beszel'];
+    $old['volumes']['beszel-data'] = ['driver' => 'local'];
+
+    $parsed = Yaml::parse(OdooMonitor::inject(Yaml::dump($old, 8, 2), 'abc123'));
+
+    expect($parsed['services']['monitor']['command'][0])->toBe(OdooMonitor::script())
+        ->and($parsed['volumes'])->not->toHaveKey('beszel-data')
+        ->and($parsed['services']['monitor']['environment'])->toContain('RETIRE_VOLUMES=abc123_beszel-data,abc123_beszel-run');
+});
+
+test('the resources program has no dollar sign for compose to interpolate and is valid python', function () {
+    $script = OdooMonitor::script();
+
+    expect($script)->not->toContain('$')
+        ->and(file_get_contents(dirname(__DIR__, 2).'/resources/getcloud-monitor/index.html'))->not->toContain('$')
+        ->and($script)->toContain('def valid(value, kind)')
+        ->and($script)->toContain('hmac.compare_digest')
+        ->and($script)->toContain('HttpOnly; Secure; SameSite=Lax');
+});
+
+test('resources tickets are signed the way the container checks them', function () {
+    $ticket = OdooMonitor::ticket('secret', 1700000120);
+
+    expect($ticket)->toBe('open.1700000120.'.hash_hmac('sha256', 'open.1700000120', 'secret'))
+        ->and(substr_count($ticket, '.'))->toBe(2);
 });
 
 test('the odoo terminal opens the odoo shell and the other containers keep theirs', function () {
@@ -842,6 +869,23 @@ test('odoo shares its certificate and the owner jupyter starts later', function 
         ->and(implode("\n", $services['jupyter']['labels']))->not->toContain('certresolver')
         ->and(OdooJupyter::backgroundStartCommand('/data/coolify/services/abc123', 'abc123'))
         ->toBe('true');
+});
+
+test('resources under the odoo host do not repeat that host in the certificate', function () {
+    $services = OdooJupyter::shareOdooCertificate([
+        'odoo' => ['labels' => [
+            'traefik.http.routers.https-0-abc.tls.domains[0].main=odoogp.getcloud.sh',
+            'traefik.http.routers.https-0-abc.tls.certresolver=letsencrypt',
+        ]],
+        'monitor' => ['labels' => [
+            'traefik.http.routers.https-0-abc-monitor.rule=Host(`odoogp.getcloud.sh`) && PathPrefix(`/_recursos`)',
+            'traefik.http.routers.https-0-abc-monitor.tls.domains[0].main=odoogp.getcloud.sh',
+            'traefik.http.routers.https-0-abc-monitor.tls.certresolver=letsencrypt',
+        ]],
+    ]);
+
+    expect(implode("\n", $services['odoo']['labels']))->not->toContain('.sans=')
+        ->and(implode("\n", $services['monitor']['labels']))->not->toContain('certresolver');
 });
 
 test('a project host is the chosen name on the base domain and staging adds the branch', function () {

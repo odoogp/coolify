@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Recursos · GetCloud</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0B1220;color:#F8FAFC;font-family:Geist,Inter,system-ui,-apple-system,"Segoe UI",sans-serif;font-size:14px;line-height:1.45}
+.wrap{max-width:1240px;margin:0 auto;padding:28px 24px 56px;display:flex;flex-direction:column;gap:20px}
+.mono{font-family:"Geist Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+.dim{color:#9aa8c7}
+.card{background:#101a33;border:1px solid rgba(148,178,255,.14);border-radius:12px;padding:16px}
+.top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+h1{margin:0;font-size:22px;font-weight:600;letter-spacing:-.01em}
+h2{margin:0;font-size:15px;font-weight:600}
+.pills{display:inline-flex;padding:3px;gap:2px;border-radius:9px;background:#101a33;border:1px solid rgba(148,178,255,.14)}
+.pills button{min-width:48px;height:32px;padding:0 10px;border:0;border-radius:7px;font:500 12px inherit;font-family:inherit;cursor:pointer;background:transparent;color:#9aa8c7}
+.pills button[aria-pressed=true]{background:#1b2a57;color:#F8FAFC}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.kpi{display:flex;flex-direction:column;gap:8px}
+.kpi .label{font-size:12px;color:#9aa8c7}
+.kpi .value{display:flex;align-items:baseline;gap:6px}
+.kpi .value b{font-size:26px;font-weight:600;letter-spacing:-.02em}
+.kpi .foot{font-size:12px;color:#9aa8c7}
+.spark{width:100%;height:40px;display:block}
+.chart-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;align-items:center;margin-bottom:14px}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:#b6c2db}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.sw{width:10px;height:10px;border-radius:3px;flex:none;display:inline-block}
+.plot{display:flex;gap:10px}
+.axis{display:flex;flex-direction:column;justify-content:space-between;font-size:11px;color:#9aa8c7;text-align:right;min-width:48px}
+.area{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.area svg{width:100%;display:block}
+.xl{display:flex;justify-content:space-between;font-size:11px;color:#9aa8c7}
+.split{display:flex;flex-wrap:wrap;gap:16px}
+.split>.wide{flex:999 1 560px;min-width:0}
+.split>.narrow{flex:1 1 320px;min-width:0}
+.scroll{overflow-x:auto}
+table{width:100%;min-width:760px;border-collapse:collapse;font-size:13px}
+th{font-weight:500;font-size:12px;color:#9aa8c7;text-align:left;padding:8px;border-bottom:1px solid rgba(148,178,255,.14)}
+td{padding:12px 8px;border-bottom:1px solid rgba(148,178,255,.08);vertical-align:middle}
+.who{display:flex;align-items:center;gap:10px}
+.state{display:inline-flex;align-items:center;gap:6px;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:500;border:1px solid}
+.state.ok{border-color:rgba(16,185,129,.3);background:rgba(16,185,129,.1);color:#6ee7b7}
+.state.off{border-color:rgba(148,178,255,.2);background:rgba(148,178,255,.06);color:#b6c2db}
+.state.bad{border-color:rgba(239,68,68,.3);background:rgba(239,68,68,.1);color:#fca5a5}
+.cellspark{display:flex;align-items:center;gap:10px}
+.cellspark svg{width:90px;height:24px;flex:none}
+.vol{display:flex;flex-direction:column;gap:4px}
+.vol .row{display:flex;justify-content:space-between;gap:8px}
+.vol svg{flex:1;min-width:0;height:24px}
+.empty{padding:24px;text-align:center;color:#9aa8c7}
+.notice{padding:12px 16px;border-radius:12px;border:1px solid rgba(245,158,11,.3);background:rgba(245,158,11,.08);color:#fde68a;display:none}
+</style>
+</head>
+<body>
+<main class="wrap">
+<div class="top">
+<div>
+<h1>Recursos del servicio</h1>
+<div class="dim" style="font-size:13px" id="subtitle">Cargando…</div>
+</div>
+<div class="pills" role="group" aria-label="Rango de tiempo">
+<button type="button" data-range="1h" aria-pressed="false">1h</button>
+<button type="button" data-range="24h" aria-pressed="true">24h</button>
+<button type="button" data-range="7d" aria-pressed="false">7d</button>
+</div>
+</div>
+<div class="notice" id="notice" role="status"></div>
+
+<section class="kpis" aria-label="Consumo ahora">
+<div class="card kpi"><div class="label">CPU ahora</div><div class="value"><b id="k-cpu">–</b><span class="dim">núcleos en uso</span></div><svg class="spark" viewBox="0 0 200 40" preserveAspectRatio="none" aria-hidden="true" id="s-cpu"></svg><div class="foot" id="f-cpu"></div></div>
+<div class="card kpi"><div class="label">Memoria ahora</div><div class="value"><b id="k-mem">–</b><span class="dim">en uso</span></div><svg class="spark" viewBox="0 0 200 40" preserveAspectRatio="none" aria-hidden="true" id="s-mem"></svg><div class="foot" id="f-mem"></div></div>
+<div class="card kpi"><div class="label">Disco usado ahora</div><div class="value"><b id="k-disk">–</b><span class="dim" id="k-disk-n"></span></div><svg class="spark" viewBox="0 0 200 40" preserveAspectRatio="none" aria-hidden="true" id="s-disk"></svg><div class="foot" id="f-disk"></div></div>
+<div class="card kpi"><div class="label">Estabilidad</div><div class="value"><b id="k-restarts">–</b><span class="dim">reinicios automáticos</span></div><div class="foot" id="f-up"></div></div>
+</section>
+
+<section class="card" aria-label="CPU por contenedor">
+<div class="chart-head"><h2>CPU por contenedor</h2><div class="legend" id="l-cpu"></div></div>
+<div class="plot"><div class="axis mono" style="height:200px"><span id="a-cpu-top"></span><span id="a-cpu-mid"></span><span>0</span></div>
+<div class="area"><svg viewBox="0 0 600 200" preserveAspectRatio="none" style="height:200px" role="img" aria-label="CPU de cada contenedor en el rango elegido" id="c-cpu"></svg><div class="xl mono" id="x-cpu"></div></div></div>
+</section>
+
+<section class="card" aria-label="Memoria por contenedor">
+<div class="chart-head"><h2>Memoria por contenedor</h2><div class="legend" id="l-mem"></div></div>
+<div class="plot"><div class="axis mono" style="height:160px"><span id="a-mem-top"></span><span id="a-mem-mid"></span><span>0</span></div>
+<div class="area"><svg viewBox="0 0 600 160" preserveAspectRatio="none" style="height:160px" role="img" aria-label="Memoria de cada contenedor en el rango elegido" id="c-mem"></svg><div class="xl mono" id="x-mem"></div></div></div>
+</section>
+
+<div class="split">
+<section class="card wide" aria-label="Contenedores">
+<h2 style="margin-bottom:8px">Contenedores</h2>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Contenedor</th><th scope="col">Estado</th><th scope="col">CPU ahora</th><th scope="col">CPU en el rango</th><th scope="col">Memoria ahora</th><th scope="col">Memoria en el rango</th><th scope="col">Arriba</th><th scope="col" style="text-align:right">Reinicios</th></tr></thead>
+<tbody id="t-rows"></tbody>
+</table></div>
+</section>
+<section class="card narrow" aria-label="Volúmenes">
+<h2 style="margin-bottom:14px">Volúmenes</h2>
+<div id="v-rows" style="display:flex;flex-direction:column;gap:16px"></div>
+<p class="dim" style="margin:14px 0 0;font-size:12px" id="v-foot"></p>
+</section>
+</div>
+</main>
+<script>
+(function () {
+  var COLORS = ["#38BDF8", "#8B5CF6", "#F59E0B", "#34D399", "#F472B6", "#A3E635", "#FB923C", "#60A5FA"];
+  var LABELS = { "1h": "la última hora", "24h": "las últimas 24 h", "7d": "los últimos 7 días" };
+  var DAYS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
+  var range = "24h";
+  var timer = null;
+
+  function el(id) { return document.getElementById(id); }
+  function esc(text) {
+    return String(text == null ? "" : text).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function num(v) { return typeof v === "number" && isFinite(v) ? v : 0; }
+  function peak(list) { var m = 0; list.forEach(function (v) { if (num(v) > m) { m = v; } }); return m; }
+  function known(list) { return list.filter(function (v) { return typeof v === "number"; }); }
+  function avg(list) { var k = known(list); return k.length ? k.reduce(function (a, b) { return a + b; }, 0) / k.length : 0; }
+  function bytes(b) {
+    if (typeof b !== "number") { return "–"; }
+    if (b >= 1073741824) { return (b / 1073741824).toFixed(2) + " GB"; }
+    if (b >= 1048576) { return Math.round(b / 1048576) + " MB"; }
+    return Math.max(0, Math.round(b / 1024)) + " KB";
+  }
+  function cores(c) { return num(c).toFixed(2); }
+  function growth(b) { return (b >= 0 ? "+" : "−") + bytes(Math.abs(b)); }
+  function ago(ts) {
+    if (!ts) { return "–"; }
+    var s = Math.max(0, Date.now() / 1000 - ts);
+    if (s < 3600) { return Math.max(1, Math.round(s / 60)) + " min"; }
+    if (s < 86400) { return Math.floor(s / 3600) + " h " + Math.round((s % 3600) / 60) + " min"; }
+    var d = Math.floor(s / 86400);
+    return d + (d === 1 ? " día" : " días");
+  }
+  function clock(ts) {
+    var d = new Date(ts * 1000);
+    if (range === "7d") { return DAYS[d.getDay()]; }
+    return ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2);
+  }
+  function x(i, n, w) { return n <= 1 ? 0 : (i / (n - 1)) * w; }
+  function y(v, max, h) { return h - (num(v) / (max || 1)) * h; }
+  function linePath(list, max, w, h) {
+    var d = "";
+    list.forEach(function (v, i) { d += (i ? " L" : "M") + x(i, list.length, w).toFixed(1) + " " + y(v, max, h).toFixed(1); });
+    return d;
+  }
+  function areaPath(lower, upper, max, w, h) {
+    var n = upper.length;
+    if (!n) { return ""; }
+    var d = "M0 " + y(upper[0], max, h).toFixed(1);
+    for (var i = 1; i < n; i++) { d += " L" + x(i, n, w).toFixed(1) + " " + y(upper[i], max, h).toFixed(1); }
+    for (var j = n - 1; j >= 0; j--) { d += " L" + x(j, n, w).toFixed(1) + " " + y(lower[j], max, h).toFixed(1); }
+    return d + " Z";
+  }
+  function spark(list, color, w, h, fill) {
+    var k = known(list);
+    if (k.length < 2) { return ""; }
+    var lo = Math.min.apply(null, k), hi = Math.max.apply(null, k);
+    var base = fill ? 0 : lo - (hi - lo) * 0.15;
+    var max = (hi - base) * 1.15 || 1;
+    var shifted = list.map(function (v) { return typeof v === "number" ? v - base : null; });
+    var out = "";
+    if (fill) {
+      out += "<path d=\"" + areaPath(shifted.map(function () { return 0; }), shifted, max, w, h) + "\" fill=\"" + color + "\" fill-opacity=\".18\"></path>";
+    }
+    return out + "<path d=\"" + linePath(shifted, max, w, h) + "\" fill=\"none\" stroke=\"" + color + "\" stroke-width=\"1.5\" vector-effect=\"non-scaling-stroke\"></path>";
+  }
+  function nice(v) {
+    if (v <= 0) { return 1; }
+    var p = Math.pow(10, Math.floor(Math.log10(v)));
+    var steps = [1, 2, 2.5, 5, 10];
+    for (var i = 0; i < steps.length; i++) { if (steps[i] * p >= v) { return steps[i] * p; } }
+    return 10 * p;
+  }
+  function stacked(svgId, containers, key, w, h, markers, data, format) {
+    var n = data.times.length;
+    var lower = new Array(n).fill(0);
+    var layers = [];
+    containers.forEach(function (c, idx) {
+      var upper = lower.map(function (v, i) { return v + num(c[key][i]); });
+      layers.push({ lower: lower, upper: upper, color: COLORS[idx % COLORS.length] });
+      lower = upper;
+    });
+    var max = nice(peak(lower) * 1.15);
+    var svg = "";
+    [0.5, h / 2, h - 0.5].forEach(function (gy) {
+      svg += "<line x1=\"0\" y1=\"" + gy + "\" x2=\"" + w + "\" y2=\"" + gy + "\" stroke=\"rgba(148,178,255,.12)\" vector-effect=\"non-scaling-stroke\"></line>";
+    });
+    layers.forEach(function (l) {
+      svg += "<path d=\"" + areaPath(l.lower, l.upper, max, w, h) + "\" fill=\"" + l.color + "\" fill-opacity=\".55\"></path>";
+    });
+    var first = data.times[0] - data.step, last = data.times[n - 1];
+    markers.forEach(function (m) {
+      var mx = ((m.ts - first) / (last - first)) * w;
+      if (mx >= 0 && mx <= w) {
+        svg += "<line x1=\"" + mx.toFixed(1) + "\" y1=\"0\" x2=\"" + mx.toFixed(1) + "\" y2=\"" + h + "\" stroke=\"#F8FAFC\" stroke-opacity=\".45\" stroke-dasharray=\"3 3\" vector-effect=\"non-scaling-stroke\"><title>Inicio de " + esc(m.name) + "</title></line>";
+      }
+    });
+    el(svgId).innerHTML = svg;
+    return { top: format(max), mid: format(max / 2) };
+  }
+  function legend(id, containers, key, format) {
+    el(id).innerHTML = containers.map(function (c, idx) {
+      var now = c.now ? c.now[key] : null;
+      return "<span><i class=\"sw\" style=\"background:" + COLORS[idx % COLORS.length] + "\"></i>" + esc(c.name) + " <b class=\"mono\" style=\"font-weight:500\">" + (now == null ? "–" : format(now)) + "</b></span>";
+    }).join("");
+  }
+  function xLabels(id, times) {
+    var n = times.length, picks = [0, Math.round(n * 0.25), Math.round(n * 0.5), Math.round(n * 0.75), n - 1];
+    el(id).innerHTML = picks.map(function (i, k) { return "<span>" + (k === 4 ? "ahora" : esc(clock(times[i]))) + "</span>"; }).join("");
+  }
+  function stateBadge(c) {
+    if (c.status === "running" && c.health === "unhealthy") { return "<span class=\"state bad\">Con fallas</span>"; }
+    if (c.status === "running") { return "<span class=\"state ok\">Corriendo</span>"; }
+    if (c.status === "restarting") { return "<span class=\"state bad\">Reiniciando</span>"; }
+    return "<span class=\"state off\">Detenido</span>";
+  }
+
+  function render(data) {
+    var cs = data.containers;
+    var n = data.times.length;
+    var totalCpu = new Array(n).fill(null), totalMem = new Array(n).fill(null);
+    cs.forEach(function (c) {
+      for (var i = 0; i < n; i++) {
+        if (typeof c.cpu[i] === "number") { totalCpu[i] = num(totalCpu[i]) + c.cpu[i]; }
+        if (typeof c.mem[i] === "number") { totalMem[i] = num(totalMem[i]) + c.mem[i]; }
+      }
+    });
+    var running = cs.filter(function (c) { return c.now; });
+    var cpuNow = running.reduce(function (a, c) { return a + num(c.now.cpu); }, 0);
+    var memNow = running.reduce(function (a, c) { return a + num(c.now.mem); }, 0);
+    var label = LABELS[data.range];
+
+    el("subtitle").textContent = cs.length + (cs.length === 1 ? " contenedor" : " contenedores") + " · se actualiza cada 15 s";
+    el("k-cpu").textContent = cores(cpuNow);
+    el("k-mem").textContent = bytes(memNow);
+    el("s-cpu").innerHTML = spark(totalCpu, "#38BDF8", 200, 40, true);
+    el("s-mem").innerHTML = spark(totalMem, "#38BDF8", 200, 40, true);
+    el("f-cpu").textContent = known(totalCpu).length ? "Promedio " + cores(avg(totalCpu)) + " · pico " + cores(peak(totalCpu)) + " en " + label : "Aún no hay datos en " + label;
+    el("f-mem").textContent = known(totalMem).length ? "Promedio " + bytes(avg(totalMem)) + " · pico " + bytes(peak(totalMem)) + " en " + label : "Aún no hay datos en " + label;
+
+    var vols = data.volumes;
+    var totalDisk = new Array(n).fill(null);
+    vols.forEach(function (v) { v.series.forEach(function (s, i) { if (typeof s === "number") { totalDisk[i] = num(totalDisk[i]) + s; } }); });
+    var diskNow = vols.reduce(function (a, v) { return a + num(v.now); }, 0);
+    var diskGrowth = vols.reduce(function (a, v) { return a + num(v.growth); }, 0);
+    el("k-disk").textContent = vols.length ? bytes(diskNow) : "–";
+    el("k-disk-n").textContent = vols.length ? "en " + vols.length + (vols.length === 1 ? " volumen" : " volúmenes") : "midiendo…";
+    el("s-disk").innerHTML = spark(totalDisk, "#38BDF8", 200, 40, false);
+    el("f-disk").textContent = vols.length ? growth(diskGrowth) + " en " + label : "El primer tamaño aparece en unos minutos";
+
+    var restarts = cs.reduce(function (a, c) { return a + num(c.restarts); }, 0);
+    var newest = cs.reduce(function (a, c) { return c.status === "running" && c.started > a ? c.started : a; }, 0);
+    el("k-restarts").textContent = String(restarts);
+    el("f-up").textContent = newest ? "Último inicio hace " + ago(newest) : "Ningún contenedor corriendo";
+
+    var cpuAxis = stacked("c-cpu", cs, "cpu", 600, 200, data.markers, data, function (v) { return v.toFixed(v < 1 ? 2 : 1); });
+    var memAxis = stacked("c-mem", cs, "mem", 600, 160, data.markers, data, bytes);
+    el("a-cpu-top").textContent = cpuAxis.top; el("a-cpu-mid").textContent = cpuAxis.mid;
+    el("a-mem-top").textContent = memAxis.top; el("a-mem-mid").textContent = memAxis.mid;
+    legend("l-cpu", cs, "cpu", cores);
+    legend("l-mem", cs, "mem", bytes);
+    xLabels("x-cpu", data.times);
+    xLabels("x-mem", data.times);
+
+    el("t-rows").innerHTML = cs.length ? cs.map(function (c, idx) {
+      var color = COLORS[idx % COLORS.length];
+      return "<tr><td><div class=\"who\"><i class=\"sw\" style=\"background:" + color + "\"></i><div><div style=\"font-weight:500\">" + esc(c.name) + "</div><div class=\"dim\" style=\"font-size:12px\">" + esc(c.image) + "</div></div></div></td>"
+        + "<td>" + stateBadge(c) + "</td>"
+        + "<td class=\"mono\">" + (c.now ? cores(c.now.cpu) : "–") + "</td>"
+        + "<td><div class=\"cellspark\"><svg viewBox=\"0 0 100 24\" preserveAspectRatio=\"none\" aria-hidden=\"true\">" + spark(c.cpu, color, 100, 24, false) + "</svg><span class=\"dim\" style=\"font-size:12px\">pico <b class=\"mono\" style=\"font-weight:500;color:#F8FAFC\">" + cores(c.cpu_peak) + "</b></span></div></td>"
+        + "<td class=\"mono\">" + (c.now ? bytes(c.now.mem) : "–") + "</td>"
+        + "<td><div class=\"cellspark\"><svg viewBox=\"0 0 100 24\" preserveAspectRatio=\"none\" aria-hidden=\"true\">" + spark(c.mem, color, 100, 24, false) + "</svg><span class=\"dim\" style=\"font-size:12px\">pico <b class=\"mono\" style=\"font-weight:500;color:#F8FAFC\">" + bytes(c.mem_peak) + "</b></span></div></td>"
+        + "<td style=\"color:#b6c2db\">" + (c.status === "running" ? ago(c.started) : "–") + "</td>"
+        + "<td class=\"mono\" style=\"text-align:right\">" + num(c.restarts) + "</td></tr>";
+    }).join("") : "<tr><td colspan=\"8\" class=\"empty\">No hay contenedores de este servicio.</td></tr>";
+
+    el("v-rows").innerHTML = vols.length ? vols.map(function (v, idx) {
+      var color = COLORS[idx % COLORS.length];
+      return "<div class=\"vol\"><div class=\"row\"><span>" + esc(v.name) + "</span><span class=\"mono\">" + bytes(v.now) + "</span></div>"
+        + "<div class=\"cellspark\"><svg viewBox=\"0 0 100 24\" preserveAspectRatio=\"none\" aria-hidden=\"true\">" + spark(v.series, color, 100, 24, false) + "</svg><span class=\"dim mono\" style=\"font-size:12px;min-width:72px;text-align:right\">" + growth(num(v.growth)) + "</span></div></div>";
+    }).join("") : "<div class=\"empty\">Midiendo los volúmenes…</div>";
+    el("v-foot").textContent = vols.length ? "Uso de cada volumen en " + label + ". Se mide cada 15 minutos." : "";
+  }
+
+  function load() {
+    fetch("api/data?range=" + encodeURIComponent(range), { credentials: "same-origin", cache: "no-store" })
+      .then(function (r) {
+        if (r.status === 401) { throw new Error("expired"); }
+        if (!r.ok) { throw new Error("failed"); }
+        return r.json();
+      })
+      .then(function (data) { el("notice").style.display = "none"; render(data); })
+      .catch(function (e) {
+        var box = el("notice");
+        box.textContent = e.message === "expired" ? "La sesión terminó. Vuelve a abrir Recursos desde GetCloud." : "No pudimos leer los datos. Reintentamos en unos segundos.";
+        box.style.display = "block";
+        if (e.message === "expired" && timer) { clearInterval(timer); timer = null; }
+      });
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll("[data-range]"), function (b) {
+    b.addEventListener("click", function () {
+      range = b.getAttribute("data-range");
+      Array.prototype.forEach.call(document.querySelectorAll("[data-range]"), function (o) { o.setAttribute("aria-pressed", o === b ? "true" : "false"); });
+      load();
+    });
+  });
+  load();
+  timer = setInterval(load, 15000);
+})();
+</script>
+</body>
+</html>

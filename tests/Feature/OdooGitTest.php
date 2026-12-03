@@ -971,10 +971,10 @@ it('shows editor, monitor, and odoo log icons on the project environments', func
 
     Livewire::test(Show::class, ['project_uuid' => $this->project->uuid])
         ->assertSee('jupyter.example.test?token=labtoken')
-        ->assertSee('monitor.example.test')
+        ->assertSee('/service/'.$service->uuid.'/resources')
         ->assertSee('only=odoo')
         ->assertSee('Editor')
-        ->assertSee('Monitor')
+        ->assertSee('Resources')
         ->assertSee('Logs')
         ->assertSee('Terminal')
         ->assertSee('shell=odoo')

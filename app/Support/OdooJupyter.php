@@ -2196,11 +2196,18 @@ BASH));
                 $sans[] = $matches[1];
             }
         }
-        $sans = array_values(array_unique($sans));
         $odooLabels = $services['odoo']['labels'] ?? null;
         if ($odooLabels instanceof \Illuminate\Support\Collection) {
             $odooLabels = $odooLabels->all();
         }
+        // A sidecar served under Odoo's own host (Resources at /_recursos) is already covered.
+        $odooHosts = [];
+        foreach (is_array($odooLabels) ? $odooLabels : [] as $label) {
+            if (is_string($label) && preg_match('/tls\.domains\[0\]\.main=([A-Za-z0-9.-]+)$/', $label, $matches)) {
+                $odooHosts[] = $matches[1];
+            }
+        }
+        $sans = array_values(array_diff(array_unique($sans), $odooHosts));
         if ($sans !== [] && is_array($odooLabels)) {
             $services['odoo']['labels'] = $odooLabels;
             foreach ($services['odoo']['labels'] as $label) {

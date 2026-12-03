@@ -136,7 +136,7 @@
                     @if ($monitorUrl)
                         <a class="button" target="_blank" rel="noopener noreferrer" href="{{ $monitorUrl }}">
                             <x-reicon name="external-link" class="size-3.5 opacity-70" />
-                            {{ __('Monitor') }}
+                            {{ __('Resources') }}
                         </a>
                     @endif
                 </div>
@@ -281,7 +281,7 @@
                     @if ($monitorUrl)
                         <a class="button" target="_blank" rel="noopener noreferrer" href="{{ $monitorUrl }}">
                             <x-reicon name="external-link" class="size-3.5 opacity-70" />
-                            {{ __('Monitor') }}
+                            {{ __('Resources') }}
                         </a>
                     @endif
                     @if ($service->isDeployable)
