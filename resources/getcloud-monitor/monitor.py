@@ -1,8 +1,9 @@
-# getcloud-monitor v1
+# getcloud-monitor v2
 # Resource usage of one service: only the containers named *SUFFIX and the volumes named PREFIX*.
-# Samples CPU and memory every 15 s and volume sizes every 15 min into SQLite, and serves the
-# dashboard under BASE_PATH. Access needs a short-lived link signed by GetCloud with TOKEN.
-import calendar, hashlib, hmac, json, os, socket, sqlite3, threading, time
+# Samples CPU and memory every 15 s and volume sizes every 15 min into SQLite. The report is
+# served on 127.0.0.1 only: GetCloud reads it with docker exec and shows the page itself, so
+# nothing here is reachable from outside the container.
+import calendar, json, os, socket, sqlite3, threading, time
 from http.client import HTTPConnection
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, quote, urlsplit
@@ -10,8 +11,6 @@ from urllib.parse import parse_qs, quote, urlsplit
 SUFFIX = os.environ.get("SUFFIX", "")
 SELF = os.environ.get("SELF", "")
 PREFIX = os.environ.get("VOLUME_PREFIX", "")
-TOKEN = os.environ.get("TOKEN", "")
-BASE = "/" + os.environ.get("BASE_PATH", "/_recursos").strip("/")
 RETIRE = {n for n in os.environ.get("RETIRE", "").split(",") if n}
 RETIRE_VOLUMES = [n for n in os.environ.get("RETIRE_VOLUMES", "").split(",") if n]
 DB = "/data/monitor.db"
@@ -19,10 +18,7 @@ SOCK = "/var/run/docker.sock"
 SAMPLE_EVERY = 15
 VOLUME_EVERY = 900
 KEEP = 8 * 86400
-COOKIE = "getcloud_resources"
-SESSION = 12 * 3600
 RANGES = {"1h": (3600, 60), "24h": (86400, 1800), "7d": (604800, 10800)}
-INDEX = __INDEX_HTML__
 
 details = {}
 details_lock = threading.Lock()
@@ -262,31 +258,6 @@ def report(window):
             "containers": containers, "volumes": disks, "markers": markers}
 
 
-def signed(payload):
-    return payload + "." + hmac.new(TOKEN.encode(), payload.encode(), hashlib.sha256).hexdigest()
-
-
-def valid(value, kind):
-    if not TOKEN or not value or value.count(".") != 2:
-        return False
-    payload, _sep, mac = value.rpartition(".")
-    expected = hmac.new(TOKEN.encode(), payload.encode(), hashlib.sha256).hexdigest()
-    if not hmac.compare_digest(mac, expected):
-        return False
-    prefix, _sep, expires = payload.partition(".")
-    return prefix == kind and expires.isdigit() and int(expires) > time.time()
-
-
-DENIED = (
-    "<!doctype html><html lang=\"es\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
-    "<title>Recursos</title></head><body style=\"margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;"
-    "background:#0B1220;color:#F8FAFC;font-family:system-ui,sans-serif\"><div style=\"max-width:420px;padding:32px;text-align:center\">"
-    "<h1 style=\"font-size:20px;margin:0 0 8px\">Abre los recursos desde GetCloud</h1>"
-    "<p style=\"color:#b6c2db;margin:0\">Por seguridad este panel solo se abre con el botón Recursos de tu servicio en GetCloud.</p>"
-    "</div></body></html>"
-)
-
-
 class Handler(BaseHTTPRequestHandler):
     server_version = "getcloud-monitor"
     sys_version = ""
@@ -294,50 +265,21 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
-    def send(self, status, body, ctype, extra=None):
-        data = body.encode() if isinstance(body, str) else body
+    def send(self, status, body, ctype):
+        data = body.encode()
         self.send_response(status)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
-        self.send_header("Referrer-Policy", "no-referrer")
-        self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("X-Frame-Options", "DENY")
-        for key, value in (extra or {}).items():
-            self.send_header(key, value)
         self.end_headers()
         self.wfile.write(data)
 
-    def session(self):
-        for part in (self.headers.get("Cookie") or "").split(";"):
-            key, _sep, value = part.strip().partition("=")
-            if key == COOKIE and valid(value, "session"):
-                return True
-        return False
-
     def do_GET(self):
         url = urlsplit(self.path)
-        path = url.path
-        if path == BASE:
-            return self.send(308, "", "text/plain", {"Location": BASE + "/"})
-        if path.startswith(BASE + "/"):
-            path = path[len(BASE):]
-        if path == "/health":
+        if url.path == "/health":
             return self.send(200, "ok", "text/plain")
-        query = parse_qs(url.query)
-        if path == "/":
-            ticket = (query.get("t") or [""])[0]
-            if valid(ticket, "open"):
-                cookie = COOKIE + "=" + signed("session." + str(int(time.time()) + SESSION))
-                cookie += "; Path=" + BASE + "; Max-Age=" + str(SESSION) + "; HttpOnly; Secure; SameSite=Lax"
-                return self.send(303, "", "text/plain", {"Location": BASE + "/", "Set-Cookie": cookie})
-            if self.session():
-                return self.send(200, INDEX, "text/html; charset=utf-8")
-            return self.send(401, DENIED, "text/html; charset=utf-8")
-        if path == "/api/data":
-            if not self.session():
-                return self.send(401, "{\"error\":\"unauthorized\"}", "application/json")
-            window = (query.get("range") or ["24h"])[0]
+        if url.path == "/api/data":
+            window = (parse_qs(url.query).get("range") or ["24h"])[0]
             return self.send(200, json.dumps(report(window), separators=(",", ":")), "application/json")
         return self.send(404, "", "text/plain")
 
@@ -347,7 +289,7 @@ def main():
     retire()
     threading.Thread(target=sample_loop, daemon=True).start()
     threading.Thread(target=volume_loop, daemon=True).start()
-    ThreadingHTTPServer(("0.0.0.0", 8090), Handler).serve_forever()
+    ThreadingHTTPServer(("127.0.0.1", 8090), Handler).serve_forever()
 
 
 main()

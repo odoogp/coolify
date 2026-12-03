@@ -3,13 +3,17 @@
 use App\Http\Controllers\ServiceResourcesController;
 use App\Jobs\UpgradeOdooMonitorJob;
 use App\Models\InstanceSettings;
+use App\Models\PrivateKey;
 use App\Models\Project;
+use App\Models\Server;
 use App\Models\Service;
 use App\Models\ServiceApplication;
 use App\Models\Team;
 use App\Models\User;
 use App\Support\OdooMonitor;
+use App\Support\RemoteCommandRunner;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Queue;
 use Symfony\Component\Yaml\Yaml;
 
@@ -27,8 +31,11 @@ beforeEach(function () {
     $this->project = Project::factory()->create(['team_id' => $this->team->id]);
     $this->environment = $this->project->environments()->first()
         ?? $this->project->environments()->create(['name' => 'production']);
+    $key = PrivateKey::factory()->create(['team_id' => $this->team->id]);
+    $this->server = Server::factory()->create(['team_id' => $this->team->id, 'private_key_id' => $key->id, 'user' => 'ubuntu']);
     $this->service = Service::factory()->create([
         'environment_id' => $this->environment->id,
+        'server_id' => $this->server->id,
         'docker_compose_raw' => "services:\n  odoo:\n    image: odoo:20\n",
     ]);
     ServiceApplication::create([
@@ -47,79 +54,72 @@ beforeEach(function () {
     ]);
 });
 
-it('serves resources under the odoo domain instead of an address with the server ip', function () {
-    expect(OdooMonitor::alignRoute($this->service))->toBeTrue();
-
-    $monitor = $this->monitor->fresh();
-
-    expect($monitor->fqdn)->toBe('https://odoogp.getcloud.sh/_recursos')
-        ->and($monitor->fqdn)->not->toContain('sslip')
-        ->and((string) $monitor->ports)->toBe('8090')
-        ->and($monitor->is_stripprefix_enabled)->toBeTruthy()
-        ->and($monitor->is_gzip_enabled)->toBeFalsy()
-        ->and(OdooMonitor::alignRoute($this->service->fresh()))->toBeFalse();
+it('takes the monitor off any public address, sslip or odoo domain', function () {
+    expect(OdooMonitor::detachRoute($this->service))->toBeTrue()
+        ->and($this->monitor->fresh()->fqdn)->toBeNull()
+        ->and(OdooMonitor::detachRoute($this->service->fresh()))->toBeFalse();
 });
 
-it('routes only /_recursos of the odoo host to the resources container', function () {
-    $labels = fqdnLabelsForTraefik(
-        uuid: 'abc123',
-        domains: collect(['https://odoogp.getcloud.sh/_recursos']),
-        is_force_https_enabled: true,
-        onlyPort: '8090',
-        is_gzip_enabled: false,
-        is_stripprefix_enabled: true,
-        service_name: 'monitor',
-    )->implode("\n");
+it('reads the report from inside the monitor container for known ranges only', function () {
+    $command = OdooMonitor::reportCommand($this->service, '7d');
 
-    expect($labels)->toContain('Host(`odoogp.getcloud.sh`) && PathPrefix(`/_recursos`)')
-        ->and($labels)->toContain('stripprefix.prefixes=/_recursos')
-        ->and($labels)->toContain('loadbalancer.server.port=8090')
-        ->and($labels)->not->toContain('sslip');
+    expect($command)->toStartWith('docker exec monitor-'.$this->service->uuid.' python -c ')
+        ->and($command)->toContain('http://127.0.0.1:8090/api/data?range=7d')
+        ->and(OdooMonitor::reportCommand($this->service, '1h; rm -rf /'))->toBeNull()
+        ->and(parseCommandsByLineForSudo(collect([$command]), $this->server))
+        ->toBe(['sudo '.$command]);
 });
 
-it('opens resources with a two-minute signed ticket', function () {
-    $this->service->environment_variables()->create([
-        'key' => 'SERVICE_PASSWORD_MONITOR',
-        'value' => 'monitor-secret',
-        'is_preview' => false,
-    ]);
-
-    $url = OdooMonitor::openUrl($this->service->fresh(), 1700000000);
-
-    expect($url)->toBe('https://odoogp.getcloud.sh/_recursos/?t='.OdooMonitor::ticket('monitor-secret', 1700000120));
-});
-
-it('does not open resources without the monitor secret or a domain', function () {
-    expect(OdooMonitor::openUrl($this->service))->toBeNull();
-
-    $this->service->environment_variables()->create([
-        'key' => 'SERVICE_PASSWORD_MONITOR',
-        'value' => 'monitor-secret',
-        'is_preview' => false,
-    ]);
-    $this->service->applications()->where('name', 'odoo')->update(['fqdn' => null]);
-
-    expect(OdooMonitor::openUrl($this->service->fresh()))->toBeNull();
-});
-
-it('links the panel to the getcloud route, which redirects with a fresh ticket', function () {
-    $this->service->environment_variables()->create([
-        'key' => 'SERVICE_PASSWORD_MONITOR',
-        'value' => 'monitor-secret',
-        'is_preview' => false,
-    ]);
-
-    $link = OdooMonitor::urlFor($this->service);
-    expect($link)->toBe(route('project.service.resources', [
+it('opens resources at the getcloud address, without the odoo domain or the server ip', function () {
+    $parameters = [
         'project_uuid' => $this->project->uuid,
         'environment_uuid' => $this->environment->uuid,
         'service_uuid' => $this->service->uuid,
-    ]));
+    ];
+    expect(OdooMonitor::urlFor($this->service))->toBe(route('project.service.resources', $parameters));
 
     // Called directly: HTTP test requests hit the Redis-backed maintenance check.
-    $response = app(ServiceResourcesController::class)($this->project->uuid, $this->environment->uuid, $this->service->uuid);
+    $html = (string) app(ServiceResourcesController::class)
+        ->show($this->project->uuid, $this->environment->uuid, $this->service->uuid)
+        ->getContent();
 
-    expect($response->getTargetUrl())->toStartWith('https://odoogp.getcloud.sh/_recursos/?t=open.');
+    expect($html)->toContain('Recursos · ')
+        ->and($html)->toContain('var DATA_URL = "'.route('project.service.resources.data', $parameters).'"')
+        ->and($html)->not->toContain('odoogp.getcloud.sh')
+        ->and($html)->not->toContain('sslip')
+        ->and($html)->not->toContain('__DATA_URL__');
+});
+
+it('serves the monitor report through getcloud and reports a monitor that is still starting', function () {
+    $runner = new class extends RemoteCommandRunner
+    {
+        public array $commands = [];
+
+        public string $output = '{"range":"1h","times":[1],"containers":[{"name":"odoo"}],"volumes":[]}';
+
+        public function run(array $commands, Server $server): string
+        {
+            $this->commands = array_merge($this->commands, $commands);
+            if ($this->output === 'fail') {
+                throw new RuntimeException('no container');
+            }
+
+            return $this->output;
+        }
+    };
+    app()->instance(RemoteCommandRunner::class, $runner);
+    $controller = app(ServiceResourcesController::class);
+
+    $response = $controller->data(Request::create('/', 'GET', ['range' => '1h']), $this->project->uuid, $this->environment->uuid, $this->service->uuid);
+
+    expect($response->getStatusCode())->toBe(200)
+        ->and($response->getData(true)['containers'][0]['name'])->toBe('odoo')
+        ->and($runner->commands[0])->toContain('monitor-'.$this->service->uuid);
+
+    $runner->output = 'fail';
+    $failed = $controller->data(Request::create('/', 'GET', ['range' => '24h']), $this->project->uuid, $this->environment->uuid, $this->service->uuid);
+
+    expect($failed->getStatusCode())->toBe(503);
 });
 
 it('queues the monitor swap after an update only for running odoo still on beszel', function () {

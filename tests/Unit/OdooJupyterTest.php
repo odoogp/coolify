@@ -767,18 +767,18 @@ test('launching odoo adds one getcloud resources container for that stack', func
         ->and(array_keys($services))->not->toContain('cadvisor')
         ->and($again)->toBe($compose)
         ->and($services['monitor']['image'])->toBe('python:3.12-alpine')
-        ->and($services['monitor']['environment'])->toContain('SERVICE_URL_MONITOR_8090')
-        ->and($services['monitor']['environment'])->toContain('TOKEN=${SERVICE_PASSWORD_MONITOR}')
-        ->and($services['monitor']['environment'])->toContain('BASE_PATH=/_recursos')
+        ->and(implode("\n", $services['monitor']['environment']))->not->toContain('SERVICE_URL_')
+        ->and($services['monitor'])->not->toHaveKey('labels')
+        ->and($services['monitor'])->not->toHaveKey('ports')
         ->and($services['monitor']['environment'])->toContain('SUFFIX=-abc123')
         ->and($services['monitor']['environment'])->toContain('SELF=monitor-abc123')
         ->and($services['monitor']['environment'])->toContain('VOLUME_PREFIX=abc123_')
         ->and($services['monitor']['volumes'])->toBe(OdooMonitor::filterVolumes())
         ->and($parsed['volumes'])->toHaveKey('monitor-data')
         ->and($parsed['volumes'])->not->toHaveKey('beszel-data')
-        ->and($script)->toStartWith('# getcloud-monitor v1')
-        ->and($script)->toContain('INDEX = "<!doctype html>')
-        ->and($script)->not->toContain('__INDEX_HTML__')
+        ->and($script)->toStartWith('# getcloud-monitor v2')
+        ->and($script)->toContain('ThreadingHTTPServer(("127.0.0.1", 8090)')
+        ->and($script)->not->toContain('0.0.0.0')
         ->and($script)->not->toContain('beszel-agent')
         ->and(OdooMonitor::alignServices([
             'monitor' => [
@@ -810,17 +810,8 @@ test('the resources program has no dollar sign for compose to interpolate and is
     $script = OdooMonitor::script();
 
     expect($script)->not->toContain('$')
-        ->and(file_get_contents(dirname(__DIR__, 2).'/resources/getcloud-monitor/index.html'))->not->toContain('$')
-        ->and($script)->toContain('def valid(value, kind)')
-        ->and($script)->toContain('hmac.compare_digest')
-        ->and($script)->toContain('HttpOnly; Secure; SameSite=Lax');
-});
-
-test('resources tickets are signed the way the container checks them', function () {
-    $ticket = OdooMonitor::ticket('secret', 1700000120);
-
-    expect($ticket)->toBe('open.1700000120.'.hash_hmac('sha256', 'open.1700000120', 'secret'))
-        ->and(substr_count($ticket, '.'))->toBe(2);
+        ->and($script)->toContain('def report(window)')
+        ->and($script)->toContain('"/api/data"');
 });
 
 test('the odoo terminal opens the odoo shell and the other containers keep theirs', function () {

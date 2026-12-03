@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Recursos · GetCloud</title>
+<title>Recursos · __TITLE__</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#0B1220;color:#F8FAFC;font-family:Geist,Inter,system-ui,-apple-system,"Segoe UI",sans-serif;font-size:14px;line-height:1.45}
@@ -59,7 +59,8 @@ td{padding:12px 8px;border-bottom:1px solid rgba(148,178,255,.08);vertical-align
 <main class="wrap">
 <div class="top">
 <div>
-<h1>Recursos del servicio</h1>
+<a href="__BACK_URL__" style="color:#9aa8c7;text-decoration:none;font-size:13px">← Volver a GetCloud</a>
+<h1 style="margin-top:6px">Recursos · __TITLE__</h1>
 <div class="dim" style="font-size:13px" id="subtitle">Cargando…</div>
 </div>
 <div class="pills" role="group" aria-label="Rango de tiempo">
@@ -109,6 +110,7 @@ td{padding:12px 8px;border-bottom:1px solid rgba(148,178,255,.08);vertical-align
   var COLORS = ["#38BDF8", "#8B5CF6", "#F59E0B", "#34D399", "#F472B6", "#A3E635", "#FB923C", "#60A5FA"];
   var LABELS = { "1h": "la última hora", "24h": "las últimas 24 h", "7d": "los últimos 7 días" };
   var DAYS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
+  var DATA_URL = __DATA_URL__;
   var range = "24h";
   var timer = null;
 
@@ -290,16 +292,17 @@ td{padding:12px 8px;border-bottom:1px solid rgba(148,178,255,.08);vertical-align
   }
 
   function load() {
-    fetch("api/data?range=" + encodeURIComponent(range), { credentials: "same-origin", cache: "no-store" })
+    fetch(DATA_URL + "?range=" + encodeURIComponent(range), { credentials: "same-origin", cache: "no-store", headers: { "Accept": "application/json" } })
       .then(function (r) {
-        if (r.status === 401) { throw new Error("expired"); }
+        if (r.status === 401 || r.status === 403 || r.status === 419) { throw new Error("expired"); }
+        if (r.status === 503) { throw new Error("starting"); }
         if (!r.ok) { throw new Error("failed"); }
         return r.json();
       })
       .then(function (data) { el("notice").style.display = "none"; render(data); })
       .catch(function (e) {
         var box = el("notice");
-        box.textContent = e.message === "expired" ? "La sesión terminó. Vuelve a abrir Recursos desde GetCloud." : "No pudimos leer los datos. Reintentamos en unos segundos.";
+        box.textContent = e.message === "expired" ? "Tu sesión de GetCloud terminó. Vuelve a iniciar sesión y abre Recursos de nuevo." : e.message === "starting" ? "El monitor de este servicio todavía está arrancando. Reintentamos en unos segundos." : "No pudimos leer los datos. Reintentamos en unos segundos.";
         box.style.display = "block";
         if (e.message === "expired" && timer) { clearInterval(timer); timer = null; }
       });

@@ -8,19 +8,15 @@ use Symfony\Component\Yaml\Yaml;
 
 /**
  * GetCloud Resources for one Odoo branch: a small container that samples CPU, memory and
- * volume sizes of that stack only, keeps the history, and serves the dashboard under the
- * Odoo domain at /_recursos (Traefik's longer PathPrefix rule wins over Odoo's Host rule),
- * so the server's IP never shows in the address.
+ * volume sizes of that stack only and keeps the history. It is not published: it listens on
+ * 127.0.0.1 inside its container, GetCloud reads the report with docker exec, and the page
+ * lives at GetCloud's own address, so neither the server IP nor the Odoo domain shows.
  */
 class OdooMonitor
 {
     public const SERVICE_NAME = 'monitor';
 
-    public const PATH = '/_recursos';
-
-    public const PORT = '8090';
-
-    private const LINK_SECONDS = 120;
+    public const RANGES = ['1h', '24h', '7d'];
 
     public static function inject(string $compose, string $project): string
     {
@@ -43,7 +39,7 @@ class OdooMonitor
         }
         $command = (string) data_get($services, self::SERVICE_NAME.'.command.0', '');
         $volumes = $yaml['volumes'] ?? [];
-        // A changed monitor.py or index.html rewrites the command, so updates roll out on the next start.
+        // A changed monitor.py rewrites the command, so updates roll out on the next start.
         if (
             $command === self::script()
             && ! isset($services['beszelagent'])
@@ -60,10 +56,8 @@ class OdooMonitor
             'user' => '0:0',
             'entrypoint' => ['python', '-c'],
             'command' => [self::script()],
+            // No SERVICE_URL_*: the monitor gets no domain and no Traefik route.
             'environment' => [
-                'SERVICE_URL_MONITOR_'.self::PORT,
-                'TOKEN=${SERVICE_PASSWORD_MONITOR}',
-                'BASE_PATH='.self::PATH,
                 'SUFFIX=-'.$project,
                 'SELF='.self::SERVICE_NAME.'-'.$project,
                 'VOLUME_PREFIX='.$project.'_',
@@ -97,7 +91,7 @@ class OdooMonitor
     }
 
     /**
-     * GetCloud link that opens the Resources dashboard (it signs a fresh ticket on click).
+     * The Resources page at GetCloud's address, or null when the service has no monitor.
      */
     public static function urlFor(Service $service): ?string
     {
@@ -118,75 +112,28 @@ class OdooMonitor
     }
 
     /**
-     * Direct dashboard address with a ticket valid for two minutes, or null when it cannot open.
+     * Shell command that prints the monitor's JSON report for one range, read from inside its container.
      */
-    public static function openUrl(Service $service, ?int $now = null): ?string
+    public static function reportCommand(Service $service, string $range): ?string
     {
-        if (! $service->supportsOdooJupyter() || self::monitorApplication($service) === null) {
+        if (! in_array($range, self::RANGES, true) || preg_match('/\A[A-Za-z0-9]+\z/', (string) $service->uuid) !== 1) {
             return null;
         }
-        $base = self::dashboardBase($service);
-        $secret = (string) ($service->environment_variables()->where('key', 'SERVICE_PASSWORD_MONITOR')->first()?->value ?? '');
-        if ($base === null || $secret === '') {
-            return null;
-        }
+        $python = 'import urllib.request as u;print(u.urlopen("http://127.0.0.1:8090/api/data?range='.$range.'",timeout=20).read().decode())';
 
-        return $base.'/?t='.self::ticket($secret, ($now ?? time()) + self::LINK_SECONDS);
-    }
-
-    public static function ticket(string $secret, int $expires): string
-    {
-        $payload = 'open.'.$expires;
-
-        return $payload.'.'.hash_hmac('sha256', $payload, $secret);
+        return 'docker exec '.self::SERVICE_NAME.'-'.$service->uuid.' python -c '.escapeshellarg($python);
     }
 
     /**
-     * Odoo's public address plus /_recursos, or null without a plain https host.
+     * The monitor is private: drop any domain an older build gave it (sslip or /_recursos).
      */
-    public static function dashboardBase(Service $service): ?string
+    public static function detachRoute(Service $service): bool
     {
-        $odoo = rtrim(OdooGit::publicHttpsUrl($service), '/');
-        if (preg_match('#\Ahttps://[A-Za-z0-9.-]+\z#', $odoo) !== 1) {
-            return null;
-        }
-
-        return $odoo.self::PATH;
-    }
-
-    /**
-     * Point the monitor at Odoo's domain under /_recursos, listening on its container port.
-     */
-    public static function alignRoute(Service $service): bool
-    {
-        if (! $service->supportsOdooJupyter()) {
+        $monitor = $service->supportsOdooJupyter() ? self::monitorApplication($service) : null;
+        if ($monitor === null || blank($monitor->fqdn)) {
             return false;
         }
-        $monitor = self::monitorApplication($service);
-        $base = self::dashboardBase($service);
-        if ($monitor === null || $base === null) {
-            return false;
-        }
-
-        $wanted = [
-            'fqdn' => $base,
-            'ports' => self::PORT,
-            'is_force_https_enabled' => true,
-            'is_stripprefix_enabled' => true,
-            'is_gzip_enabled' => false,
-        ];
-        // Loose comparison: the flags without casts come back from the database as 0/1 or "t"/"f".
-        $changes = array_filter(
-            $wanted,
-            fn (mixed $value, string $key): bool => is_bool($value)
-                ? (bool) filter_var($monitor->getAttribute($key), FILTER_VALIDATE_BOOLEAN) !== $value
-                : (string) $monitor->getAttribute($key) !== (string) $value,
-            ARRAY_FILTER_USE_BOTH,
-        );
-        if ($changes === []) {
-            return false;
-        }
-        $monitor->forceFill($changes)->save();
+        $monitor->forceFill(['fqdn' => null])->save();
 
         return true;
     }
@@ -236,23 +183,28 @@ class OdooMonitor
     }
 
     /**
-     * The container program: resources/getcloud-monitor/monitor.py with the dashboard inlined.
-     * Neither file may contain a dollar sign: Compose would read it as a variable.
+     * The container program, resources/getcloud-monitor/monitor.py.
+     * It may not contain a dollar sign: Compose would read it as a variable.
      */
     public static function script(): string
     {
         static $script = null;
-        if ($script === null) {
-            $html = (string) file_get_contents(dirname(__DIR__, 2).'/resources/getcloud-monitor/index.html');
-            $python = (string) file_get_contents(dirname(__DIR__, 2).'/resources/getcloud-monitor/monitor.py');
-            $script = str_replace(
-                '__INDEX_HTML__',
-                (string) json_encode($html, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
-                $python,
-            );
-        }
 
-        return $script;
+        return $script ??= (string) file_get_contents(dirname(__DIR__, 2).'/resources/getcloud-monitor/monitor.py');
+    }
+
+    /**
+     * The Resources page, served by GetCloud.
+     */
+    public static function page(string $title, string $dataUrl, string $backUrl): string
+    {
+        $html = (string) file_get_contents(dirname(__DIR__, 2).'/resources/getcloud-monitor/index.html');
+
+        return strtr($html, [
+            '__TITLE__' => e($title),
+            '__BACK_URL__' => e($backUrl),
+            '__DATA_URL__' => (string) json_encode($dataUrl, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT),
+        ]);
     }
 
     private static function monitorApplication(Service $service): ?ServiceApplication
