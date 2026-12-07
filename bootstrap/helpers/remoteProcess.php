@@ -380,6 +380,8 @@ function remove_iip($text)
     // Git access tokens
     $text = preg_replace('/x-access-token:.*?(?=@)/', 'x-access-token:'.REDACTED, $text);
     $text = preg_replace('/oauth2:.*?(?=@)/', 'oauth2:'.REDACTED, $text);
+    // Token passed as a git header (GitCheckout::credentialFlag), never stored in .git/config
+    $text = preg_replace('/(AUTHORIZATION: basic )[A-Za-z0-9+\/=]+/i', '$1'.REDACTED, $text);
 
     // ANSI color codes
     $text = preg_replace('/\x1b\[[0-9;]*m/', '', $text);

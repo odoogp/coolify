@@ -6,6 +6,7 @@ use App\Models\GetOdooPlan;
 use App\Models\GetOdooPlanSignup;
 use App\Models\GetOdooPricingArea;
 use App\Models\User;
+use App\Rules\AdultBirthDate;
 use App\Services\GetOdoo\GetOdooCheckout;
 use App\Services\GetOdoo\GetOdooPlanPricing;
 use App\Services\GetOdoo\OpenGetOdooPlanAccount;
@@ -32,6 +33,8 @@ class PlanSignup extends Component
     public string $organization = '';
 
     public string $email = '';
+
+    public string $birthDate = '';
 
     public string $password = '';
 
@@ -100,6 +103,7 @@ class PlanSignup extends Component
             'name' => ['required', 'string', 'max:255'],
             'organization' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', Rule::unique(User::class, 'email')],
+            'birthDate' => ['required', new AdultBirthDate],
             'password' => ['required', 'confirmed', Password::min(8)->mixedCase()->letters()->numbers()->symbols()],
         ];
 
@@ -126,6 +130,7 @@ class PlanSignup extends Component
 
         RateLimiter::hit($key, 600);
         RateLimiter::hit($ipKey, 600);
+        $birthDate = AdultBirthDate::parse($this->birthDate)?->toDateString();
 
         $quote = GetOdooPlanPricing::quote($plan, $country);
         $amount = number_format($quote['amount'], 2, '.', '');
@@ -139,12 +144,14 @@ class PlanSignup extends Component
                 $country,
                 acceptedTerms: true,
                 organization: $this->organization,
+                birthDate: $birthDate,
             );
             $plan->signups()->create([
                 'pricing_area_id' => $country?->id,
                 'name' => $user->name,
                 'organization' => trim($this->organization),
                 'email' => $user->email,
+                'birth_date' => $birthDate,
                 'amount' => 0,
                 'payment_gateway' => null,
                 'status' => 'paid',
@@ -178,6 +185,7 @@ class PlanSignup extends Component
                 'name' => trim($this->name),
                 'organization' => trim($this->organization),
                 'email' => strtolower($this->email),
+                'birth_date' => $birthDate,
                 'amount' => $amount,
                 'payment_gateway' => 'transfer',
                 'charge_mode' => 'once',
@@ -201,6 +209,7 @@ class PlanSignup extends Component
                 'name' => trim($this->name),
                 'organization' => trim($this->organization),
                 'email' => strtolower($this->email),
+                'birth_date' => $birthDate,
                 'password' => $this->password,
                 'amount' => $amount,
                 'payment_gateway' => $provider,
@@ -215,6 +224,7 @@ class PlanSignup extends Component
                 'pricing_area_id' => $country?->id,
                 'name' => trim($this->name),
                 'organization' => trim($this->organization),
+                'birth_date' => $birthDate,
                 'password' => $this->password,
                 'payment_gateway' => $provider,
                 'charge_mode' => $chargeMode,

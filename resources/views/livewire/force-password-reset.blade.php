@@ -2,6 +2,12 @@
     description="{{ __('Your password must be updated before you can continue to the dashboard.') }}">
     <form class="flex flex-col gap-4" wire:submit="submit">
         <x-forms.input id="email" type="email" readonly label="{{ __('Email') }}" />
+        @if ($asksBirthDate)
+            <x-forms.input id="birth_date" type="date" autocomplete="bday" required
+                max="{{ now()->subYears(\App\Models\User::MINIMUM_AGE)->toDateString() }}"
+                label="{{ __('Date of birth') }}"
+                helper="{{ __('You must be at least :age years old.', ['age' => \App\Models\User::MINIMUM_AGE]) }}" />
+        @endif
         <x-forms.input id="password" type="password" autocomplete="new-password" autofocus label="{{ __('New password') }}"
             required />
         <x-forms.input id="password_confirmation" type="password" autocomplete="new-password"

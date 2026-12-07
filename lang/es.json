@@ -5290,5 +5290,12 @@
     "Link and sync": "Vincular y sincronizar",
     "Choose a repository from the list.": "Elige un repositorio de la lista.",
     "Choose a branch from the list.": "Elige una rama de la lista.",
-    "GitHub linked. The first sync has started.": "GitHub vinculado. Comenzó la primera sincronización."
+    "GitHub linked. The first sync has started.": "GitHub vinculado. Comenzó la primera sincronización.",
+    "Date of birth": "Fecha de nacimiento",
+    "Enter a valid date of birth.": "Ingresa una fecha de nacimiento válida.",
+    "You must be at least :age years old to use :product.": "Debes tener al menos :age años para usar :product.",
+    "You must be at least :age years old.": "Debes tener al menos :age años.",
+    "Add your date of birth": "Agrega tu fecha de nacimiento",
+    "Add your date of birth to continue.": "Agrega tu fecha de nacimiento para continuar.",
+    "We need it to keep a complete record of every account. You must be at least :age years old to use :product.": "La necesitamos para mantener un registro completo de cada cuenta. Debes tener al menos :age años para usar :product."
 }

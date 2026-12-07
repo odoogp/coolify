@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Team;
 
+use App\Jobs\SyncOdooRepositoryAccessJob;
 use App\Actions\User\RevokeUserTeamTokens;
 use App\Domain\Odoo\OdooAbilities;
 use App\Enums\Role;
@@ -134,6 +135,7 @@ class Member extends Component
             $this->member->teams()->updateExistingPivot($teamId, [
                 'odoo_abilities' => json_encode($this->odooAbilities),
             ]);
+            SyncOdooRepositoryAccessJob::forMember((int) $this->member->id, (int) $teamId);
             $this->dispatch('success', __('Odoo abilities saved.'));
         } catch (\Exception $e) {
             $this->dispatch('error', $e->getMessage());
@@ -154,6 +156,7 @@ class Member extends Component
                 $this->member->teams()->updateExistingPivot($teamId, ['role' => Role::ADMIN->value]);
                 RevokeUserTeamTokens::forUserTeam($this->member, $teamId);
             });
+            SyncOdooRepositoryAccessJob::forMember((int) $this->member->id, (int) $teamId);
             $this->dispatch('reloadWindow');
         } catch (\Exception $e) {
             $this->dispatch('error', $e->getMessage());
@@ -178,6 +181,7 @@ class Member extends Component
                 $this->member->teams()->updateExistingPivot($teamId, ['role' => Role::OWNER->value]);
                 RevokeUserTeamTokens::forUserTeam($this->member, $teamId);
             });
+            SyncOdooRepositoryAccessJob::forMember((int) $this->member->id, (int) $teamId);
             $this->dispatch('reloadWindow');
         } catch (\Exception $e) {
             $this->dispatch('error', $e->getMessage());
@@ -198,6 +202,7 @@ class Member extends Component
                 $this->member->teams()->updateExistingPivot($teamId, ['role' => Role::MEMBER->value]);
                 RevokeUserTeamTokens::forUserTeam($this->member, $teamId);
             });
+            SyncOdooRepositoryAccessJob::forMember((int) $this->member->id, (int) $teamId);
             $this->dispatch('reloadWindow');
         } catch (\Exception $e) {
             $this->dispatch('error', $e->getMessage());
@@ -221,6 +226,8 @@ class Member extends Component
                 $this->member->teams()->detach($teamId);
                 RevokeUserTeamTokens::forUserTeam($this->member, $teamId);
             });
+            // Leaving the team takes back the push access GetCloud gave on its repositories.
+            SyncOdooRepositoryAccessJob::forMember((int) $this->member->id, (int) $teamId);
             // Clear cache for the removed user - both old and new key formats
             Cache::forget("team:{$this->member->id}");
             Cache::forget("user:{$this->member->id}:team:{$teamId}");

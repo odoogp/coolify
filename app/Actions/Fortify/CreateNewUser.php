@@ -4,6 +4,7 @@ namespace App\Actions\Fortify;
 
 use App\Models\Team;
 use App\Models\User;
+use App\Rules\AdultBirthDate;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
@@ -40,6 +41,8 @@ class CreateNewUser implements CreatesNewUsers
 
         User::releaseEmailForRegistration((string) ($input['email'] ?? ''));
 
+        $isFirstUser = User::count() == 0;
+
         Validator::make($input, [
             'name' => ['required', 'string', 'max:255'],
             'email' => [
@@ -50,9 +53,12 @@ class CreateNewUser implements CreatesNewUsers
                 Rule::unique(User::class),
             ],
             'password' => ['required', Password::defaults(), 'confirmed'],
+            // The instance root sets up GetCloud itself; everyone else must be an adult.
+            'birth_date' => $isFirstUser ? ['nullable', new AdultBirthDate] : ['required', new AdultBirthDate],
         ])->validate();
+        $birthDate = filled($input['birth_date'] ?? null) ? AdultBirthDate::parse($input['birth_date'])?->toDateString() : null;
 
-        if (User::count() == 0) {
+        if ($isFirstUser) {
             // If this is the first user, make them the root user
             // Team is already created in the database/seeders/ProductionSeeder.php
             $user = (new User)->forceFill([
@@ -60,6 +66,7 @@ class CreateNewUser implements CreatesNewUsers
                 'name' => $input['name'],
                 'email' => $input['email'],
                 'password' => Hash::make($input['password']),
+                'birth_date' => $birthDate,
             ]);
             $user->save();
             $team = $user->teams()->first() ?? Team::find(0);
@@ -76,6 +83,7 @@ class CreateNewUser implements CreatesNewUsers
                 'name' => $input['name'],
                 'email' => $input['email'],
                 'password' => Hash::make($input['password']),
+                'birth_date' => $birthDate,
             ]);
             $team = $user->teams()->first();
             if (isCloud()) {

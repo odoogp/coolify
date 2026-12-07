@@ -2,11 +2,12 @@
 
 namespace Database\Factories;
 
+use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Str;
 
 /**
- * @extends \Illuminate\Database\Eloquent\Factories\Factory<\App\Models\User>
+ * @extends Factory<User>
  */
 class UserFactory extends Factory
 {
@@ -22,7 +23,18 @@ class UserFactory extends Factory
             'email_verified_at' => now(),
             'password' => '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', // password
             'remember_token' => Str::random(10),
+            'birth_date' => fake()->dateTimeBetween('-70 years', '-19 years')->format('Y-m-d'),
         ];
+    }
+
+    /**
+     * An account created before GetCloud asked for a birth date.
+     */
+    public function withoutBirthDate(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'birth_date' => null,
+        ]);
     }
 
     /**

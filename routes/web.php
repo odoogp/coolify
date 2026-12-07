@@ -17,6 +17,7 @@ use App\Http\Controllers\UpgradeWatchController;
 use App\Http\Controllers\UploadController;
 use App\Livewire\Admin\Index as AdminIndex;
 use App\Livewire\Boarding\Index as BoardingIndex;
+use App\Livewire\CompleteBirthDate;
 use App\Livewire\Dashboard;
 use App\Livewire\Destination\Index as DestinationIndex;
 use App\Livewire\Destination\Resources as DestinationResources;
@@ -206,6 +207,7 @@ if (app()->environment(['local', 'testing'])) {
 
 Route::middleware(['auth', 'throttle:force-password-reset'])->group(function () {
     Route::get('/force-password-reset', ForcePasswordReset::class)->name('auth.force-password-reset');
+    Route::get('/birth-date', CompleteBirthDate::class)->name('auth.birth-date');
 });
 
 Route::middleware(['auth', 'verified'])->group(function () {

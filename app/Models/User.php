@@ -46,6 +46,9 @@ class User extends Authenticatable implements HasLocalePreference, SendsEmail
 {
     use DeletesUserSessions, HasApiTokens, HasFactory, Notifiable, TwoFactorAuthenticatable;
 
+    /** Nobody younger than this may hold an account. */
+    public const MINIMUM_AGE = 18;
+
     private static bool $skipPersonalTeam = false;
 
     protected $fillable = [
@@ -63,6 +66,7 @@ class User extends Authenticatable implements HasLocalePreference, SendsEmail
         'locale',
         'country_iso',
         'terms_accepted_at',
+        'birth_date',
     ];
 
     protected $hidden = [
@@ -70,6 +74,7 @@ class User extends Authenticatable implements HasLocalePreference, SendsEmail
         'remember_token',
         'two_factor_recovery_codes',
         'two_factor_secret',
+        'birth_date',
     ];
 
     protected $casts = [
@@ -78,6 +83,7 @@ class User extends Authenticatable implements HasLocalePreference, SendsEmail
         'show_boarding' => 'boolean',
         'email_change_code_expires_at' => 'datetime',
         'terms_accepted_at' => 'datetime',
+        'birth_date' => 'date',
     ];
 
     /**
@@ -432,6 +438,19 @@ class User extends Authenticatable implements HasLocalePreference, SendsEmail
         return $this->teams->contains(function ($team): bool {
             return (int) $team->id === 0 && $team->pivot->role === 'owner';
         });
+    }
+
+    /**
+     * Every account but the instance root must record a birth date before using GetCloud.
+     */
+    public function needsBirthDate(): bool
+    {
+        return $this->id !== 0 && $this->birth_date === null;
+    }
+
+    public function age(): ?int
+    {
+        return $this->birth_date?->age;
     }
 
     public function hasAcceptedTerms(): bool

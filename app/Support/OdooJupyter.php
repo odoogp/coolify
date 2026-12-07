@@ -1423,9 +1423,20 @@ try:
     (root / "controllers" / "__init__.py").write_text("from . import enter\n")
     (root / "models").mkdir(parents=True, exist_ok=True)
     (root / "models" / "__init__.py").write_text("from . import mail\nfrom . import users\n")
+    # Odoo 20 builds from December 2026 dropped get_param/set_param for get_str/set_str.
+    (root / "models" / "params.py").write_text(
+        "def gpsh_get(params, key):\n"
+        "    getter = getattr(params, 'get_str', None) or params.get_param\n"
+        "    return getter(key) or ''\n"
+        "def gpsh_set(params, key, value):\n"
+        "    setter = getattr(params, 'set_str', None) or params.set_param\n"
+        "    setter(key, value)\n"
+    )
     (root / "models" / "users.py").write_text(
+        "import hashlib\n"
         "from pathlib import Path\n"
         "from odoo import api, models\n"
+        "from .params import gpsh_set\n"
         "class GpshUsers(models.Model):\n"
         "    _inherit = 'res.users'\n"
         "    @api.model_create_multi\n"
@@ -1452,6 +1463,9 @@ try:
         "            admin_id = False\n"
         "        if login != 'admin' and self.id != admin_id:\n"
         "            return\n"
+        "        # The startup script compares this fingerprint, not the hash: a password set here\n"
+        "        # is never written again on restart (a new hash would sign every session out).\n"
+        "        gpsh_set(self.env['ir.config_parameter'].sudo(), 'gpsh.admin_password_applied', hashlib.sha256(tip.encode()).hexdigest())\n"
         "        try:\n"
         "            folder = Path('/mnt/extra-addons/.gpsh')\n"
         "            folder.mkdir(parents=True, exist_ok=True)\n"
@@ -1464,6 +1478,7 @@ try:
     (root / "models" / "mail.py").write_text(
         "import logging\n"
         "from odoo import models\n"
+        "from .params import gpsh_get, gpsh_set\n"
         "class GpshMail(models.Model):\n"
         "    _inherit = 'ir.mail_server'\n"
         "    def _find_mail_server(self, email_from, mail_servers=None):\n"
@@ -1494,7 +1509,7 @@ try:
         "        return result\n"
         "    def _gpsh_own_mail(self):\n"
         "        param = self.env['ir.config_parameter'].sudo()\n"
-        "        stored = param.get_param('gpsh.own_mail') or ''\n"
+        "        stored = gpsh_get(param, 'gpsh.own_mail')\n"
         "        if stored.isdigit():\n"
         "            own = self.sudo().browse(int(stored))\n"
         "            if own.exists() and own.active and own.name != 'GPSH':\n"
@@ -1503,20 +1518,20 @@ try:
         "        own = self.sudo().search([('name', '!=', 'GPSH'), ('active', '=', True)], limit=1)\n"
         "        if not own:\n"
         "            if stored:\n"
-        "                param.set_param('gpsh.own_mail', '')\n"
+        "                gpsh_set(param, 'gpsh.own_mail', '')\n"
         "                row = self.sudo().search([('name', '=', 'GPSH')], limit=1)\n"
         "                if row and not row.active:\n"
         "                    row.write({'active': True})\n"
         "            self._gpsh_mail_note('gpsh.mail_route', 'gpsh')\n"
         "            return False\n"
-        "        param.set_param('gpsh.own_mail', str(own.id))\n"
+        "        gpsh_set(param, 'gpsh.own_mail', str(own.id))\n"
         "        row = self.sudo().search([('name', '=', 'GPSH')], limit=1)\n"
         "        if row and row.active:\n"
         "            row.write({'active': False})\n"
         "        self._gpsh_mail_note('gpsh.mail_route', 'own')\n"
         "        return True\n"
         "    def _gpsh_neutral(self):\n"
-        "        flag = self.env['ir.config_parameter'].sudo().get_param('database.is_neutralized') or ''\n"
+        "        flag = gpsh_get(self.env['ir.config_parameter'].sudo(), 'database.is_neutralized')\n"
         "        return flag in ('true', 'True', '1')\n"
         "    def _gpsh_mail_slot(self):\n"
         "        import json, os, urllib.request\n"
@@ -1544,7 +1559,7 @@ try:
         "            return False\n"
         "        param = self.env['ir.config_parameter'].sudo()\n"
         "        day = datetime.date.today().isoformat()\n"
-        "        stored = param.get_param('gpsh.mail_count') or ''\n"
+        "        stored = gpsh_get(param, 'gpsh.mail_count')\n"
         "        count = 0\n"
         "        if stored.startswith(day + ':'):\n"
         "            try:\n"
@@ -1553,13 +1568,13 @@ try:
         "                count = 0\n"
         "        if count >= limit:\n"
         "            return False\n"
-        "        param.set_param('gpsh.mail_count', day + ':' + str(count + 1))\n"
+        "        gpsh_set(param, 'gpsh.mail_count', day + ':' + str(count + 1))\n"
         "        return True\n"
         "    def _gpsh_mail_note(self, key, value):\n"
         "        param = self.env['ir.config_parameter'].sudo()\n"
-        "        if param.get_param(key) == value:\n"
+        "        if gpsh_get(param, key) == value:\n"
         "            return\n"
-        "        param.set_param(key, value)\n"
+        "        gpsh_set(param, key, value)\n"
         "        logging.getLogger('odoo.addons.gpsh_autoconnect').info('gpsh mail %s %s', key, value)\n"
     )
     token = "__ODOO_TOKEN__"
@@ -1877,31 +1892,54 @@ odoo.tools.config.parse_config(["-c", "/etc/odoo/odoo.conf", "--db_host", host, 
 registry = odoo.modules.registry.Registry(database)
 with registry.cursor() as cr:
     env = odoo.api.Environment(cr, odoo.SUPERUSER_ID, {})
+    params = env["ir.config_parameter"].sudo()
+    # Odoo 20 builds from December 2026 dropped get_param/set_param for get_str/set_str.
+    def param_get(key):
+        getter = getattr(params, "get_str", None) or params.get_param
+        return getter(key) or ""
+    def param_set(key, value):
+        setter = getattr(params, "set_str", None) or params.set_param
+        setter(key, value)
     if url:
-        env["ir.config_parameter"].sudo().set_param("web.base.url", url)
-        env["ir.config_parameter"].sudo().set_param("web.base.url.freeze", "True")
+        param_set("web.base.url", url)
+        param_set("web.base.url.freeze", "True")
     admin = env.ref("base.user_admin").sudo()
-    # Rewriting the same password still stores a new hash, and Odoo derives session tokens
-    # from that hash: every restart (each GitHub push) logged the admin out. Write only on change.
-    unchanged = False
+    # Odoo signs sessions with the password hash, so writing the admin password signs the
+    # admin out everywhere. Write it only when GetCloud brings a new one (Keys), never again
+    # on a restart (each GitHub push), and never over a password changed inside Odoo.
+    import hashlib
+    digest = hashlib.sha256(password.encode()).hexdigest()
+    applied = param_get("gpsh.admin_password_applied")
+    stored = ""
     try:
         cr.execute("SELECT COALESCE(password, '') FROM res_users WHERE id = %s", (admin.id,))
         stored = (cr.fetchone() or [""])[0] or ""
-        unchanged = bool(stored) and admin._crypt_context().verify(password, stored)
     except Exception:
-        unchanged = False
-    if not unchanged:
-        env["ir.config_parameter"].sudo().set_param("gpsh.admin_password_push", "1")
+        stored = ""
+    def matches(candidate):
+        try:
+            return bool(stored) and admin._crypt_context().verify(candidate, stored)
+        except Exception:
+            return False
+    if applied == digest or matches(password):
+        if applied != digest:
+            param_set("gpsh.admin_password_applied", digest)
+    elif not applied and stored and not matches("admin"):
+        # Older instance whose admin changed the password inside Odoo: keep theirs.
+        param_set("gpsh.admin_password_applied", digest)
+    else:
+        param_set("gpsh.admin_password_push", "1")
         admin.write({"password": password})
-        env["ir.config_parameter"].sudo().set_param("gpsh.admin_password_push", "0")
+        param_set("gpsh.admin_password_push", "0")
+        param_set("gpsh.admin_password_applied", digest)
     Server = env["ir.mail_server"].sudo()
-    neutralized = (env["ir.config_parameter"].sudo().get_param("database.is_neutralized") or "") in ("true", "True", "1")
+    neutralized = param_get("database.is_neutralized") in ("true", "True", "1")
     if neutralized:
         Server.search([]).write({"active": False})
     host_smtp = "" if neutralized else (os.environ.get("GPSH_SMTP_HOST") or "")
     fields = Server._fields
     row = Server.browse()
-    stored_mail = env["ir.config_parameter"].sudo().get_param("gpsh.own_mail") or ""
+    stored_mail = param_get("gpsh.own_mail")
     if stored_mail.isdigit():
         host_smtp = ""
     else:
@@ -1937,7 +1975,7 @@ with registry.cursor() as cr:
         else:
             Server.create(values)
         if sender:
-            env["ir.config_parameter"].sudo().set_param("mail.default.from", sender)
+            param_set("mail.default.from", sender)
     cr.commit()
 PY
 cat > /tmp/gpsh-shell-listen.py << 'ENDSHELL'
@@ -2007,6 +2045,8 @@ umask 022
 exec > >(tee -a /mnt/extra-addons/.gpsh/odoo.log) 2>&1
 if [ "$(id -u)" = "0" ]; then
   chown -R odoo:odoo /var/lib/odoo 2>/dev/null || true
+  # Odoo (as odoo) records admin password changes here; root-owned it failed silently.
+  chown odoo:odoo /mnt/extra-addons/.gpsh /mnt/extra-addons/.gpsh/admin_password 2>/dev/null || true
   if command -v setpriv >/dev/null 2>&1; then
     exec setpriv --reuid=odoo --regid=odoo --init-groups --inh-caps=-all odoo "${args[@]}" "${load[@]}" --http-port=8071 -d __ODOO_DB__
   fi

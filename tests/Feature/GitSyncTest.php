@@ -297,3 +297,29 @@ it('refuses a repository the installation did not list', function () {
     expect(ServiceGitSync::query()->count())->toBe(0);
     Bus::assertNotDispatched(SyncServiceGitJob::class);
 });
+
+it('never writes the github token into a checkout that odoo, jupyter or clients can read', function () {
+    $url = 'https://x-access-token:ghs_secret%2Fvalue@github.com/acme/odoo.git';
+    $header = 'AUTHORIZATION: basic '.base64_encode('x-access-token:ghs_secret/value');
+    $scripts = [
+        'checkout' => implode("\n", GitCheckout::commands('svc_odoo-extra-addons', $url, 'main')),
+        'first push' => implode("\n", OdooGit::pushCommands('svc_odoo-extra-addons', $url, 'main')),
+        'owner modules' => implode("\n", OdooGit::ownerRepositoryCommands($url, 'main', 'acme/odoo')),
+        'owner package' => implode("\n", OdooGit::installOwnerPackageCommands('svc_odoo-extra-addons', $url, 'main', 'acme/odoo')),
+    ];
+
+    foreach ($scripts as $name => $script) {
+        expect($script)->not->toContain('ghs_secret', $name)
+            ->and($script)->not->toContain('x-access-token:', $name)
+            ->and($script)->toContain(base64_encode('x-access-token:ghs_secret/value'), $name)
+            ->and($script)->toContain('https://github.com/acme/odoo.git', $name);
+    }
+    // A checkout an older build left with the token in origin gets the plain URL back.
+    expect($scripts['checkout'])->toContain("remote set-url origin '\\''https://github.com/acme/odoo.git'\\''")
+        ->and($scripts['owner modules'])->toContain("remote set-url origin '\\''https://github.com/acme/odoo.git'\\''")
+        ->and(remove_iip("git -c 'http.extraHeader={$header}' fetch"))->not->toContain(base64_encode('x-access-token:ghs_secret/value'));
+});
+
+it('leaves a url without credentials untouched', function () {
+    expect(GitCheckout::splitCredentials('https://example.test/acme/odoo.git'))->toBe(['https://example.test/acme/odoo.git', '']);
+});

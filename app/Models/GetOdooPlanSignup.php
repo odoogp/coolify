@@ -12,6 +12,7 @@ class GetOdooPlanSignup extends BaseModel
         'name',
         'organization',
         'email',
+        'birth_date',
         'password',
         'amount',
         'payment_gateway',
@@ -35,6 +36,7 @@ class GetOdooPlanSignup extends BaseModel
         return [
             'password' => 'encrypted',
             'amount' => 'decimal:2',
+            'birth_date' => 'date',
         ];
     }
 

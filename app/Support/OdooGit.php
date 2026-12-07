@@ -7,9 +7,11 @@ use App\Domain\Odoo\OdooContainers;
 use App\Domain\Odoo\OdooDomains;
 use App\Domain\Odoo\OdooMail;
 use App\Domain\Odoo\OdooStaging;
+use App\Enums\ApplicationDeploymentStatus;
 use App\Enums\ProcessStatus;
 use App\Jobs\SyncOdooAddonsJob;
 use App\Models\Application;
+use App\Models\ApplicationDeploymentQueue;
 use App\Models\Environment;
 use App\Models\GithubApp;
 use App\Models\GpshNotice;
@@ -35,6 +37,7 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use RuntimeException;
+use Spatie\Url\Url;
 use Throwable;
 
 /**
@@ -703,7 +706,7 @@ class OdooGit
         try {
             instant_remote_process([
                 'docker run --rm --entrypoint sh -v '.escapeshellarg($volume).':/addons alpine -c '.escapeshellarg(
-                    'mkdir -p /addons/.gpsh; printf %s '.escapeshellarg($encoded).' | base64 -d > /addons/.gpsh/admin_password; chmod 600 /addons/.gpsh/admin_password'
+                    'mkdir -p /addons/.gpsh; printf %s '.escapeshellarg($encoded).' | base64 -d > /addons/.gpsh/admin_password; chmod 600 /addons/.gpsh/admin_password; chown 100:101 /addons/.gpsh /addons/.gpsh/admin_password'
                 ),
             ], $server, false);
         } catch (Throwable) {
@@ -2070,50 +2073,6 @@ BASH;
         return self::userApp((int) $project->team_id, $userId);
     }
 
-    /**
-     * Add the invited person to each Odoo project's repository.
-     * GitHub identifies collaborators by login, so an email GitHub cannot match is skipped.
-     * A failed call does not undo the team invite.
-     */
-    public static function inviteEmailToRepositories(int $teamId, string $email): void
-    {
-        if ($email === '' || ! str_contains($email, '@')) {
-            return;
-        }
-
-        $profiles = OdooProfile::query()
-            ->whereNotNull('git_repository')
-            ->whereHas('project', fn ($query) => $query->where('team_id', $teamId))
-            ->with('githubApp')
-            ->get();
-
-        foreach ($profiles as $profile) {
-            $app = $profile->githubApp;
-            $repository = (string) $profile->git_repository;
-            if (! $app instanceof GithubApp || ! str_contains($repository, '/')) {
-                continue;
-            }
-
-            try {
-                self::inviteCollaborator($app, $repository, $email);
-            } catch (Throwable) {
-                // The team invite still stands when GitHub cannot add the collaborator.
-            }
-        }
-    }
-
-    public static function inviteCollaborator(GithubApp $app, string $repository, string $email): void
-    {
-        $login = self::githubLoginForEmail($app, $email);
-        if ($login === null || preg_match('#^[^/\s]+/[^/\s]+$#', $repository) !== 1) {
-            return;
-        }
-
-        githubApi($app, '/repos/'.$repository.'/collaborators/'.rawurlencode($login), 'put', [
-            'permission' => 'push',
-        ], false);
-    }
-
     public static function inviteGithubLogin(OdooProfile $profile, string $login): void
     {
         $login = self::githubLogin($login);
@@ -2181,7 +2140,7 @@ BASH;
         return preg_match('/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/', $login) === 1 ? $login : '';
     }
 
-    private static function githubLoginForEmail(GithubApp $app, string $email): ?string
+    public static function githubLoginForEmail(GithubApp $app, string $email): ?string
     {
         $response = githubApi($app, '/search/users?q='.rawurlencode($email.' in:email'), 'get', null, false);
         $login = data_get($response, 'data.items.0.login');
@@ -2669,6 +2628,7 @@ BASH;
      */
     public static function pushCommands(string $volume, string $cloneUrl, string $branch): array
     {
+        [$plainUrl, $auth] = GitCheckout::splitCredentials($cloneUrl);
         $script = 'set -e; '
             .self::gitSafeDirectorySetup()
             .'printf %s\\n ".gpsh/" > /addons/.gitignore; '
@@ -2676,13 +2636,13 @@ BASH;
             .'git -C /addons config user.email "gpsh@localhost"; '
             .'git -C /addons config user.name "GPSH"; '
             .'git -C /addons remote remove origin 2>/dev/null || true; '
-            .'git -C /addons remote add origin '.escapeshellarg($cloneUrl).'; '
-            .'git -C /addons fetch --depth 1 origin '.escapeshellarg($branch).' || true; '
+            .'git -C /addons remote add origin '.escapeshellarg($plainUrl).'; '
+            ."git {$auth}-C /addons fetch --depth 1 origin ".escapeshellarg($branch).' || true; '
             .'git -C /addons checkout -B '.escapeshellarg($branch).'; '
             .'git -C /addons add -A; '
             .'if git -C /addons diff --cached --quiet; then exit 0; fi; '
             .'git -C /addons commit -m "GPSH custom addons"; '
-            .'git -C /addons push -u origin '.escapeshellarg($branch);
+            ."git {$auth}-C /addons push -u origin ".escapeshellarg($branch);
 
         return [
             'docker volume create '.escapeshellarg($volume),
@@ -2773,11 +2733,14 @@ BASH;
         $stamp = $module === ''
             ? 'rm -f /addons/.gpsh-module-name; '
             : 'if [ -f /addons/__manifest__.py ] || [ -f /addons/__openerp__.py ]; then printf %s\\n '.escapeshellarg($module).' > /addons/.gpsh-module-name; else rm -f /addons/.gpsh-module-name; fi; ';
+        // Every client's Odoo and Jupyter mount this folder: the token must never be stored in it.
+        [$plainUrl, $auth] = GitCheckout::splitCredentials($cloneUrl);
         $script = 'set -e; '
             .self::gitSafeDirectorySetup()
             .'if [ -d /addons/.git ]; then '
-            .'git -C /addons fetch --depth 1 origin '.escapeshellarg($branch).' && git -C /addons checkout -B '.escapeshellarg($branch).' FETCH_HEAD; '
-            .'else rm -rf /tmp/src; git clone --depth 1 --branch '.escapeshellarg($branch).' '.escapeshellarg($cloneUrl).' /tmp/src && find /addons -mindepth 1 -maxdepth 1 -exec rm -rf {} + && cp -a /tmp/src/. /addons/; '
+            .'git -C /addons remote set-url origin '.escapeshellarg($plainUrl).'; '
+            ."git {$auth}-C /addons fetch --depth 1 origin ".escapeshellarg($branch).' && git -C /addons checkout -B '.escapeshellarg($branch).' FETCH_HEAD; '
+            ."else rm -rf /tmp/src; git {$auth}clone --depth 1 --branch ".escapeshellarg($branch).' '.escapeshellarg($plainUrl).' /tmp/src && find /addons -mindepth 1 -maxdepth 1 -exec rm -rf {} + && cp -a /tmp/src/. /addons/; '
             .'fi; '
             .$stamp
             .'chmod -R a+rX /addons || true';
@@ -2829,9 +2792,10 @@ BASH;
     {
         $module = basename(self::normalizeRepository($repository));
         $module = preg_match('/\A[A-Za-z0-9_]+\z/', $module) === 1 ? $module : 'owner_package';
+        [$plainUrl, $auth] = GitCheckout::splitCredentials($cloneUrl);
         $script = 'set -e; '
             .'rm -rf /tmp/owner-pkg; '
-            .'git clone --depth 1 --branch '.escapeshellarg($branch).' '.escapeshellarg($cloneUrl).' /tmp/owner-pkg; '
+            ."git {$auth}clone --depth 1 --branch ".escapeshellarg($branch).' '.escapeshellarg($plainUrl).' /tmp/owner-pkg; '
             .'mkdir -p /addons/.gpsh; '
             .'if [ -f /addons/.gpsh/owner-package-modules ]; then '
             .'while IFS= read -r mod; do [ -n "$mod" ] || continue; rm -rf "/addons/$mod"; done < /addons/.gpsh/owner-package-modules; '
@@ -3192,13 +3156,61 @@ BASH;
             ->get();
 
         foreach ($rows as $row) {
-            if ($row->environment instanceof Environment) {
-                self::ensureAddonsApplication($row->environment);
+            $application = $row->environment instanceof Environment
+                ? self::ensureAddonsApplication($row->environment)
+                : null;
+            // The webhook no longer deploys the odoo-addons row itself (that cloned and restarted
+            // Odoo twice per push): this is the only route, and it records the deployment there.
+            $deploymentId = $application instanceof Application ? self::recordAddonsDeployment($application, $commit) : 0;
+            if ($deploymentId === null) {
+                // GitHub redelivered a push whose update is still running.
+                continue;
             }
             $row->update(['status' => 'updating']);
-            SyncOdooAddonsJob::dispatch(odooEnvironmentBranchId: $row->id, commit: $commit?->toArray() ?? []);
+            SyncOdooAddonsJob::dispatch(
+                application_deployment_queue_id: $deploymentId,
+                odooEnvironmentBranchId: $row->id,
+                commit: $commit?->toArray() ?? [],
+            );
         }
 
         return $rows->count();
+    }
+
+    /**
+     * The Deployments history row for one push, started at once (module syncs do not wait in the
+     * build queue). Null when the same commit is already being applied.
+     */
+    public static function recordAddonsDeployment(Application $application, ?GitCommit $commit): ?int
+    {
+        $sha = $commit?->sha ?? 'HEAD';
+        $running = ApplicationDeploymentQueue::query()
+            ->where('application_id', $application->id)
+            ->where('commit', $sha)
+            ->whereIn('status', [ApplicationDeploymentStatus::IN_PROGRESS->value, ApplicationDeploymentStatus::QUEUED->value])
+            ->exists();
+        if ($running && $sha !== 'HEAD') {
+            return null;
+        }
+
+        $application->loadMissing('destination.server');
+        $server = $application->destination?->server;
+        $uuid = new_public_id();
+        $deployment = ApplicationDeploymentQueue::query()->create([
+            'application_id' => $application->id,
+            'application_name' => $application->name,
+            'server_id' => $server?->id,
+            'server_name' => $server?->name,
+            'destination_id' => $application->destination?->id,
+            'deployment_uuid' => $uuid,
+            'deployment_url' => Url::fromString($application->link()."/deployment/{$uuid}")->getPath(),
+            'pull_request_id' => 0,
+            'is_webhook' => true,
+            'commit' => $sha,
+            'commit_message' => $commit?->message !== '' ? $commit?->message : null,
+            'status' => ApplicationDeploymentStatus::IN_PROGRESS->value,
+        ]);
+
+        return (int) $deployment->id;
     }
 }

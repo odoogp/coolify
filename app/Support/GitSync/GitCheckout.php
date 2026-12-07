@@ -41,6 +41,7 @@ class GitCheckout
             $exclude .= "! -name {$name} ";
         }
 
+        [$plainUrl, $auth] = self::splitCredentials($cloneUrl);
         $script = 'set -e; '
             .self::safeDirectorySetup($mount)
             ."mkdir -p {$mount}; "
@@ -48,14 +49,15 @@ class GitCheckout
             .$save
             ."if [ -d {$mount}/.git ] && git -C {$mount} remote get-url origin >/dev/null 2>&1 "
             ."&& git -C {$mount} rev-parse --verify HEAD >/dev/null 2>&1; then "
-            ."git -C {$mount} remote set-url origin ".escapeshellarg($cloneUrl).'; '
+            // origin keeps the plain URL: older builds stored the token there, this rewrites it.
+            ."git -C {$mount} remote set-url origin ".escapeshellarg($plainUrl).'; '
             .$clearLocks
-            ."git -C {$mount} fetch --depth 1 origin ".escapeshellarg($branch).'; '
+            ."git {$auth}-C {$mount} fetch --depth 1 origin ".escapeshellarg($branch).'; '
             .$clearLocks
             ."git -C {$mount} checkout -B ".escapeshellarg($branch).' FETCH_HEAD; '
             .'else '
             ."find {$mount} -mindepth 1 -maxdepth 1 {$exclude}-exec rm -rf {} +; "
-            .'git clone --depth 1 --branch '.escapeshellarg($branch).' '.escapeshellarg($cloneUrl).' /tmp/src; '
+            ."git {$auth}clone --depth 1 --branch ".escapeshellarg($branch).' '.escapeshellarg($plainUrl).' /tmp/src; '
             ."cp -a /tmp/src/. {$mount}/; "
             .'fi; '
             .$restore
@@ -72,6 +74,29 @@ class GitCheckout
     /**
      * Prints "sha<TAB>author<TAB>subject" of the checked-out commit (parse with GitCommit::fromLogLine).
      */
+    /**
+     * Splits https://x-access-token:TOKEN@host/repo.git into the plain URL and a git -c flag
+     * that sends the token as a header. Git then never writes the token into .git/config,
+     * which Odoo, Jupyter and other clients can read.
+     *
+     * @return array{0: string, 1: string} plain URL, and the flag followed by a space ('' without a token)
+     */
+    public static function splitCredentials(string $url): array
+    {
+        if (preg_match('#\A(https?://)([^:@/]+):([^@/]+)@(.+)\z#', $url, $match) !== 1) {
+            return [$url, ''];
+        }
+
+        return [$match[1].$match[4], self::credentialFlag(rawurldecode($match[2]), rawurldecode($match[3]))];
+    }
+
+    public static function credentialFlag(string $user, string $token): string
+    {
+        $header = 'AUTHORIZATION: basic '.base64_encode($user.':'.$token);
+
+        return '-c '.escapeshellarg('http.extraHeader='.$header).' ';
+    }
+
     public static function headCommand(string $volume, string $mount = '/addons'): string
     {
         return 'docker run --rm -v '.escapeshellarg($volume).':'.$mount.':ro alpine/git -c '.escapeshellarg('safe.directory=*')

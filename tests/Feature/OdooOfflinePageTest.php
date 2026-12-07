@@ -70,10 +70,27 @@ it('keeps the default waiting page placeholder for the container script', functi
 it('does not rewrite an unchanged admin password on restart', function () {
     $command = OdooJupyter::launchCommand('mi_empresa_production');
 
-    expect($command)->toContain('_crypt_context().verify(password, stored)')
-        ->and($command)->toContain('if not unchanged:')
+    expect($command)->toContain('admin._crypt_context().verify(candidate, stored)')
+        ->and($command)->toContain('applied = param_get("gpsh.admin_password_applied")')
+        ->and($command)->toContain('elif not applied and stored and not matches("admin"):')
         ->and($command)->toContain('Estamos actualizando tu instancia. Vuelve en unos segundos.')
         ->and($command)->toContain('self.send_response(503)');
+});
+
+it('lets odoo record admin password changes so a restart never signs the admin out', function () {
+    $command = OdooJupyter::launchCommand('mi_empresa_production');
+
+    expect($command)->toContain('chown odoo:odoo /mnt/extra-addons/.gpsh /mnt/extra-addons/.gpsh/admin_password')
+        ->and($command)->toContain("gpsh_set(self.env['ir.config_parameter'].sudo(), 'gpsh.admin_password_applied'");
+});
+
+it('reads odoo settings on odoo 20 builds without get_param and on older ones', function () {
+    $command = OdooJupyter::launchCommand('mi_empresa_production');
+
+    expect($command)->toContain('getattr(params, "get_str", None) or params.get_param')
+        ->and($command)->toContain('getattr(params, "set_str", None) or params.set_param')
+        ->and($command)->toContain("getattr(params, 'get_str', None) or params.get_param")
+        ->and($command)->not->toMatch('/(?<!or )params\.(get|set)_param\(|param\.(get|set)_param\(|sudo\(\)\.(get|set)_param\(/');
 });
 
 it('lists the ten popular services first, in rank order', function () {

@@ -34,6 +34,7 @@ it('allows registration after an invite-only stub reserved the email', function 
             'email' => 'reclaim@example.com',
             'password' => 'Password1!@',
             'password_confirmation' => 'Password1!@',
+            'birth_date' => '1990-05-10',
         ])
         ->assertRedirect();
 
@@ -51,6 +52,7 @@ it('rate limits repeated registration attempts from the same ip', function () {
                 'email' => "attacker{$attempt}@example.com",
                 'password' => 'Password1!@',
                 'password_confirmation' => 'Password1!@',
+                'birth_date' => '1990-05-10',
             ])
             ->assertRedirect();
 
@@ -64,6 +66,7 @@ it('rate limits repeated registration attempts from the same ip', function () {
             'email' => 'blocked@example.com',
             'password' => 'Password1!@',
             'password_confirmation' => 'Password1!@',
+            'birth_date' => '1990-05-10',
         ])
         ->assertTooManyRequests();
 });
@@ -82,6 +85,7 @@ it('rate limits dotted plus-address variants of the same email identity across i
                 'email' => $email,
                 'password' => 'Password1!@',
                 'password_confirmation' => 'Password1!@',
+                'birth_date' => '1990-05-10',
             ])
             ->assertRedirect();
 
@@ -95,6 +99,7 @@ it('rate limits dotted plus-address variants of the same email identity across i
             'email' => 'k.evin.mcfadden+four@gmail.com',
             'password' => 'Password1!@',
             'password_confirmation' => 'Password1!@',
+            'birth_date' => '1990-05-10',
         ])
         ->assertTooManyRequests();
 });
@@ -114,6 +119,7 @@ it('keeps distinct dotted and plus-addressed mailboxes in separate rate limit bu
             'email' => $email,
             'password' => 'Password1!@',
             'password_confirmation' => 'Password1!@',
+            'birth_date' => '1990-05-10',
         ])
             ->assertRedirect();
 

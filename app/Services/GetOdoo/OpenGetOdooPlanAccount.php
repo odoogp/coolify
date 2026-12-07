@@ -20,6 +20,7 @@ class OpenGetOdooPlanAccount
         ?GetOdooPricingArea $pricingArea = null,
         bool $acceptedTerms = false,
         ?string $organization = null,
+        ?string $birthDate = null,
     ): User {
         if (User::query()->count() === 0) {
             throw new RuntimeException('The root account does not exist yet.');
@@ -31,25 +32,29 @@ class OpenGetOdooPlanAccount
             $organization = trim($name);
         }
 
-        return DB::transaction(function () use ($name, $email, $password, $plan, $pricingArea, $acceptedTerms, $organization) {
+        return DB::transaction(function () use ($name, $email, $password, $plan, $pricingArea, $acceptedTerms, $organization, $birthDate) {
             $existing = User::query()->where('email', $email)->first();
 
             if ($existing instanceof User) {
                 if ($acceptedTerms) {
                     $existing->acceptTerms();
                 }
+                if ($birthDate !== null && $existing->birth_date === null) {
+                    $existing->forceFill(['birth_date' => $birthDate])->save();
+                }
                 $this->attachPlan($existing, $plan, $pricingArea, $organization);
 
                 return $existing;
             }
 
-            $user = User::withoutPersonalTeam(function () use ($name, $email, $password, $pricingArea, $acceptedTerms) {
+            $user = User::withoutPersonalTeam(function () use ($name, $email, $password, $pricingArea, $acceptedTerms, $birthDate) {
                 return User::query()->create([
                     'name' => $name,
                     'email' => $email,
                     'password' => Hash::make($password),
                     'country_iso' => self::isoFromArea($pricingArea),
                     'terms_accepted_at' => $acceptedTerms ? now() : null,
+                    'birth_date' => $birthDate,
                 ]);
             });
 

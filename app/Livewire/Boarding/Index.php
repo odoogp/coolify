@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Boarding;
 
+use App\Jobs\SyncOdooRepositoryAccessJob;
 use App\Enums\ProxyTypes;
 use App\Exceptions\AdminCreationQuotaExceeded;
 use App\Models\PrivateKey;
@@ -751,7 +752,7 @@ class Index extends Component
         }
 
         try {
-            OdooGit::inviteEmailToRepositories((int) $team->id, $email);
+            SyncOdooRepositoryAccessJob::forMember((int) $user->id, (int) $team->id);
             $mail = new MailMessage;
             $mail->view('emails.invitation-link', [
                 'team' => $team->name,

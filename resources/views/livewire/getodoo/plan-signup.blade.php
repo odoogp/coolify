@@ -103,6 +103,10 @@
                         helper="{{ __('This becomes the name of your team. You are the owner of that team under this plan.') }}" />
                     <x-forms.input id="email" required type="email" autocomplete="email"
                         label="{{ __('input.email') }}" />
+                    <x-forms.input id="birthDate" required type="date" autocomplete="bday"
+                        max="{{ now()->subYears(\App\Models\User::MINIMUM_AGE)->toDateString() }}"
+                        label="{{ __('Date of birth') }}"
+                        helper="{{ __('You must be at least :age years old.', ['age' => \App\Models\User::MINIMUM_AGE]) }}" />
                     @if ($locationLocked)
                         <div>
                             <p class="mb-1 text-[13px] font-medium text-neutral-700 dark:text-fg">{{ __('Country') }}</p>

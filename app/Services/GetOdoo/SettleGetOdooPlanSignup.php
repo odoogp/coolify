@@ -41,6 +41,7 @@ class SettleGetOdooPlanSignup
                 $signup->pricingArea,
                 acceptedTerms: true,
                 organization: $signup->organization,
+                birthDate: $signup->birth_date?->toDateString(),
             );
 
             $signup->update([

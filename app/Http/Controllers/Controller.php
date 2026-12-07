@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Jobs\SyncOdooRepositoryAccessJob;
 use App\Events\TestEvent;
 use App\Models\TeamInvitation;
 use App\Models\User;
@@ -136,7 +137,7 @@ class Controller extends BaseController
             $team = $invitation->team;
             if (! $user->teams()->where('team_id', $team->id)->exists()) {
                 $user->teams()->attach($team->id, app(AdminCreationQuota::class)->attributesForAcceptedInvitation($invitation));
-                OdooGit::inviteEmailToRepositories((int) $team->id, (string) $user->email);
+                SyncOdooRepositoryAccessJob::forMember((int) $user->id, (int) $team->id);
             }
 
             $user->forceFill([
@@ -262,7 +263,7 @@ class Controller extends BaseController
         }
         DB::transaction(function () use ($user, $invitation): void {
             $user->teams()->attach($invitation->team->id, app(AdminCreationQuota::class)->attributesForAcceptedInvitation($invitation));
-            OdooGit::inviteEmailToRepositories((int) $invitation->team_id, (string) $user->email);
+            SyncOdooRepositoryAccessJob::forMember((int) $user->id, (int) $invitation->team_id);
             $invitation->delete();
         });
 

@@ -2,10 +2,12 @@
 
 namespace App\Livewire;
 
+use App\Rules\AdultBirthDate;
 use DanHarrin\LivewireRateLimiting\WithRateLimiting;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules\Password;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 class ForcePasswordReset extends Component
@@ -18,11 +20,17 @@ class ForcePasswordReset extends Component
 
     public string $password_confirmation;
 
+    public string $birth_date = '';
+
+    #[Locked]
+    public bool $asksBirthDate = false;
+
     public function rules(): array
     {
         return [
             'email' => ['required', 'email'],
             'password' => ['required', Password::defaults(), 'confirmed'],
+            'birth_date' => $this->asksBirthDate ? ['required', new AdultBirthDate] : ['nullable'],
         ];
     }
 
@@ -32,6 +40,7 @@ class ForcePasswordReset extends Component
             return redirect()->route('dashboard');
         }
         $this->email = auth()->user()->email;
+        $this->asksBirthDate = auth()->user()->needsBirthDate();
     }
 
     public function render()
@@ -50,11 +59,15 @@ class ForcePasswordReset extends Component
             $this->validate();
             $user = auth()->user();
             $team = $user->currentTeam() ?? $user->teams()->first();
-            $user->forceFill([
+            $attributes = [
                 'password' => Hash::make($this->password),
                 'force_password_reset' => false,
                 'email_verified_at' => $user->email_verified_at ?? now(),
-            ])->save();
+            ];
+            if ($user->needsBirthDate()) {
+                $attributes['birth_date'] = AdultBirthDate::parse($this->birth_date)?->toDateString();
+            }
+            $user->forceFill($attributes)->save();
             Auth::login($user);
             session(['currentTeam' => $team]);
 

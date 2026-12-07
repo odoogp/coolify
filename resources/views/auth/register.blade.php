@@ -37,6 +37,10 @@ $email = getOldOrLocal('email', 'test3@example.com');
                     autocomplete="name" label="{{ __('input.name') }}" />
                 <x-forms.input id="email" required type="email" name="email" value="{{ $email }}"
                     autocomplete="email" label="{{ __('input.email') }}" />
+                <x-forms.input id="birth_date" :required="! $isFirstUser" type="date" name="birth_date"
+                    value="{{ old('birth_date') }}" max="{{ now()->subYears(\App\Models\User::MINIMUM_AGE)->toDateString() }}"
+                    autocomplete="bday" label="{{ __('Date of birth') }}"
+                    helper="{{ __('You must be at least :age years old.', ['age' => \App\Models\User::MINIMUM_AGE]) }}" />
                 <x-forms.input id="password" required type="password" name="password" autocomplete="new-password"
                     label="{{ __('input.password') }}" />
                 <x-forms.input id="password_confirmation" required type="password" name="password_confirmation"

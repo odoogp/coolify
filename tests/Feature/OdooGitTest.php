@@ -3134,3 +3134,67 @@ it('refuses apply admin password over http when odoo denies the token', function
 
     expect(OdooGit::applyAdminPasswordViaHttp($service->fresh(), 'AssignedPass99'))->toBeFalse();
 });
+
+function odooAddonsPushFixture(): array
+{
+    $key = PrivateKey::factory()->create(['team_id' => test()->team->id]);
+    $server = Server::factory()->create(['team_id' => test()->team->id, 'private_key_id' => $key->id]);
+    $destination = StandaloneDocker::factory()->create(['server_id' => $server->id]);
+    $production = test()->project->environments()->where('name', 'production')->firstOrFail();
+    Service::create([
+        'name' => 'odoo-production',
+        'environment_id' => $production->id,
+        'server_id' => $server->id,
+        'destination_id' => $destination->id,
+        'destination_type' => $destination->getMorphClass(),
+        'service_type' => 'odoo',
+        'docker_compose_raw' => "services:\n  odoo:\n    image: odoo:20\n  postgresql:\n    image: postgres:16-alpine\n",
+        'docker_compose' => "services:\n  odoo:\n    image: odoo:20\n  postgresql:\n    image: postgres:16-alpine\n",
+        'jupyter_enabled' => true,
+    ]);
+    OdooGit::attachExisting(test()->project, test()->githubApp, 'Arielmim97/odoogp20', 1427635072, ['main'], $production, 'main');
+    test()->githubApp->update(['webhook_secret' => 'odoo-hook']);
+
+    return [$production, Application::query()->where('is_odoo_addons', true)->firstOrFail()];
+}
+
+function sendOdooPush(string $sha): \Illuminate\Testing\TestResponse
+{
+    $payload = json_encode([
+        'ref' => 'refs/heads/main',
+        'repository' => ['id' => 1427635072],
+        'after' => $sha,
+        'head_commit' => ['id' => $sha, 'message' => 'Update invoices', 'author' => ['username' => 'ana']],
+        'commits' => [['message' => 'Update invoices']],
+    ]);
+
+    return test()->call('POST', '/webhooks/source/github/events', [], [], [], [
+        'HTTP_X-GitHub-Event' => 'push',
+        'HTTP_X-GitHub-Hook-Installation-Target-Id' => (string) test()->githubApp->app_id,
+        'HTTP_X-Hub-Signature-256' => 'sha256='.hash_hmac('sha256', $payload, 'odoo-hook'),
+        'CONTENT_TYPE' => 'application/json',
+    ], $payload);
+}
+
+it('syncs and restarts odoo once per push, recording the deployment on the addons row', function () {
+    [, $application] = odooAddonsPushFixture();
+    $sha = str_repeat('a1b2c3d4', 5);
+    Queue::fake();
+
+    sendOdooPush($sha)->assertOk();
+
+    Queue::assertPushed(SyncOdooAddonsJob::class, 1);
+    Queue::assertPushed(SyncOdooAddonsJob::class, fn (SyncOdooAddonsJob $job): bool => $job->application_deployment_queue_id > 0
+        && $job->odooEnvironmentBranchId > 0
+        && ($job->commit['sha'] ?? null) === $sha);
+    $deployments = $application->deployment_queue()->get();
+    expect($deployments)->toHaveCount(1)
+        ->and($deployments->first()->commit)->toBe($sha)
+        ->and($deployments->first()->commit_message)->toBe('Update invoices')
+        ->and($deployments->first()->status)->toBe('in_progress');
+
+    // GitHub redelivers the same push while it is still running: nothing new starts.
+    sendOdooPush($sha)->assertOk();
+    Queue::assertPushed(SyncOdooAddonsJob::class, 1);
+    expect($application->deployment_queue()->count())->toBe(1);
+});

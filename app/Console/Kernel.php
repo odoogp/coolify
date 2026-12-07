@@ -12,6 +12,7 @@ use App\Jobs\CleanupStaleMultiplexedConnections;
 use App\Jobs\NotifyGetOdooServerInvoicesJob;
 use App\Jobs\PullChangelog;
 use App\Jobs\PullTemplatesFromCDN;
+use App\Jobs\ReconcileOdooRepositoryAccessJob;
 use App\Jobs\RegenerateSslCertJob;
 use App\Jobs\ScheduledJobManager;
 use App\Jobs\ServerManagerJob;
@@ -49,6 +50,7 @@ class Kernel extends ConsoleKernel
         $this->scheduleInstance->command('cleanup:redis --clear-locks')->daily();
         $this->scheduleInstance->command('sanctum:prune-expired --hours=1')->hourly()->onOneServer();
         $this->scheduleInstance->job(new ApiTokenExpirationWarningJob)->hourly()->onOneServer();
+        $this->scheduleInstance->job(new ReconcileOdooRepositoryAccessJob)->everyTenMinutes()->onOneServer();
         $this->scheduleInstance->job(new NotifyGetOdooServerInvoicesJob)->dailyAt('09:00')->timezone($this->instanceTimezone)->onOneServer();
 
         if (isDev()) {

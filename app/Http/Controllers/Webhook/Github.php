@@ -329,7 +329,10 @@ class Github extends Controller
             }
             $applications = Application::where('repository_project_id', $id)
                 ->where('source_id', $github_app->id)
-                ->whereRelation('source', 'is_public', false);
+                ->whereRelation('source', 'is_public', false)
+                // Odoo addons rows are updated by OdooGit::queueBranchUpdate below; deploying them
+                // here too cloned and restarted Odoo a second time for the same push.
+                ->where(fn ($query) => $query->where('is_odoo_addons', false)->orWhereNull('is_odoo_addons'));
             if ($x_github_event === 'push') {
                 $applications = $applications->where('git_branch', $branch)->get();
                 $commit = GitCommit::fromPushPayload($payload);

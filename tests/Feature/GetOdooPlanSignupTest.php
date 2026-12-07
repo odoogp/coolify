@@ -4,6 +4,7 @@ use App\Livewire\Boarding\Index as BoardingIndex;
 use App\Livewire\GetOdoo\PlanSignup;
 use App\Livewire\Settings\GetOdooPlans;
 use App\Livewire\Settings\GetOdooRegions;
+use App\Livewire\Settings\Index;
 use App\Models\GetOdooPlan;
 use App\Models\GetOdooPlanSignup;
 use App\Models\GetOdooPricingArea;
@@ -12,8 +13,8 @@ use App\Models\Server;
 use App\Models\Team;
 use App\Models\User;
 use App\Services\GetOdoo\GetOdooAreaEntitlements;
-use App\Services\GetOdoo\N1coClient;
 use App\Services\GetOdoo\GetOdooPlanPricing;
+use App\Services\GetOdoo\N1coClient;
 use App\Services\GetOdoo\OpenGetOdooPlanAccount;
 use App\Services\GetOdoo\ResolveGetOdooPlansForCountry;
 use App\Services\GetOdoo\WompiClient;
@@ -227,6 +228,7 @@ it('opens a free plan without Wompi and without using the public registration sw
         ->set('organization', 'Acme Org')
         ->set('password', 'password1')
         ->set('password_confirmation', 'password1')
+        ->set('birthDate', '1990-05-10')
         ->set('email', 'ana@example.com')
         ->set('acceptedTerms', true)
         ->call('register')
@@ -302,6 +304,7 @@ it('lets a plan be paid with Wompi or with n1co', function () {
         ->set('email', 'ana-n1co@example.com')
         ->set('password', 'password1')
         ->set('password_confirmation', 'password1')
+        ->set('birthDate', '1990-05-10')
         ->set('acceptedTerms', true)
         ->set('gateway', 'n1co')
         ->call('register')
@@ -315,6 +318,7 @@ it('lets a plan be paid with Wompi or with n1co', function () {
         ->set('email', 'ana-wompi@example.com')
         ->set('password', 'password1')
         ->set('password_confirmation', 'password1')
+        ->set('birthDate', '1990-05-10')
         ->set('acceptedTerms', true)
         ->set('gateway', 'wompi')
         ->call('register')
@@ -359,6 +363,7 @@ it('sends a paid plan to n1co when Wompi is not configured', function () {
         ->set('email', 'ana-only-n1co@example.com')
         ->set('password', 'password1')
         ->set('password_confirmation', 'password1')
+        ->set('birthDate', '1990-05-10')
         ->set('acceptedTerms', true)
         ->call('register')
         ->assertRedirect('https://pay.n1co.shop/PLAN2');
@@ -445,6 +450,7 @@ it('sends a paid plan to Wompi and creates the account only after a live charge'
         ->set('email', 'ana@example.com')
         ->set('password', 'password1')
         ->set('password_confirmation', 'password1')
+        ->set('birthDate', '1990-05-10')
         ->set('acceptedTerms', true)
         ->call('register')
         ->assertRedirect('https://lk.wompi.sv/plan');
@@ -603,6 +609,7 @@ it('limits a plan to specific countries and uses promo price on signup', functio
         ->set('email', 'ana-gt@example.com')
         ->set('password', 'password1')
         ->set('password_confirmation', 'password1')
+        ->set('birthDate', '1990-05-10')
         ->set('acceptedTerms', true)
         ->call('register')
         ->assertRedirect('https://lk.wompi.sv/plan');
@@ -617,6 +624,7 @@ it('limits a plan to specific countries and uses promo price on signup', functio
         ->set('email', 'ana@example.com')
         ->set('password', 'password1')
         ->set('password_confirmation', 'password1')
+        ->set('birthDate', '1990-05-10')
         ->set('acceptedTerms', true)
         ->call('register')
         ->assertRedirect('https://lk.wompi.sv/plan');
@@ -712,6 +720,7 @@ it('locks signup to the buyer ip country and charges the quoted amount', functio
         ->set('email', 'ana@example.com')
         ->set('password', 'password1')
         ->set('password_confirmation', 'password1')
+        ->set('birthDate', '1990-05-10')
         ->set('acceptedTerms', true)
         ->call('register')
         ->assertRedirect('https://lk.wompi.sv/plan');
@@ -748,6 +757,7 @@ it('uses the standard plan price when the buyer location cannot be determined', 
         ->set('email', 'ana@example.com')
         ->set('password', 'password1')
         ->set('password_confirmation', 'password1')
+        ->set('birthDate', '1990-05-10')
         ->set('acceptedTerms', true)
         ->call('register')
         ->assertRedirect('https://lk.wompi.sv/plan');
@@ -785,6 +795,7 @@ it('frees the email for plan signup after the customer user is deleted', functio
         ->set('organization', 'Acme Org')
         ->set('password', 'password1')
         ->set('password_confirmation', 'password1')
+        ->set('birthDate', '1990-05-10')
         ->set('email', 'ana@example.com')
         ->set('acceptedTerms', true)
         ->call('register')
@@ -803,6 +814,7 @@ it('frees the email for plan signup after the customer user is deleted', functio
         ->set('organization', 'Acme Org Again')
         ->set('password', 'password1')
         ->set('password_confirmation', 'password1')
+        ->set('birthDate', '1990-05-10')
         ->set('email', 'ana@example.com')
         ->set('acceptedTerms', true)
         ->call('register')
@@ -839,6 +851,7 @@ it('lets plan signup reclaim an invite-only user stub that never joined a team',
         ->set('organization', 'Acme Org')
         ->set('password', 'password1')
         ->set('password_confirmation', 'password1')
+        ->set('birthDate', '1990-05-10')
         ->set('email', 'stub@example.com')
         ->set('acceptedTerms', true)
         ->call('register')
@@ -861,6 +874,7 @@ it('does not reclaim a real registered account during plan signup', function () 
         ->set('organization', 'Acme Org')
         ->set('password', 'password1')
         ->set('password_confirmation', 'password1')
+        ->set('birthDate', '1990-05-10')
         ->set('email', 'taken@example.com')
         ->set('acceptedTerms', true)
         ->call('register')
@@ -1122,6 +1136,7 @@ it('requires accepting terms before plan signup', function () {
         ->set('email', 'ana-terms@example.com')
         ->set('password', 'password1')
         ->set('password_confirmation', 'password1')
+        ->set('birthDate', '1990-05-10')
         ->set('acceptedTerms', false)
         ->call('register')
         ->assertHasErrors(['acceptedTerms']);
@@ -1136,7 +1151,7 @@ it('publishes sanitized terms on the branded public page and from general settin
     $this->actingAs($owner);
     session(['currentTeam' => $this->root]);
 
-    Livewire::test(\App\Livewire\Settings\Index::class)
+    Livewire::test(Index::class)
         ->set('terms_and_conditions_html', '<h1>Acuerdo</h1><p>Usar <script>alert(1)</script>bien.</p>')
         ->call('instantSave')
         ->assertHasNoErrors();
