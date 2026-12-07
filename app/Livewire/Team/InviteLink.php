@@ -51,7 +51,7 @@ class InviteLink extends Component
 
     public string $country = '';
 
-    /** Date of birth of the person invited: nobody under the minimum age gets an account. */
+    /** Optional: when left empty the person gives it on their first sign-in. */
     public string $birthDate = '';
 
     protected $rules = [
@@ -93,7 +93,7 @@ class InviteLink extends Component
             $inviteRules = [
                 'email' => ['required', 'email'],
                 'role' => ['required', 'string'],
-                'birthDate' => ['required', new AdultBirthDate],
+                'birthDate' => ['nullable', new AdultBirthDate],
             ];
             if (filled($this->country)) {
                 $inviteRules['country'] = ['string', 'max:120', Rule::in(array_values(GetOdooCountries::names()))];

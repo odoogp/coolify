@@ -87,7 +87,7 @@
                     <x-forms.input id="inviteEmail" type="email" label="{{ __('Email') }}" />
                     <x-forms.input id="inviteBirthDate" type="date" label="{{ __('Date of birth') }}"
                         max="{{ now()->subYears(\App\Models\User::MINIMUM_AGE)->toDateString() }}"
-                        helper="{{ __('People under :age cannot have an account.', ['age' => \App\Models\User::MINIMUM_AGE]) }}" />
+                        helper="{{ __('Optional. If left empty, the person is asked for it when they first sign in. People under :age cannot have an account.', ['age' => \App\Models\User::MINIMUM_AGE]) }}" />
                     <x-forms.listbox id="inviteRole" label="{{ __('Profile') }}" :options="[
                         ['value' => 'admin', 'label' => __('Admin')],
                         ['value' => 'member', 'label' => __('Guest')],

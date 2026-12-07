@@ -5292,7 +5292,7 @@
     "Choose a branch from the list.": "Elige una rama de la lista.",
     "GitHub linked. The first sync has started.": "GitHub vinculado. Comenzó la primera sincronización.",
     "Date of birth": "Fecha de nacimiento",
-    "People under :age cannot have an account.": "Las personas menores de :age años no pueden tener una cuenta.",
+    "Optional. If left empty, the person is asked for it when they first sign in. People under :age cannot have an account.": "Opcional. Si se deja vacía, se le pedirá a la persona en su primer ingreso. Las personas menores de :age años no pueden tener una cuenta.",
     "Enter a valid date of birth.": "Ingresa una fecha de nacimiento válida.",
     "You must be at least :age years old to use :product.": "Debes tener al menos :age años para usar :product.",
     "You must be at least :age years old.": "Debes tener al menos :age años.",

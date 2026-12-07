@@ -3,6 +3,7 @@
 use App\Jobs\SyncOdooRepositoryAccessJob;
 use App\Livewire\Boarding\Index;
 use App\Livewire\CompleteBirthDate;
+use App\Livewire\ForcePasswordReset;
 use App\Livewire\Team\InviteLink;
 use App\Models\GetOdooPlan;
 use App\Models\InstanceSettings;
@@ -28,18 +29,37 @@ beforeEach(function () {
     session(['currentTeam' => $this->team]);
 });
 
-it('requires an adult birth date to invite someone to the team', function (string $birthDate) {
+it('refuses a minor birth date when the inviter gives one', function () {
     Livewire::test(InviteLink::class)
         ->set('email', 'kid@example.com')
-        ->set('birthDate', $birthDate)
+        ->set('birthDate', now()->subYears(15)->toDateString())
         ->call('viaLink')
         ->assertHasErrors('birthDate');
 
     expect(User::query()->where('email', 'kid@example.com')->exists())->toBeFalse();
-})->with([
-    'missing' => [''],
-    'minor' => [fn () => now()->subYears(15)->toDateString()],
-]);
+});
+
+it('lets the inviter leave the birth date empty and asks the invited person on first sign-in', function () {
+    Livewire::test(InviteLink::class)
+        ->set('email', 'later@example.com')
+        ->set('birthDate', '')
+        ->call('viaLink')
+        ->assertHasNoErrors();
+
+    $invited = User::query()->where('email', 'later@example.com')->first();
+    expect($invited->needsBirthDate())->toBeTrue()
+        ->and(app(OdooRepositoryAccess::class)->canPush($invited, $this->team->id))->toBeFalse();
+
+    $this->actingAs($invited);
+    Livewire::test(ForcePasswordReset::class)
+        ->assertSet('asksBirthDate', true)
+        ->set('password', 'Newpassword1!')
+        ->set('password_confirmation', 'Newpassword1!')
+        ->set('birth_date', '')
+        ->call('submit');
+    expect($invited->fresh()->force_password_reset)->toBeTrue()
+        ->and($invited->fresh()->birth_date)->toBeNull();
+});
 
 it('stores the birth date on the account the invitation creates', function () {
     Livewire::test(InviteLink::class)
@@ -67,7 +87,7 @@ it('fills a missing birth date on an existing account but never overwrites one',
         ->and($withDate->fresh()->birth_date->toDateString())->toBe('1980-01-01');
 });
 
-it('requires an adult birth date when adding people during onboarding', function () {
+it('refuses a minor and accepts an empty birth date when adding people during onboarding', function () {
     $plan = GetOdooPlan::query()->create([
         'name' => 'Welcome plan',
         'price' => 0,
@@ -88,6 +108,16 @@ it('requires an adult birth date when adding people during onboarding', function
         ->call('inviteGetOdooTeammate')
         ->assertHasErrors('inviteBirthDate');
     expect(User::query()->where('email', 'kid@example.com')->exists())->toBeFalse();
+
+    $component->set('inviteName', 'Later')
+        ->set('inviteEmail', 'later@example.com')
+        ->set('inviteBirthDate', '')
+        ->call('inviteGetOdooTeammate')
+        ->assertHasNoErrors();
+    expect(User::query()->where('email', 'later@example.com')->first()->needsBirthDate())->toBeTrue();
+
+    $component->set('inviteName', 'Kid')
+        ->set('inviteEmail', 'kid@example.com');
 
     $component->set('inviteBirthDate', '1990-05-10')
         ->call('inviteGetOdooTeammate')

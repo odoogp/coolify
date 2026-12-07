@@ -28,9 +28,9 @@
                 <div class="mt-4 grid gap-4 lg:grid-cols-2">
                     <x-forms.input id="email" type="email" label="{{ __('Email address') }}"
                         placeholder="{{ __('teammate@example.com') }}" required />
-                    <x-forms.input id="birthDate" type="date" label="{{ __('Date of birth') }}" required
+                    <x-forms.input id="birthDate" type="date" label="{{ __('Date of birth') }}"
                         max="{{ now()->subYears(\App\Models\User::MINIMUM_AGE)->toDateString() }}"
-                        helper="{{ __('People under :age cannot have an account.', ['age' => \App\Models\User::MINIMUM_AGE]) }}" />
+                        helper="{{ __('Optional. If left empty, the person is asked for it when they first sign in. People under :age cannot have an account.', ['age' => \App\Models\User::MINIMUM_AGE]) }}" />
                     <x-forms.listbox id="role" label="{{ __('Role') }}" live :options="array_values(array_filter([
                         auth()->user()->role() === 'owner' && ! currentTeam()?->isGetOdooPlanTeam()
                             ? ['value' => 'owner', 'label' => __('Owner')]
