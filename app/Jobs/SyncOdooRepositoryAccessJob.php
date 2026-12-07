@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Models\User;
 use App\Support\OdooRepositoryAccess;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
@@ -43,5 +44,13 @@ class SyncOdooRepositoryAccessJob implements ShouldBeUnique, ShouldQueue
     public static function forMember(int $userId, int $teamId): void
     {
         self::dispatch($userId, $teamId)->afterCommit();
+    }
+
+    /**
+     * Re-check every team of the person, e.g. once they record the birth date access waits on.
+     */
+    public static function forAllTeamsOf(User $user): void
+    {
+        $user->teams()->pluck('teams.id')->each(fn ($teamId) => self::forMember((int) $user->id, (int) $teamId));
     }
 }

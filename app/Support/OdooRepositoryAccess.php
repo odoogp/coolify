@@ -82,6 +82,10 @@ class OdooRepositoryAccess
 
     public function canPush(User $user, int $teamId): bool
     {
+        // No proven adult age, no code access (invited people who have not opened the link yet).
+        if ($user->needsBirthDate()) {
+            return false;
+        }
         // Membership first: the instance owner is not a collaborator on every client repository.
         $role = $user->teams()->where('team_id', $teamId)->first()?->pivot?->role;
         if ($role === null) {

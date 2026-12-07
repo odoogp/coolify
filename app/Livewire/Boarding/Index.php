@@ -2,18 +2,18 @@
 
 namespace App\Livewire\Boarding;
 
-use App\Jobs\SyncOdooRepositoryAccessJob;
 use App\Enums\ProxyTypes;
 use App\Exceptions\AdminCreationQuotaExceeded;
+use App\Jobs\SyncOdooRepositoryAccessJob;
 use App\Models\PrivateKey;
 use App\Models\Project;
 use App\Models\Server;
 use App\Models\Team;
 use App\Models\TeamInvitation;
 use App\Models\User;
+use App\Rules\AdultBirthDate;
 use App\Services\AdminCreationQuota;
 use App\Services\ConfigurationRepository;
-use App\Support\OdooGit;
 use App\Support\ValidationPatterns;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -108,6 +108,8 @@ class Index extends Component
     public string $inviteEmail = '';
 
     public string $inviteRole = 'admin';
+
+    public string $inviteBirthDate = '';
 
     /**
      * @var array<int, array{name: string, email: string, role: string}>
@@ -257,6 +259,7 @@ class Index extends Component
             'inviteName' => ValidationPatterns::nameRules(),
             'inviteEmail' => ['required', 'email'],
             'inviteRole' => ['required', Rule::in(['admin', 'member'])],
+            'inviteBirthDate' => ['required', new AdultBirthDate],
         ]);
 
         try {
@@ -280,13 +283,14 @@ class Index extends Component
         ];
         $this->inviteName = '';
         $this->inviteEmail = '';
+        $this->inviteBirthDate = '';
     }
 
     public function continueToGetOdooServer(): void
     {
         abort_unless($this->isGetOdooPlanBoarding(), 403);
 
-        if (filled(trim($this->inviteName)) || filled(trim($this->inviteEmail))) {
+        if (filled(trim($this->inviteName)) || filled(trim($this->inviteEmail)) || filled(trim($this->inviteBirthDate))) {
             $this->inviteGetOdooTeammate();
             if ($this->getErrorBag()->isNotEmpty()) {
                 return;
@@ -711,6 +715,7 @@ class Index extends Component
         $uuid = new_public_id(32);
         $link = $this->getOdooInvitationUrl('team.invitation.show', ['uuid' => $uuid]);
         $user = User::whereEmail($email)->first();
+        $birthDate = AdultBirthDate::parse($this->inviteBirthDate)?->toDateString();
 
         if ($user === null) {
             $password = Str::password();
@@ -719,9 +724,12 @@ class Index extends Component
                 'email' => $email,
                 'password' => Hash::make($password),
                 'force_password_reset' => true,
+                'birth_date' => $birthDate,
             ]));
             $token = Crypt::encryptString("{$user->email}@@@{$uuid}@@@{$password}");
             $link = $this->getOdooInvitationUrl('auth.link', ['token' => $token]);
+        } elseif ($user->needsBirthDate()) {
+            $user->forceFill(['birth_date' => $birthDate])->save();
         }
 
         $invitation = TeamInvitation::whereEmail($email)->first();

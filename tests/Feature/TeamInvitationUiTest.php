@@ -67,6 +67,7 @@ it('does not offer owner invites on a getodoo plan organization team', function 
 
     Livewire::test(InviteLink::class)
         ->set('email', 'invitee@example.com')
+        ->set('birthDate', '1990-05-10')
         ->set('role', 'owner')
         ->call('viaLink')
         ->assertDispatched('error');
@@ -93,6 +94,7 @@ it('hides membership limit forms from a plan principal and ignores server flags 
         ->assertDontSee(__('Can launch instances on the server where GPSH is installed'))
         ->assertDontSee(__('Can add servers'))
         ->set('email', 'plan-admin@example.com')
+        ->set('birthDate', '1990-05-10')
         ->set('canAddServers', true)
         ->set('canLaunchOnInstanceServer', true)
         ->set('maxStagingBranches', 3)
@@ -130,6 +132,7 @@ it('lets the instance owner assign membership limits on a plan organization', fu
         ->assertSee(__('Production branches'))
         ->assertDontSee(__('Can launch instances on the server where GPSH is installed'))
         ->set('email', 'instance-granted@example.com')
+        ->set('birthDate', '1990-05-10')
         ->set('canAddServers', true)
         ->set('canLaunchOnInstanceServer', true)
         ->set('maxStagingBranches', 2)

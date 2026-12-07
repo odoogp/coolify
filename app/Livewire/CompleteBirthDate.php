@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Jobs\SyncOdooRepositoryAccessJob;
 use App\Rules\AdultBirthDate;
 use DanHarrin\LivewireRateLimiting\WithRateLimiting;
 use Livewire\Component;
@@ -43,6 +44,7 @@ class CompleteBirthDate extends Component
 
         try {
             $user->forceFill(['birth_date' => AdultBirthDate::parse($this->birth_date)?->toDateString()])->save();
+            SyncOdooRepositoryAccessJob::forAllTeamsOf($user);
 
             return redirect()->intended(route('dashboard'));
         } catch (\Throwable $e) {

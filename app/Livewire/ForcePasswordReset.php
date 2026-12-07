@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Jobs\SyncOdooRepositoryAccessJob;
 use App\Rules\AdultBirthDate;
 use DanHarrin\LivewireRateLimiting\WithRateLimiting;
 use Illuminate\Support\Facades\Auth;
@@ -64,10 +65,14 @@ class ForcePasswordReset extends Component
                 'force_password_reset' => false,
                 'email_verified_at' => $user->email_verified_at ?? now(),
             ];
-            if ($user->needsBirthDate()) {
+            $recordsBirthDate = $user->needsBirthDate();
+            if ($recordsBirthDate) {
                 $attributes['birth_date'] = AdultBirthDate::parse($this->birth_date)?->toDateString();
             }
             $user->forceFill($attributes)->save();
+            if ($recordsBirthDate) {
+                SyncOdooRepositoryAccessJob::forAllTeamsOf($user);
+            }
             Auth::login($user);
             session(['currentTeam' => $team]);
 

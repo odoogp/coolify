@@ -7,6 +7,7 @@ use App\Exceptions\AdminCreationQuotaExceeded;
 use App\Models\Team;
 use App\Models\TeamInvitation;
 use App\Models\User;
+use App\Rules\AdultBirthDate;
 use App\Services\AdminCreationQuota;
 use App\Support\GetOdooCountries;
 use App\Support\OdooGit;
@@ -50,6 +51,9 @@ class InviteLink extends Component
 
     public string $country = '';
 
+    /** Date of birth of the person invited: nobody under the minimum age gets an account. */
+    public string $birthDate = '';
+
     protected $rules = [
         'email' => 'required|email',
         'role' => 'required|string',
@@ -89,6 +93,7 @@ class InviteLink extends Component
             $inviteRules = [
                 'email' => ['required', 'email'],
                 'role' => ['required', 'string'],
+                'birthDate' => ['required', new AdultBirthDate],
             ];
             if (filled($this->country)) {
                 $inviteRules['country'] = ['string', 'max:120', Rule::in(array_values(GetOdooCountries::names()))];
@@ -124,6 +129,7 @@ class InviteLink extends Component
             $uuid = new_public_id(32);
             $link = $this->invitationUrl('team.invitation.show', ['uuid' => $uuid]);
             $user = User::whereEmail($this->email)->first();
+            $birthDate = AdultBirthDate::parse($this->birthDate)?->toDateString();
 
             if (is_null($user)) {
                 $password = Str::password();
@@ -133,11 +139,19 @@ class InviteLink extends Component
                     'password' => Hash::make($password),
                     'force_password_reset' => true,
                     'country_iso' => $countryIso !== '' ? $countryIso : null,
+                    'birth_date' => $birthDate,
                 ]));
                 $token = Crypt::encryptString("{$user->email}@@@{$uuid}@@@{$password}");
                 $link = $this->invitationUrl('auth.link', ['token' => $token]);
-            } elseif (blank($user->country_iso) && $countryIso !== '') {
-                $user->forceFill(['country_iso' => $countryIso])->save();
+            } else {
+                // Fill only what the account lacks: a date the person gave themselves wins.
+                $missing = array_filter([
+                    'country_iso' => blank($user->country_iso) && $countryIso !== '' ? $countryIso : null,
+                    'birth_date' => $user->needsBirthDate() ? $birthDate : null,
+                ]);
+                if ($missing !== []) {
+                    $user->forceFill($missing)->save();
+                }
             }
             $invitation = TeamInvitation::whereEmail($this->email)->first();
             if (! is_null($invitation)) {

@@ -43,6 +43,7 @@ it('inherits the inviter country when the invite leaves country empty', function
 
     Livewire::test(InviteLink::class)
         ->set('email', 'new-admin@example.com')
+        ->set('birthDate', '1990-05-10')
         ->set('role', 'admin')
         ->set('country', '')
         ->call('viaLink')
@@ -61,6 +62,7 @@ it('uses the country selected on the invitation when provided', function () {
 
     Livewire::test(InviteLink::class)
         ->set('email', 'gt-admin@example.com')
+        ->set('birthDate', '1990-05-10')
         ->set('role', 'admin')
         ->set('country', 'Guatemala')
         ->call('viaLink')

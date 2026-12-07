@@ -26,6 +26,11 @@ class EnsureTokenBelongsToCurrentTeamMember
             return response()->json(['message' => 'Invalid token.'], 401);
         }
 
+        // Same age gate as the web: an account without a birth date cannot use a token either.
+        if ($user->needsBirthDate()) {
+            return $this->refuse($request, -32004, __('Add your date of birth to continue.'), 409);
+        }
+
         $role = $team->pivot?->role;
         // Match ApiAbility::MEMBER_DISALLOWED_ABILITIES — members are read-only.
         $elevated = $token->can('root')
@@ -35,22 +40,24 @@ class EnsureTokenBelongsToCurrentTeamMember
             || $token->can('read:sensitive');
 
         if ($elevated && ! in_array($role, ['admin', 'owner'], true)) {
-            // MCP clients expect JSON-RPC envelopes (often only parsed on HTTP 200).
-            // Keep REST API clients on plain 403 JSON.
-            if ($request->is('mcp') || $request->is('mcp/*')) {
-                return response()->json([
-                    'jsonrpc' => '2.0',
-                    'id' => $request->input('id'),
-                    'error' => [
-                        'code' => -32003,
-                        'message' => 'Missing required team role.',
-                    ],
-                ]);
-            }
-
-            return response()->json(['message' => 'Missing required team role.'], 403);
+            return $this->refuse($request, -32003, 'Missing required team role.', 403);
         }
 
         return $next($request);
+    }
+
+    private function refuse(Request $request, int $rpcCode, string $message, int $status): Response
+    {
+        // MCP clients expect JSON-RPC envelopes (often only parsed on HTTP 200).
+        // Keep REST API clients on plain JSON with the HTTP status.
+        if ($request->is('mcp') || $request->is('mcp/*')) {
+            return response()->json([
+                'jsonrpc' => '2.0',
+                'id' => $request->input('id'),
+                'error' => ['code' => $rpcCode, 'message' => $message],
+            ]);
+        }
+
+        return response()->json(['message' => $message], $status);
     }
 }

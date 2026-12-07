@@ -201,12 +201,14 @@ test('a pending invitation reserves a member and accepting it does not add anoth
 
     Livewire::test(InviteLink::class)
         ->set('email', 'invitee@example.com')
+        ->set('birthDate', '1990-05-10')
         ->set('role', 'member')
         ->call('viaLink')
         ->assertDispatched('success');
 
     Livewire::test(InviteLink::class)
         ->set('email', 'second@example.com')
+        ->set('birthDate', '1990-05-10')
         ->set('role', 'member')
         ->call('viaLink')
         ->assertDispatched('error');
@@ -233,6 +235,7 @@ test('a pending invitation reserves a member and accepting it does not add anoth
 
     Livewire::test(InviteLink::class)
         ->set('email', 'third@example.com')
+        ->set('birthDate', '1990-05-10')
         ->set('role', 'member')
         ->call('viaLink')
         ->assertDispatched('error');
@@ -241,6 +244,7 @@ test('a pending invitation reserves a member and accepting it does not add anoth
 
     Livewire::test(InviteLink::class)
         ->set('email', 'third@example.com')
+        ->set('birthDate', '1990-05-10')
         ->set('role', 'member')
         ->call('viaLink')
         ->assertDispatched('success');
@@ -446,6 +450,7 @@ test('an invited admin stays on the assigned team and cannot create another', fu
 
     Livewire::test(InviteLink::class)
         ->set('email', 'client@example.com')
+        ->set('birthDate', '1990-05-10')
         ->set('role', 'admin')
         ->call('viaLink')
         ->assertDispatched('success');

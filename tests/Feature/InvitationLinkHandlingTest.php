@@ -4,7 +4,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Middleware\CheckForcePasswordReset;
 use App\Http\Middleware\DecideWhatToDoWithUser;
 use App\Livewire\ForcePasswordReset;
-use Livewire\Livewire;
+use App\Livewire\Team\InviteLink;
 use App\Models\InstanceSettings;
 use App\Models\Team;
 use App\Models\TeamInvitation;
@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Once;
+use Livewire\Livewire;
 use Visus\Cuid2\Cuid2;
 
 uses(RefreshDatabase::class);
@@ -84,8 +85,9 @@ it('does not add the invitee to the team until they accept', function () {
     $this->actingAs($owner);
     session(['currentTeam' => $team]);
 
-    Livewire::test(\App\Livewire\Team\InviteLink::class)
+    Livewire::test(InviteLink::class)
         ->set('email', 'pending-invitee@example.com')
+        ->set('birthDate', '1990-05-10')
         ->set('role', 'member')
         ->call('viaLink')
         ->assertDispatched('success');

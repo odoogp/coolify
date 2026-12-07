@@ -44,6 +44,7 @@ describe('privilege escalation prevention', function () {
         // Attempt to invite someone as admin
         Livewire::test(InviteLink::class)
             ->set('email', 'newadmin@example.com')
+            ->set('birthDate', '1990-05-10')
             ->set('role', 'admin')
             ->call('viaLink')
             ->assertDispatched('error');
@@ -57,6 +58,7 @@ describe('privilege escalation prevention', function () {
         // Attempt to invite someone as owner
         Livewire::test(InviteLink::class)
             ->set('email', 'newowner@example.com')
+            ->set('birthDate', '1990-05-10')
             ->set('role', 'owner')
             ->call('viaLink')
             ->assertDispatched('error');
@@ -70,6 +72,7 @@ describe('privilege escalation prevention', function () {
         // Attempt to invite someone as owner
         Livewire::test(InviteLink::class)
             ->set('email', 'newowner@example.com')
+            ->set('birthDate', '1990-05-10')
             ->set('role', 'owner')
             ->call('viaLink')
             ->assertDispatched('error');
@@ -83,6 +86,7 @@ describe('privilege escalation prevention', function () {
         // Invite someone as member
         Livewire::test(InviteLink::class)
             ->set('email', 'newmember@example.com')
+            ->set('birthDate', '1990-05-10')
             ->set('role', 'member')
             ->call('viaLink')
             ->assertDispatched('success');
@@ -103,6 +107,7 @@ describe('privilege escalation prevention', function () {
         // Invite someone as admin
         Livewire::test(InviteLink::class)
             ->set('email', 'newadmin@example.com')
+            ->set('birthDate', '1990-05-10')
             ->set('role', 'admin')
             ->call('viaLink')
             ->assertDispatched('success');
@@ -123,6 +128,7 @@ describe('privilege escalation prevention', function () {
         // Invite someone as member
         Livewire::test(InviteLink::class)
             ->set('email', 'newmember@example.com')
+            ->set('birthDate', '1990-05-10')
             ->set('role', 'member')
             ->call('viaLink')
             ->assertDispatched('success');
@@ -143,6 +149,7 @@ describe('privilege escalation prevention', function () {
         // Invite someone as admin
         Livewire::test(InviteLink::class)
             ->set('email', 'newadmin@example.com')
+            ->set('birthDate', '1990-05-10')
             ->set('role', 'admin')
             ->call('viaLink')
             ->assertDispatched('success');
@@ -163,6 +170,7 @@ describe('privilege escalation prevention', function () {
         // Invite someone as owner
         Livewire::test(InviteLink::class)
             ->set('email', 'newowner@example.com')
+            ->set('birthDate', '1990-05-10')
             ->set('role', 'owner')
             ->call('viaLink')
             ->assertDispatched('success');
@@ -186,6 +194,7 @@ describe('privilege escalation prevention', function () {
 
         Livewire::test(InviteLink::class)
             ->set('email', 'fqdn-invitee@example.com')
+            ->set('birthDate', '1990-05-10')
             ->set('role', 'member')
             ->call('viaLink')
             ->assertDispatched('success');
@@ -206,6 +215,7 @@ describe('privilege escalation prevention', function () {
 
         Livewire::test(InviteLink::class)
             ->set('email', 'fallback-invitee@example.com')
+            ->set('birthDate', '1990-05-10')
             ->set('role', 'member')
             ->call('viaLink')
             ->assertDispatched('success');
@@ -224,6 +234,7 @@ describe('privilege escalation prevention', function () {
         // Attempt to invite someone as admin via email
         Livewire::test(InviteLink::class)
             ->set('email', 'newadmin@example.com')
+            ->set('birthDate', '1990-05-10')
             ->set('role', 'admin')
             ->call('viaEmail')
             ->assertDispatched('error');
@@ -238,6 +249,7 @@ describe('privilege escalation prevention', function () {
             ->assertDontSee(__('Can add servers'))
             ->assertDontSee(__('Can launch instances on the server where GPSH is installed'))
             ->set('email', 'client-owner-invite@example.com')
+            ->set('birthDate', '1990-05-10')
             ->set('maxStagingBranches', 2)
             ->set('canAddServers', true)
             ->set('canLaunchOnInstanceServer', true)
@@ -255,6 +267,7 @@ describe('privilege escalation prevention', function () {
 
         Livewire::test(InviteLink::class)
             ->set('email', 'client-admin@example.com')
+            ->set('birthDate', '1990-05-10')
             ->set('role', 'admin')
             ->set('maxStagingBranches', 2)
             ->set('canAddServers', true)
@@ -285,6 +298,7 @@ describe('privilege escalation prevention', function () {
 
         Livewire::test(InviteLink::class)
             ->set('email', 'client-member@example.com')
+            ->set('birthDate', '1990-05-10')
             ->set('role', 'member')
             ->set('maxProjects', 1)
             ->set('maxProductionBranches', 1)
@@ -321,6 +335,7 @@ describe('privilege escalation prevention', function () {
 
         Livewire::test(InviteLink::class)
             ->set('email', 'limited-admin@example.com')
+            ->set('birthDate', '1990-05-10')
             ->set('role', 'admin')
             ->set('canAddServers', true)
             ->call('viaLink')
