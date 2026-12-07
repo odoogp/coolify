@@ -43,6 +43,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
 use Livewire\Livewire;
 use Lorisleiva\Actions\Decorators\JobDecorator;
 use RuntimeException;
@@ -1170,7 +1171,8 @@ it('merges the owner package branch into the client volume without wiping client
     expect($commands)->toContain('svc_odoo-extra-addons')
         ->and($commands)->toContain('19.0')
         ->and($commands)->toContain('owner-package-modules')
-        ->and($commands)->toContain('git clone')
+        ->and($commands)->toContain("clone --depth 1 --branch '\\''19.0'\\'' '\\''https://github.com/acme/house_addons.git'\\''")
+        ->and($commands)->not->toContain('x-access-token:secret')
         ->and($commands)->not->toContain('find /addons -mindepth 1 -maxdepth 1 -exec rm -rf');
 });
 
@@ -3139,7 +3141,7 @@ function odooAddonsPushFixture(): array
 {
     $key = PrivateKey::factory()->create(['team_id' => test()->team->id]);
     $server = Server::factory()->create(['team_id' => test()->team->id, 'private_key_id' => $key->id]);
-    $destination = StandaloneDocker::factory()->create(['server_id' => $server->id]);
+    $destination = $server->standaloneDockers()->first() ?? StandaloneDocker::factory()->create(['server_id' => $server->id]);
     $production = test()->project->environments()->where('name', 'production')->firstOrFail();
     Service::create([
         'name' => 'odoo-production',
@@ -3158,7 +3160,7 @@ function odooAddonsPushFixture(): array
     return [$production, Application::query()->where('is_odoo_addons', true)->firstOrFail()];
 }
 
-function sendOdooPush(string $sha): \Illuminate\Testing\TestResponse
+function sendOdooPush(string $sha): TestResponse
 {
     $payload = json_encode([
         'ref' => 'refs/heads/main',

@@ -217,7 +217,7 @@ it('syncs, records the commit and reports pending then success to github', funct
         ->and($sync->last_commit_message)->toBe('Add landing theme')
         ->and($sync->last_commit_author)->toBe('Ana')
         ->and($sync->last_synced_at)->not->toBeNull()
-        ->and(implode("\n", $runner->calls[0]))->toContain("git clone --depth 1 --branch '\\''main'\\''")
+        ->and(implode("\n", $runner->calls[0]))->toContain("clone --depth 1 --branch '\\''main'\\''")
         ->and(implode("\n", $runner->calls[0]))->toContain($service->uuid.'_getcloud-git')
         ->and(implode("\n", end($runner->calls)))->toContain('/site/wp-content');
 
@@ -230,7 +230,7 @@ it('syncs, records the commit and reports pending then success to github', funct
 it('marks the sync failed, keeps the reason and reports failure to github', function () {
     Http::fake(['api.github.com/*' => Http::response([], 201)]);
     $runner = new FakeGitSyncRunner;
-    $runner->failOn = 'git clone';
+    $runner->failOn = 'clone --depth';
     app()->instance(GitSyncRunner::class, $runner);
     $service = ($this->makeService)('n8n-with-postgresql');
     $sync = ServiceGitSync::create(['service_id' => $service->id, 'github_app_id' => $this->githubApp->id, 'repository' => 'acme/flows', 'repository_id' => 78, 'git_branch' => 'main']);
@@ -309,10 +309,10 @@ it('never writes the github token into a checkout that odoo, jupyter or clients 
     ];
 
     foreach ($scripts as $name => $script) {
-        expect($script)->not->toContain('ghs_secret', $name)
-            ->and($script)->not->toContain('x-access-token:', $name)
-            ->and($script)->toContain(base64_encode('x-access-token:ghs_secret/value'), $name)
-            ->and($script)->toContain('https://github.com/acme/odoo.git', $name);
+        expect($script)->not->toContain('ghs_secret')
+            ->and($script)->not->toContain('x-access-token:')
+            ->and($script)->toContain(base64_encode('x-access-token:ghs_secret/value'))
+            ->and($script)->toContain('https://github.com/acme/odoo.git');
     }
     // A checkout an older build left with the token in origin gets the plain URL back.
     expect($scripts['checkout'])->toContain("remote set-url origin '\\''https://github.com/acme/odoo.git'\\''")
