@@ -12,6 +12,7 @@ use App\Models\StandaloneDocker;
 use App\Models\Team;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
@@ -50,16 +51,28 @@ function redesignStoppedService(Team $team): Service
     ]);
 }
 
-it('groups the less used sidebar items under a collapsible More', function () {
+it('shows the sidebar as one flat list with a day and night switch', function () {
     $navbar = file_get_contents(resource_path('views/components/navbar.blade.php'));
 
     expect($navbar)
-        ->toContain('data-nav-more')
-        ->toContain("{{ __('More') }}")
-        ->toContain("{{ __('Work') }}")
-        ->not->toContain("{{ __('Manage') }}")
-        ->and(strpos($navbar, 'data-nav-more'))->toBeLessThan(strpos($navbar, "__('Sources')"))
-        ->and(strpos($navbar, 'data-nav-more'))->toBeGreaterThan(strpos($navbar, "__('Billing')"));
+        ->not->toContain('data-nav-more')
+        ->not->toContain("{{ __('Work') }}")
+        ->not->toContain("{{ __('Infrastructure') }}")
+        ->toContain('data-theme-toggle')
+        ->toContain('window.applyStoredTheme')
+        ->and(strpos($navbar, "__('Projects')"))->toBeLessThan(strpos($navbar, "__('Servers')"))
+        ->and(strpos($navbar, "__('Servers')"))->toBeLessThan(strpos($navbar, "__('Sources')"));
+});
+
+it('marks the shell so the light glass and night styles apply', function () {
+    $layout = file_get_contents(resource_path('views/layouts/app.blade.php'));
+    $css = file_get_contents(resource_path('css/app.css'));
+
+    expect($layout)->toContain('gc-shell')->toContain('gc-topbar')->toContain('gc-main')
+        ->and($css)
+        ->toContain('html[data-theme="light"] .gc-shell')
+        ->toContain('backdrop-filter: blur(22px)')
+        ->toContain('html[data-theme="dark"] .gc-shell .app-sidebar');
 });
 
 it('puts search and New in the top bar and drops the repeated footer', function () {
@@ -123,4 +136,62 @@ it('lists every resource of the project in a dense table', function () {
         ->assertSeeHtml('data-project-resources')
         ->assertSee('Authentik')
         ->assertSee($service->name);
+});
+
+it('shows four stat boxes on the dashboard with where to go next', function () {
+    redesignStoppedService($this->team);
+
+    Livewire::test(Dashboard::class)
+        ->assertSeeHtml('data-status-strip')
+        ->assertSeeHtml('gc-stat')
+        ->assertSee(__('View all projects'))
+        ->assertSee(__('View all servers'))
+        ->assertSee(__('See which ones'))
+        ->assertSeeHtml('id="needs-attention"');
+});
+
+it('puts service pages on one row of tabs with a More menu', function () {
+    $tabs = file_get_contents(resource_path('views/components/service/configuration-sidebar.blade.php'));
+    $configuration = file_get_contents(resource_path('views/livewire/project/service/configuration.blade.php'));
+    $css = file_get_contents(resource_path('css/app.css'));
+
+    expect($tabs)
+        ->toContain('data-service-tabs')
+        ->toContain('$primaryRoutes = match (true)')
+        ->toContain("{{ \$activeMore ? \$activeMore['label'] : __('More') }}")
+        ->toContain("'panel' => 'github'")
+        ->not->toContain('<aside class="application-settings-navigation')
+        ->and($configuration)
+        ->toContain('<x-service.configuration-sidebar :service="$service" :current-route="$currentRoute" :panel="$odooPanel" />')
+        ->not->toContain('<aside class="application-settings-navigation')
+        ->and($css)->toContain('.grid:has(> [data-service-tabs])');
+});
+
+it('gives phones a bottom bar instead of the hamburger', function () {
+    $layout = file_get_contents(resource_path('views/layouts/app.blade.php'));
+
+    expect($layout)
+        ->toContain('data-mobile-tabbar')
+        ->toContain("{{ __('Home') }}")
+        ->toContain("{{ __('Menu') }}")
+        ->toContain('x-on:click="open = true"')
+        ->not->toContain('d="M4 6h16M4 12h16M4 18h16"');
+});
+
+it('renders the service tab row with the active page and the rest under More', function () {
+    $service = redesignStoppedService($this->team);
+
+    $html = Blade::render('<x-service.configuration-sidebar :service="$service" current-route="project.service.domains" />', ['service' => $service]);
+
+    expect($html)
+        ->toContain('data-service-tabs')
+        ->toContain('aria-current="page"')
+        ->toContain(__('Domains'))
+        ->toContain(__('More'))
+        ->toContain(__('Danger Zone'))
+        ->toContain(route('project.service.domains', [
+            'project_uuid' => $service->environment->project->uuid,
+            'environment_uuid' => $service->environment->uuid,
+            'service_uuid' => $service->uuid,
+        ]));
 });

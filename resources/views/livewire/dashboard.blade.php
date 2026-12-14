@@ -59,34 +59,55 @@
         </div>
 
         @if ($resourceRows->isNotEmpty() || $servers->isNotEmpty())
-            <section class="mb-0! grid min-w-0 grid-cols-1 overflow-hidden rounded-xl border border-neutral-200 bg-white sm:grid-cols-3 dark:border-white/[0.08] dark:bg-white/[0.025]"
+            @php
+                $statCards = [
+                    ['label' => __('Projects'), 'value' => $projects->count(), 'suffix' => null, 'icon' => 'projects', 'tone' => 'blue', 'href' => route('project.index'), 'link' => __('View all projects')],
+                    ['label' => __('Resources'), 'value' => $resourceRows->count(), 'suffix' => null, 'icon' => 'storages', 'tone' => 'sky', 'href' => route('project.index'), 'link' => __('View projects')],
+                    ['label' => __('Servers'), 'value' => $readyServers, 'suffix' => '/ '.$servers->count().' '.__('ready'), 'icon' => 'servers', 'tone' => 'slate', 'href' => route('server.index'), 'link' => __('View all servers')],
+                    $stoppedCount > 0
+                        ? ['label' => __('Stopped'), 'value' => $stoppedCount, 'suffix' => null, 'icon' => 'alert-triangle', 'tone' => 'amber', 'href' => '#needs-attention', 'link' => __('See which ones')]
+                        : ['label' => __('Running'), 'value' => $runningRows->count(), 'suffix' => __('of').' '.$resourceRows->count(), 'icon' => 'play-circle', 'tone' => 'emerald', 'href' => null, 'link' => null],
+                ];
+                $statTone = [
+                    'blue' => 'bg-blue-50 text-blue-600 ring-blue-100 dark:bg-blue-500/10 dark:text-blue-300 dark:ring-blue-400/20',
+                    'sky' => 'bg-sky-50 text-sky-600 ring-sky-100 dark:bg-sky-400/10 dark:text-sky-300 dark:ring-sky-400/20',
+                    'slate' => 'bg-slate-100 text-slate-600 ring-slate-200 dark:bg-white/[0.06] dark:text-fg-dim dark:ring-white/[0.1]',
+                    'amber' => 'bg-amber-50 text-amber-600 ring-amber-100 dark:bg-amber-400/10 dark:text-amber-300 dark:ring-amber-400/20',
+                    'emerald' => 'bg-emerald-50 text-emerald-600 ring-emerald-100 dark:bg-emerald-400/10 dark:text-emerald-300 dark:ring-emerald-400/20',
+                ];
+            @endphp
+            {{-- Four defined stat boxes: icon tile, figure, and where to go next. --}}
+            <section class="mb-0! grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4"
                 aria-label="{{ __('Status') }}" data-status-strip>
-                <div class="flex min-w-0 flex-col gap-1 px-4 py-3.5">
-                    <span class="flex items-center gap-1.5 text-[12px] text-neutral-500 dark:text-fg-faint">
-                        <x-reicon name="servers" class="size-3.5" />{{ __('Servers') }}
-                    </span>
-                    <span class="text-xl font-semibold tabular-nums text-black dark:text-fg">{{ $readyServers }}<span class="text-[13px] font-medium text-neutral-400 dark:text-fg-faint"> / {{ $servers->count() }} {{ __('ready') }}</span></span>
-                </div>
-                <div class="flex min-w-0 flex-col gap-1 border-t border-neutral-200 px-4 py-3.5 sm:border-t-0 sm:border-l dark:border-white/[0.08]">
-                    <span class="flex items-center gap-1.5 text-[12px] text-neutral-500 dark:text-fg-faint">
-                        <span class="size-1.5 rounded-full bg-emerald-500"></span>{{ __('Running') }}
-                    </span>
-                    <span class="text-xl font-semibold tabular-nums text-black dark:text-fg">{{ $runningRows->count() }}<span class="text-[13px] font-medium text-neutral-400 dark:text-fg-faint"> {{ __('of') }} {{ $resourceRows->count() }}</span></span>
-                </div>
-                <div @class([
-                    'flex min-w-0 flex-col gap-1 border-t border-neutral-200 px-4 py-3.5 sm:border-t-0 sm:border-l dark:border-white/[0.08]',
-                    'bg-amber-400/[0.08]' => $stoppedCount > 0,
-                ])>
-                    <span class="flex items-center gap-1.5 text-[12px] text-neutral-500 dark:text-fg-faint">
-                        <span class="size-1.5 rounded-full bg-amber-400"></span>{{ __('Stopped') }}
-                    </span>
-                    <span @class(['text-xl font-semibold tabular-nums', 'text-amber-600 dark:text-amber-300' => $stoppedCount > 0, 'text-black dark:text-fg' => $stoppedCount === 0])>{{ $stoppedCount }}</span>
-                </div>
+                @foreach ($statCards as $card)
+                    <div class="gc-stat flex min-w-0 flex-col gap-4 rounded-xl border border-neutral-200 bg-white p-4 dark:border-white/[0.08] dark:bg-white/[0.025]">
+                        <div class="flex min-w-0 items-center gap-3">
+                            <span class="flex size-11 shrink-0 items-center justify-center rounded-xl ring-1 {{ $statTone[$card['tone']] }}">
+                                <x-reicon name="{{ $card['icon'] }}" class="size-5" />
+                            </span>
+                            <div class="min-w-0">
+                                <p class="text-[13px] text-neutral-500 dark:text-fg-faint">{{ $card['label'] }}</p>
+                                <p class="text-2xl font-semibold leading-tight tabular-nums text-black dark:text-fg">
+                                    {{ $card['value'] }}@if ($card['suffix'])<span class="text-[13px] font-medium text-neutral-400 dark:text-fg-faint"> {{ $card['suffix'] }}</span>@endif
+                                </p>
+                            </div>
+                        </div>
+                        @if ($card['href'])
+                            <a href="{{ $card['href'] }}" @if (! str_starts_with($card['href'], '#')) {{ wireNavigate() }} @endif
+                                class="inline-flex w-fit items-center gap-1 text-[13px] font-medium text-blue-600 hover:text-blue-700 dark:text-sky-300 dark:hover:text-sky-200">
+                                {{ $card['link'] }}
+                                <x-reicon name="arrow-right" class="size-3" />
+                            </a>
+                        @else
+                            <p class="text-[13px] text-neutral-500 dark:text-fg-faint">{{ __('Everything is running.') }}</p>
+                        @endif
+                    </div>
+                @endforeach
             </section>
         @endif
 
         @if ($attentionRows->isNotEmpty())
-            <section class="mb-0! min-w-0" data-needs-attention>
+            <section class="mb-0! min-w-0 scroll-mt-24" id="needs-attention" data-needs-attention>
                 <h2 class="mb-3 text-[15px]! font-semibold! text-black dark:text-fg">{{ __('Needs attention') }}</h2>
                 <div class="divide-y divide-neutral-200 overflow-hidden rounded-xl border border-neutral-200 bg-white dark:divide-white/[0.08] dark:border-white/[0.08] dark:bg-white/[0.025]">
                     @foreach ($attentionRows->take(6) as $row)

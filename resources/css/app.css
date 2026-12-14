@@ -6799,3 +6799,144 @@ h1.text-\[24px\]\!,
     border: 1px solid color-mix(in oklab, var(--color-coollabs) 45%, white);
     background: white;
 }
+
+/* ==========================================================================
+   GetCloud shell: light glass + night.
+   Day: a pale canvas with frosted sidebar and top bar; content sits in white,
+   clearly bordered boxes. Night: Midnight canvas with defined panels.
+   Only the default Light and Dark themes; Custom and Crystal keep their look.
+   ========================================================================== */
+html[data-theme="light"] .gc-shell {
+    background:
+        radial-gradient(60rem 36rem at 0% -10%, rgb(56 189 248 / 0.22), transparent 70%),
+        radial-gradient(54rem 40rem at 100% 0%, rgb(37 99 235 / 0.12), transparent 70%),
+        #eef2f7;
+    background-attachment: fixed;
+    min-height: 100dvh;
+}
+
+html[data-theme="light"] .gc-shell .gc-main {
+    background: transparent;
+}
+
+html[data-theme="light"] .gc-shell .gc-topbar,
+html[data-theme="light"] .gc-shell .app-sidebar,
+html[data-theme="light"] .gc-shell .app-sidebar > .sticky {
+    background: rgb(255 255 255 / 0.6);
+    -webkit-backdrop-filter: blur(22px) saturate(160%);
+    backdrop-filter: blur(22px) saturate(160%);
+    border-color: rgb(255 255 255 / 0.85);
+}
+
+html[data-theme="light"] .gc-shell .app-sidebar > .sticky {
+    background: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    border-top: 1px solid rgb(15 23 42 / 0.07);
+}
+
+html[data-theme="light"] .gc-shell .gc-topbar {
+    box-shadow: 0 1px 0 rgb(15 23 42 / 0.06);
+}
+
+html[data-theme="light"] .gc-shell .gc-topbar > div {
+    border-color: rgb(15 23 42 / 0.06);
+}
+
+html[data-theme="light"] .gc-shell .app-sidebar {
+    box-shadow: 1px 0 0 rgb(15 23 42 / 0.06);
+}
+
+/* Boxes read as boxes on the pale canvas. */
+html[data-theme="light"] .gc-main :is(.rounded-xl, .rounded-2xl).bg-white,
+html[data-theme="light"] .gc-main .application-settings-section {
+    border-color: #e3e8ef;
+    box-shadow: 0 1px 2px rgb(15 23 42 / 0.04);
+}
+
+/* Sidebar rows: roomier, one clear selected fill. */
+.gc-shell .app-sidebar .menu-item {
+    height: 2.5rem;
+    gap: 0.75rem;
+    padding-inline: 0.75rem;
+    border-radius: 0.625rem;
+    font-size: 14.5px;
+}
+
+.gc-shell .app-sidebar .menu-item .menu-item-icon {
+    width: 1.25rem;
+    height: 1.25rem;
+}
+
+.gc-shell .app-sidebar.sidebar-collapsed .menu-item {
+    padding-inline: 0;
+}
+
+html[data-theme="light"] .gc-shell .app-sidebar .menu-item {
+    color: #334155;
+}
+
+html[data-theme="light"] .gc-shell .app-sidebar .menu-item:hover {
+    background: rgb(15 23 42 / 0.05);
+    color: #0f172a;
+}
+
+html[data-theme="light"] .gc-shell .app-sidebar .menu-item-active,
+html[data-theme="light"] .gc-shell .app-sidebar .menu-item-active:hover {
+    background: #ffffff;
+    color: #0f172a;
+    box-shadow: 0 1px 2px rgb(15 23 42 / 0.08), 0 0 0 1px rgb(15 23 42 / 0.04);
+}
+
+/* Night: Midnight canvas, slightly lifted sidebar, defined borders. */
+html[data-theme="dark"] .gc-shell .app-sidebar {
+    background: #0d1526;
+    border-color: rgb(148 178 255 / 0.1);
+}
+
+html[data-theme="dark"] .gc-shell .app-sidebar > .sticky {
+    background: #0d1526;
+    border-top: 1px solid rgb(148 178 255 / 0.08);
+}
+
+html[data-theme="dark"] .gc-shell .app-sidebar .menu-item {
+    color: #b6c2db;
+}
+
+html[data-theme="dark"] .gc-shell .app-sidebar .menu-item:hover {
+    background: rgb(255 255 255 / 0.05);
+    color: #f8fafc;
+}
+
+html[data-theme="dark"] .gc-shell .app-sidebar .menu-item-active,
+html[data-theme="dark"] .gc-shell .app-sidebar .menu-item-active:hover {
+    background: rgb(255 255 255 / 0.07);
+    color: #f8fafc;
+    box-shadow: inset 0 0 0 1px rgb(148 178 255 / 0.1);
+}
+
+html[data-theme="dark"] .gc-shell .gc-topbar {
+    background: rgb(11 18 32 / 0.82);
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
+    backdrop-filter: blur(18px) saturate(140%);
+}
+
+html[data-theme="dark"] .gc-main :is(.rounded-xl, .rounded-2xl):is([class*="dark:bg-white/[0.025]"], [class*="dark:bg-surface"]) {
+    background-color: #0f1930;
+    border-color: rgb(148 178 255 / 0.12);
+}
+
+/* Service pages: the tab row sits above the content, full width. */
+.grid:has(> [data-service-tabs]),
+.grid:has(> * > [data-service-tabs]) {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 1.25rem;
+}
+
+html[data-theme="light"] .gc-main [data-service-tabs] {
+    background: rgb(255 255 255 / 0.66);
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
+    backdrop-filter: blur(18px) saturate(160%);
+    border-color: rgb(255 255 255 / 0.9);
+    box-shadow: 0 1px 2px rgb(15 23 42 / 0.05), 0 6px 18px rgb(15 23 42 / 0.05);
+}

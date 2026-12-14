@@ -5320,5 +5320,14 @@
     "Enter :product": "Entrar a :product",
     "Custom order": "Orden personalizado",
     "Move :name": "Mover :name",
-    "Drag to reorder": "Arrastra para reordenar"
+    "Drag to reorder": "Arrastra para reordenar",
+    "Light mode": "Modo claro",
+    "Dark mode": "Modo noche",
+    "View all projects": "Ver todos los proyectos",
+    "View projects": "Ver proyectos",
+    "View all servers": "Ver todos los servidores",
+    "See which ones": "Ver cuáles",
+    "Home": "Inicio",
+    "Menu": "Menú",
+    "Main": "Principal"
 }

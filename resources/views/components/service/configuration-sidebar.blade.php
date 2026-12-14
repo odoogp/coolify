@@ -1,4 +1,4 @@
-@props(['service', 'currentRoute'])
+@props(['service', 'currentRoute', 'panel' => null])
 
 @php
     $service->loadMissing('environment.project.odooProfile');
@@ -82,54 +82,95 @@
         ->filter(fn ($items) => $items->isNotEmpty());
 @endphp
 
-<aside class="application-settings-navigation min-w-0 xl:self-start">
-    <nav aria-label="{{ __('Service settings') }}"
-        class="grid grid-cols-2 gap-0.5 border-y border-neutral-200 py-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-1 xl:border-y-0 xl:py-0 dark:border-white/[0.06]">
-        @foreach ($groupedItems as $groupLabel => $groupItems)
-            @unless ($loop->first)
-                <div class="my-2 hidden border-t border-neutral-200 xl:block dark:border-white/[0.06]" aria-hidden="true"></div>
-            @endunless
-            <div class="nav-section hidden xl:block">{{ $groupLabel }}</div>
-            @foreach ($groupItems as $menuItem)
-                @php
-                    $menuRouteParameters = in_array($menuItem['route'], ['project.odoo.backups', 'project.odoo.migrate', 'project.environment.keys'], true)
-                        ? $odooEnvParameters
-                        : $serviceRouteParameters;
-                @endphp
-                <a @class(['menu-item', 'menu-item-active' => $menuItem['active']])
-                    @if ($menuItem['navigate'] ?? true) {{ wireNavigate() }} @endif
-                    href="{{ route($menuItem['route'], $menuRouteParameters) }}">
-                    <x-reicon :name="$menuItem['icon']" class="menu-item-icon" />
-                    <span class="menu-item-label">{{ $menuItem['label'] }}</span>
-                    @if ($menuItem['hasWarning'] ?? false)
-                        <span class="ml-auto size-2 shrink-0 rounded-full bg-error" title="{{ __('Required environment variables missing') }}"></span>
-                    @endif
-                </a>
-            @endforeach
-            @if ($odooIsOdoo && $groupLabel === 'Updates')
-                <a @class([
-                    'menu-item',
-                    'menu-item-active' => $currentRoute === 'project.service.configuration'
-                        && request()->query('odooPanel') === 'github',
-                ])
-                    {{ wireNavigate() }}
-                    href="{{ route('project.service.configuration', [...$serviceRouteParameters, 'odooPanel' => 'github']) }}">
-                    <x-reicon name="sources" class="menu-item-icon" />
-                    <span class="menu-item-label">{{ __('GitHub') }}</span>
-                </a>
-                @if (isInstanceOwner())
-                    <a @class([
-                        'menu-item',
-                        'menu-item-active' => $currentRoute === 'project.service.configuration'
-                            && request()->query('odooPanel') === 'owner-package',
-                    ])
-                        {{ wireNavigate() }}
-                        href="{{ route('project.service.configuration', [...$serviceRouteParameters, 'odooPanel' => 'owner-package']) }}">
-                        <x-reicon name="layers" class="menu-item-icon" />
-                        <span class="menu-item-label">{{ __('Owner package') }}</span>
-                    </a>
-                @endif
+@php
+    $tabLink = function (array $item) use ($odooEnvParameters, $serviceRouteParameters): string {
+        $parameters = in_array($item['route'], ['project.odoo.backups', 'project.odoo.migrate', 'project.environment.keys'], true)
+            ? $odooEnvParameters
+            : $serviceRouteParameters;
+
+        return route($item['route'], [...$parameters, ...($item['query'] ?? [])]);
+    };
+
+    // Livewire updates lose the query string, so the configuration page passes its panel.
+    $panel ??= request()->query('odooPanel');
+    $tabItems = $configurationItems->values();
+    if ($odooIsOdoo) {
+        $odooPanels = collect([
+            ['label' => __('GitHub'), 'route' => 'project.service.configuration', 'icon' => 'sources', 'query' => ['odooPanel' => 'github'], 'panel' => 'github'],
+            isInstanceOwner()
+                ? ['label' => __('Owner package'), 'route' => 'project.service.configuration', 'icon' => 'layers', 'query' => ['odooPanel' => 'owner-package'], 'panel' => 'owner-package']
+                : null,
+        ])->filter()->map(fn (array $item): array => [
+            ...$item,
+            'active' => $currentRoute === 'project.service.configuration' && $panel === $item['panel'],
+        ]);
+        $tabItems = $tabItems
+            ->map(fn (array $item): array => $item['route'] === 'project.service.configuration'
+                ? [...$item, 'active' => $item['active'] && ! in_array($panel, ['github', 'owner-package'], true)]
+                : $item)
+            ->concat($odooPanels);
+    }
+
+    /** One row of the most used pages; everything else waits under More. */
+    $primaryRoutes = match (true) {
+        $clientOdooNav => ['project.service.deployments', 'github', 'project.service.configuration', 'project.service.logs', 'project.odoo.backups'],
+        $odooIsOdoo => ['project.service.deployments', 'github', 'project.service.configuration', 'project.service.domains', 'project.service.logs'],
+        default => ['project.service.configuration', 'project.service.domains', 'project.service.environment-variables', 'project.service.logs', $backupsRoute],
+    };
+    $tabKey = fn (array $item): string => $item['panel'] ?? $item['route'];
+    $primaryTabs = collect($primaryRoutes)
+        ->map(fn (string $key) => $tabItems->first(fn (array $item): bool => $tabKey($item) === $key))
+        ->filter()
+        ->values();
+    $moreTabs = $tabItems->reject(fn (array $item): bool => in_array($tabKey($item), $primaryRoutes, true))->values();
+    $activeMore = $moreTabs->firstWhere('active', true);
+@endphp
+
+{{-- Service pages: one row of tabs (most used first) and a More menu for the rest. --}}
+<nav aria-label="{{ __('Service settings') }}" data-service-tabs
+    class="gc-tabs relative z-20 flex min-w-0 flex-wrap items-center gap-1 rounded-xl border border-neutral-200 bg-white p-1 dark:border-white/[0.08] dark:bg-white/[0.03] xl:col-span-full">
+    @foreach ($primaryTabs as $tab)
+        <a href="{{ $tabLink($tab) }}" @if ($tab['navigate'] ?? true) {{ wireNavigate() }} @endif
+            @if ($tab['active']) aria-current="page" @endif
+            @class([
+                'gc-tab inline-flex h-9 items-center gap-2 rounded-lg px-3.5 text-[13.5px] font-medium whitespace-nowrap transition-colors hover:no-underline',
+                'bg-neutral-900 text-white dark:bg-white dark:text-neutral-900' => $tab['active'],
+                'text-neutral-600 hover:bg-neutral-100 hover:text-black dark:text-fg-dim dark:hover:bg-white/[0.06] dark:hover:text-fg' => ! $tab['active'],
+            ])>
+            <x-reicon :name="$tab['icon']" class="size-4 opacity-80" />
+            {{ $tab['label'] }}
+            @if ($tab['hasWarning'] ?? false)
+                <span class="size-2 shrink-0 rounded-full bg-error" title="{{ __('Required environment variables missing') }}"></span>
             @endif
-        @endforeach
-    </nav>
-</aside>
+        </a>
+    @endforeach
+    @if ($moreTabs->isNotEmpty())
+        <div class="relative" x-data="{ open: false }" @click.outside="open = false" @keydown.escape.window="open = false">
+            <button type="button" @click="open = ! open" :aria-expanded="open.toString()" aria-haspopup="menu"
+                @class([
+                    'gc-tab inline-flex h-9 items-center gap-2 rounded-lg px-3.5 text-[13.5px] font-medium whitespace-nowrap transition-colors',
+                    'bg-neutral-900 text-white dark:bg-white dark:text-neutral-900' => $activeMore,
+                    'text-neutral-600 hover:bg-neutral-100 hover:text-black dark:text-fg-dim dark:hover:bg-white/[0.06] dark:hover:text-fg' => ! $activeMore,
+                ])>
+                {{ $activeMore ? $activeMore['label'] : __('More') }}
+                @if ($moreTabs->contains(fn (array $item): bool => $item['hasWarning'] ?? false))
+                    <span class="size-2 shrink-0 rounded-full bg-error" title="{{ __('Required environment variables missing') }}"></span>
+                @endif
+                <x-reicon name="chevron-down" class="size-3 opacity-70" />
+            </button>
+            <div x-cloak x-show="open" x-transition.origin.top.left role="menu"
+                class="listbox-panel top-full! left-0! right-auto! mt-1! w-60! min-w-0!">
+                @foreach ($moreTabs as $tab)
+                    <a href="{{ $tabLink($tab) }}" role="menuitem" @if ($tab['navigate'] ?? true) {{ wireNavigate() }} @endif
+                        @class(['listbox-option justify-start! gap-2.5! hover:no-underline', 'font-semibold' => $tab['active']])>
+                        <x-reicon :name="$tab['icon']" class="size-3.5 opacity-70" />
+                        <span class="flex-1">{{ $tab['label'] }}</span>
+                        @if ($tab['hasWarning'] ?? false)
+                            <span class="size-2 shrink-0 rounded-full bg-error"></span>
+                        @endif
+                    </a>
+                @endforeach
+            </div>
+        </div>
+    @endif
+</nav>

@@ -126,8 +126,7 @@ it('marks the service environment variables menu when required values are missin
     $sidebar = file_get_contents(resource_path('views/components/service/configuration-sidebar.blade.php'));
 
     expect($configuration)
-        ->toContain("'hasWarning' => ! \$service->isDeployable")
-        ->toContain('title="{{ __(\'Required environment variables missing\') }}"')
+        ->toContain('<x-service.configuration-sidebar :service="$service"')
         ->and($sidebar)
         ->toContain("'hasWarning' => ! \$service->isDeployable")
         ->toContain('title="{{ __(\'Required environment variables missing\') }}"');

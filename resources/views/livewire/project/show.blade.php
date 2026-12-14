@@ -830,7 +830,7 @@
                     return;
                 }
                 this.dragging = null;
-                $wire.saveEnvironmentOrder(this.order);
+                this.$wire.saveEnvironmentOrder(this.order);
             },
             moveBy(uuid, step) {
                 const order = this.sortBy === 'manual' && this.order.length ? [...this.order] : this.currentOrder();
@@ -842,7 +842,7 @@
                 order.splice(to, 0, order.splice(from, 1)[0]);
                 this.sortBy = 'manual';
                 this.order = order;
-                $wire.saveEnvironmentOrder(order);
+                this.$wire.saveEnvironmentOrder(order);
                 this.$nextTick(() => document.activeElement?.focus());
             },
             setViewMode(mode) {

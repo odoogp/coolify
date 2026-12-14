@@ -73,7 +73,6 @@
     <ul role="list" class="-mx-1 flex min-h-0 flex-1 flex-col gap-y-0.5 overflow-y-auto px-1 pb-2 scrollbar">
         @if (isSubscribed() || !isCloud())
             {{-- Workspace --}}
-            <li class="nav-section" :class="collapsed && 'lg:hidden'">{{ __('Work') }}</li>
             <li>
                 <a title="{{ __('Dashboard') }}" href="/" {{ wireNavigate() }}
                     class="{{ request()->is('/') ? 'menu-item-active menu-item' : 'menu-item' }}"
@@ -100,8 +99,6 @@
                     </a>
                 </li>
             @endif
-            {{-- Infrastructure --}}
-            <li class="nav-section mt-3" :class="collapsed && 'lg:hidden'">{{ __('Infrastructure') }}</li>
             <li>
                 <a title="{{ __('Servers') }}" {{ wireNavigate() }}
                     class="{{ request()->is('server/*') || request()->is('servers') ? 'menu-item menu-item-active' : 'menu-item' }}"
@@ -127,29 +124,6 @@
                     </a>
                 </li>
             @endif
-            @php
-                $navMoreActive = request()->is('source*') || request()->is('destination*') || request()->is('storages*')
-                    || request()->is('shared-variables*') || request()->is('team*') || request()->is('notifications*')
-                    || request()->is('security*') || request()->is('subscription*') || request()->is('tags*')
-                    || request()->is('settings*');
-            @endphp
-            {{-- More: everything people use less often, folded so the main paths stand out. --}}
-            <li class="mt-3" data-nav-more
-                x-data="{
-                    moreOpen: @js($navMoreActive) || (() => { try { return localStorage.getItem('navMoreOpen') === 'true'; } catch (e) { return false; } })(),
-                    toggleMore() {
-                        this.moreOpen = ! this.moreOpen;
-                        try { localStorage.setItem('navMoreOpen', this.moreOpen); } catch (e) {}
-                    },
-                }">
-                <button type="button" class="menu-item w-full justify-start! text-left" :class="collapsed && 'lg:hidden'"
-                    @click="toggleMore()" :aria-expanded="moreOpen.toString()" title="{{ __('More') }}">
-                    <x-reicon name="grid" class="menu-item-icon" />
-                    <span class="menu-item-label flex-1 text-left">{{ __('More') }}</span>
-                    <x-reicon name="chevron-down" class="ml-auto size-3 opacity-60 transition-transform duration-200"
-                        x-bind:class="moreOpen && 'rotate-180'" />
-                </button>
-                <ul role="list" class="mt-0.5 flex flex-col gap-y-0.5" x-show="moreOpen || collapsed" x-collapse x-cloak>
             @if (isInstanceOwner())
                 <li>
                     <a title="{{ __('Sources') }}" {{ wireNavigate() }}
@@ -248,8 +222,6 @@
                     </a>
                 </li>
             @endif
-                </ul>
-            </li>
             <li class="flex-1" aria-hidden="true"></li>
         @endif
         @if (auth()->id() === 0 && (isCloud() || isDev()))
@@ -285,6 +257,21 @@
     <div class="relative z-[110] sticky bottom-0 mt-auto -mx-2 hidden items-center gap-1 bg-white px-2 py-2 dark:bg-panel lg:-mx-3 lg:flex lg:px-3"
         :class="collapsed ? 'flex-col-reverse justify-center' : 'justify-between'">
         <x-top-user-menu sidebar />
+        {{-- Quick day/night switch; the user menu keeps the full theme list. --}}
+        <button type="button" data-theme-toggle
+            x-data="{ dark: document.documentElement.classList.contains('dark') }"
+            @click="dark = ! dark; localStorage.setItem('theme', dark ? 'dark' : 'light'); window.applyStoredTheme?.()"
+            :title="dark ? @js(__('Light mode')) : @js(__('Dark mode'))"
+            :aria-label="dark ? @js(__('Light mode')) : @js(__('Dark mode'))"
+            class="menu-item w-8 shrink-0 justify-center px-0">
+            <svg x-show="! dark" class="menu-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" />
+            </svg>
+            <svg x-show="dark" x-cloak class="menu-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="4" />
+                <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+            </svg>
+        </button>
         <button type="button" @click="toggleSidebar()" title="{{ __('Toggle sidebar') }}" aria-label="{{ __('Toggle sidebar') }}"
             class="menu-item w-8 shrink-0 justify-center px-0">
             <svg class="menu-item-icon" viewBox="0 0 24 24" fill="none">

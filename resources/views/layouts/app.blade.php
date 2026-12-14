@@ -24,7 +24,7 @@
                 localStorage.setItem('sidebarCollapsed', this.collapsed);
             }
         }" @open-global-search.window="open = false" @page-width-changed.window="pageWidth = $event.detail"
-            class="dark:text-inherit text-black">
+            class="gc-shell dark:text-inherit text-black">
             {{-- No x-cloak on this shell: Livewire morph / Alpine toast errors used to leave
                  [x-cloak]{display:none} on the whole app (blank black Keys & Tokens page). --}}
             {{-- Bottom-right activity stack: updates pill at the corner; notice toasts stack above it. --}}
@@ -38,7 +38,7 @@
                 x-data="{ resourceActionsOpen: false }"
                 @resource-actions-toggled.window="resourceActionsOpen = $event.detail.open"
                 :class="{ 'z-[1000]': resourceActionsOpen }"
-                class="hidden lg:flex fixed top-0 inset-x-0 z-50 h-12 items-center bg-white/95 dark:bg-panel/95 backdrop-blur">
+                class="gc-topbar hidden lg:flex fixed top-0 inset-x-0 z-50 h-12 items-center bg-white/95 dark:bg-panel/95 backdrop-blur">
                 {{-- Brand (width tracks sidebar) --}}
                 <div class="flex h-full shrink-0 items-center gap-1.5 overflow-hidden border-r border-neutral-200 dark:border-white/[0.06] transition-[width] duration-200"
                     :class="collapsed ? 'w-16 justify-center px-0' : 'w-56 px-4'">
@@ -143,7 +143,7 @@
 
             {{-- ============ MOBILE TOP BAR ============ --}}
             <div
-                class="sticky top-0 z-40 flex items-center justify-between px-4 py-3 gap-x-4 sm:px-6 lg:hidden bg-white/95 dark:bg-panel/95 backdrop-blur-sm border-b border-neutral-200/60 dark:border-white/[0.06]">
+                class="gc-topbar sticky top-0 z-40 flex items-center justify-between px-4 py-3 gap-x-4 sm:px-6 lg:hidden bg-white/95 dark:bg-panel/95 backdrop-blur-sm border-b border-neutral-200/60 dark:border-white/[0.06]">
                 <div class="flex min-w-0 flex-1 items-center gap-2.5">
                     <a href="/"
                         class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-neutral-100 transition-opacity hover:opacity-80 dark:bg-white/[0.06]">
@@ -163,20 +163,43 @@
                     @endif
                     <livewire:gpsh-notice-bell key="notice-bell-mobile" lazy />
                     <x-top-user-menu />
-                    <button type="button" class="-m-1 p-2 text-neutral-500 dark:text-fg-dim" x-on:click="open = !open">
-                        <span class="sr-only">{{ __('Open sidebar') }}</span>
-                        <svg class="w-6 h-6" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
-                            <path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"
-                                stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
-                        </svg>
-                    </button>
                 </div>
             </div>
+
+            {{-- ============ MOBILE BOTTOM BAR ============ --}}
+            {{-- Thumb-reach navigation on phones; "Menu" opens the full list. --}}
+            <nav aria-label="{{ __('Main') }}" data-mobile-tabbar
+                class="gc-tabbar fixed inset-x-3 bottom-3 z-40 flex rounded-[1.35rem] border border-neutral-200 bg-white/80 p-1 shadow-lg backdrop-blur-xl lg:hidden dark:border-white/[0.1] dark:bg-panel/85"
+                style="padding-bottom: max(0.25rem, env(safe-area-inset-bottom));">
+                @php
+                    $tabbarClass = 'flex h-14 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl text-[11px] font-medium transition-colors hover:no-underline';
+                    $tabbarIdle = 'text-neutral-500 dark:text-fg-dim';
+                    $tabbarActive = 'bg-white text-blue-600 shadow-sm dark:bg-white/[0.08] dark:text-sky-300';
+                @endphp
+                <a href="/" {{ wireNavigate() }} @class([$tabbarClass, request()->is('/') ? $tabbarActive : $tabbarIdle])>
+                    <x-reicon name="dashboard" class="size-5" />{{ __('Home') }}
+                </a>
+                <a href="/projects" {{ wireNavigate() }} @class([$tabbarClass, request()->is('project*') ? $tabbarActive : $tabbarIdle])>
+                    <x-reicon name="projects" class="size-5" />{{ __('Projects') }}
+                </a>
+                @if (isSubscribed() || ! isCloud())
+                    <button type="button" @click="$dispatch('open-global-search')" class="{{ $tabbarClass }} {{ $tabbarIdle }}">
+                        <x-reicon name="search" class="size-5" />{{ __('Search') }}
+                    </button>
+                @endif
+                <button type="button" x-on:click="open = true" class="{{ $tabbarClass }} {{ $tabbarIdle }}">
+                    <span class="sr-only">{{ __('Open sidebar') }}</span>
+                    <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+                        <path d="M4 7h16M4 12h16M4 17h16" />
+                    </svg>
+                    <span aria-hidden="true">{{ __('Menu') }}</span>
+                </button>
+            </nav>
 
             {{-- ============ MAIN ============ --}}
             {{-- Body scrolls (not main): sticky settings nav top offsets stay viewport-relative. --}}
             <main
-                class="min-h-screen bg-white dark:bg-panel px-5 py-6 sm:px-8 lg:px-10 lg:pt-[calc(3rem+1.75rem)] lg:pb-10"
+                class="gc-main min-h-screen bg-white dark:bg-panel px-5 py-6 pb-28 sm:px-8 lg:px-10 lg:pt-[calc(3rem+1.75rem)] lg:pb-10"
                 :class="[collapsed ? 'lg:ml-16' : 'lg:ml-56', sidebarReady ? 'transition-[margin] duration-200' : '']">
                 <div class="w-full" :class="pageWidth === 'centered' ? 'mx-auto max-w-[1400px]' : 'max-w-none'">
                     {{-- components.layout forwards Livewire/<x-layout> via @section('page');

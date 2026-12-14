@@ -74,3 +74,12 @@ test('the list shows a drag handle and the custom order option', function () {
         ->assertSeeHtml('startDrag($event, environment.uuid)')
         ->assertSeeHtml("value: 'manual'");
 });
+
+test('the drag script reaches Livewire through this.$wire so the order is saved', function () {
+    $view = file_get_contents(resource_path('views/livewire/project/show.blade.php'));
+    $script = substr($view, strpos($view, 'function projectEnvironments()'));
+
+    expect($script)
+        ->toContain('this.$wire.saveEnvironmentOrder(')
+        ->and(preg_match('/(?<!this\.)\$wire\.saveEnvironmentOrder\(/', $script))->toBe(0);
+});
