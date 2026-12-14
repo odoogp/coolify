@@ -123,8 +123,9 @@ test('team invitation page uses the shared auth shell', function () {
     $invitation = file_get_contents(resource_path('views/invitation/accept.blade.php'));
 
     expect($invitation)
-        ->toContain('x-auth.shell')
-        ->toContain('title="{{ __(\'Coolify\') }}"')
+        ->toContain('x-auth.shell scene="invitation"')
+        ->toContain('title="{{ product_name() }}"')
+        ->toContain(':heading=')
         ->toContain('x-auth.alert')
         ->toContain('Accept invitation')
         ->not->toContain('bg-gray-50 dark:bg-base')

@@ -3,10 +3,44 @@
 namespace App\Domain\Odoo;
 
 use App\Models\OdooEnvironmentBranch;
+use App\Models\OdooProfile;
 use App\Models\Project;
 
 class OdooDomains
 {
+    /** Labels that belong to the platform, never to a client's Odoo. */
+    private const RESERVED_LABELS = ['www', 'app', 'api', 'admin', 'panel', 'mail', 'smtp', 'mcp', 'status', 'docs', 'support', 'billing', 'login', 'auth'];
+
+    /**
+     * Subdomain an Odoo project gets when it is launched without one: its name as a DNS label,
+     * numbered when another project already uses it. Without it the instance fell back to a
+     * generated sslip.io address, which is not the client's domain and often has no certificate.
+     */
+    public static function defaultSubdomain(Project $project): ?string
+    {
+        $base = self::normalizedBaseDomain((string) (instanceSettings()->odoo_base_domain ?? ''));
+        if ($base === '') {
+            return null;
+        }
+
+        $label = trim((string) preg_replace('/[^a-z0-9]+/', '-', strtolower((string) str($project->name)->ascii())), '-');
+        $label = trim(substr($label !== '' ? $label : 'odoo', 0, 50), '-');
+        $panelHost = self::host((string) (instanceSettings()->fqdn ?? ''));
+
+        for ($attempt = 1; $attempt <= 200; $attempt++) {
+            $candidate = $attempt === 1 ? $label : $label.'-'.$attempt;
+            $taken = in_array($candidate, self::RESERVED_LABELS, true)
+                || $candidate.'.'.$base === $panelHost
+                || OdooProfile::query()->where('subdomain', $candidate)->where('project_id', '!=', $project->id)->exists()
+                || OdooEnvironmentBranch::query()->where('subdomain', $candidate)->exists();
+            if (! $taken) {
+                return $candidate;
+            }
+        }
+
+        return null;
+    }
+
     public static function normalizedBaseDomain(string $domain): string
     {
         $base = strtolower(trim($domain));

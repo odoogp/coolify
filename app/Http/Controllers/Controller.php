@@ -2,13 +2,12 @@
 
 namespace App\Http\Controllers;
 
-use App\Jobs\SyncOdooRepositoryAccessJob;
 use App\Events\TestEvent;
+use App\Jobs\SyncOdooRepositoryAccessJob;
 use App\Models\TeamInvitation;
 use App\Models\User;
 use App\Providers\RouteServiceProvider;
 use App\Services\AdminCreationQuota;
-use App\Support\OdooGit;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Contracts\View\View;
@@ -111,13 +110,7 @@ class Controller extends BaseController
 
         [$user, $invitation] = $credentials;
 
-        return view('invitation.accept', [
-            'invitation' => $invitation,
-            'team' => $invitation->team,
-            'alreadyMember' => $user->teams()->where('team_id', $invitation->team_id)->exists(),
-            'formAction' => route('auth.link.accept'),
-            'token' => $token,
-        ]);
+        return $this->invitationView($invitation, $user, route('auth.link.accept'), $token);
     }
 
     public function acceptLink(Request $request): RedirectResponse
@@ -156,7 +149,8 @@ class Controller extends BaseController
         [$user, $team] = $acceptedInvitation;
 
         Auth::login($user);
-        session(['currentTeam' => $team]);
+        // The next screen (password and birth date) shows it as the second step of joining.
+        session(['currentTeam' => $team, 'joinedTeamName' => $team->name]);
 
         return redirect()->route('dashboard');
     }
@@ -231,13 +225,37 @@ class Controller extends BaseController
             abort(400, 'Invitation expired.');
         }
 
-        $alreadyMember = $user->teams()->where('team_id', $invitation->team->id)->exists();
+        return $this->invitationView($invitation, $user, route('team.invitation.accept', $invitation->uuid));
+    }
+
+    /**
+     * The invitation landing, shared by the emailed invitation and the generated sign-in link.
+     * A new account (sign-in link) is shown the steps it still has ahead: password and birth date.
+     */
+    private function invitationView(TeamInvitation $invitation, User $user, string $formAction, ?string $token = null): View
+    {
+        $team = $invitation->team;
+        $roleLabel = match ($invitation->role) {
+            'owner' => __('Owner'),
+            'admin' => __('Admin'),
+            default => $team->isGetOdooPlanTeam() ? __('Guest') : __('Member'),
+        };
+        $expirationDays = (int) config('constants.invitation.link.expiration_days');
 
         return view('invitation.accept', [
             'invitation' => $invitation,
-            'team' => $invitation->team,
-            'alreadyMember' => $alreadyMember,
-            'formAction' => route('team.invitation.accept', $invitation->uuid),
+            'team' => $team,
+            'alreadyMember' => $user->teams()->where('team_id', $team->id)->exists(),
+            'formAction' => $formAction,
+            'token' => $token,
+            'inviterName' => $invitation->invited_by !== null ? User::query()->whereKey($invitation->invited_by)->value('name') : null,
+            'roleLabel' => $roleLabel,
+            'roleSummary' => in_array($invitation->role, ['owner', 'admin'], true)
+                ? __('You can manage the projects and invite people.')
+                : __('You can work on what the team shares with you.'),
+            'isNewAccount' => (bool) $user->force_password_reset,
+            'asksBirthDate' => $user->needsBirthDate(),
+            'daysLeft' => max(0, $expirationDays - (int) $invitation->created_at->diffInDays(now())),
         ]);
     }
 

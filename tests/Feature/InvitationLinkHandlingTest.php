@@ -78,6 +78,47 @@ it('shows a valid magic link invitation without consuming it', function () {
     expect(Hash::check($password, $user->password))->toBeTrue();
 });
 
+it('shows the generated link on the mission scene with who invited and the steps ahead', function () {
+    $inviter = User::factory()->create(['name' => 'Marta Ruiz']);
+    [$team, $user, $password, $token] = createInvitationLinkFixture(['invited_by' => $inviter->id, 'role' => 'admin']);
+    $user->forceFill(['birth_date' => null])->save();
+
+    $this->get(route('auth.link', ['token' => $token]))
+        ->assertSuccessful()
+        ->assertSee('data-scene="invitation"', false)
+        ->assertSee('Join '.$team->name)
+        ->assertSee('Marta Ruiz invited you to collaborate on '.product_name().'.')
+        ->assertSee('Step 1 of 2')
+        ->assertSee('Create your password and add your date of birth')
+        ->assertSee('Admin')
+        ->assertDontSee('Coolify.');
+});
+
+it('shows an emailed invitation to a signed-in person without the new-account steps', function () {
+    [$team, $user, $password, $token, $invitation] = createInvitationLinkFixture();
+    $user->forceFill(['force_password_reset' => false])->save();
+
+    $this->actingAs($user)
+        ->get(route('team.invitation.show', $invitation->uuid))
+        ->assertSuccessful()
+        ->assertSee('data-scene="invitation"', false)
+        ->assertSee('Join '.$team->name)
+        ->assertSee('Accept invitation')
+        ->assertDontSee('Step 1 of 2');
+});
+
+it('makes the password screen the second step after accepting a generated link', function () {
+    [$team, $user, $password, $token] = createInvitationLinkFixture();
+
+    $this->post(route('auth.link.accept'), ['token' => $token]);
+
+    Livewire::test(ForcePasswordReset::class)
+        ->assertSet('joinedTeamName', $team->name)
+        ->assertSee('Step 2 of 2')
+        ->assertSee('Create your access')
+        ->assertSee('data-scene="reset"', false);
+});
+
 it('does not add the invitee to the team until they accept', function () {
     $owner = User::factory()->create();
     $team = Team::factory()->create();

@@ -1,4 +1,4 @@
-<x-auth.shell title="{{ __('Add your date of birth') }}"
+<x-auth.shell scene="confirm" title="{{ product_name() }}" heading="{{ __('Add your date of birth') }}"
     description="{{ __('We need it to keep a complete record of every account. You must be at least :age years old to use :product.', ['age' => \App\Models\User::MINIMUM_AGE, 'product' => product_name()]) }}">
     <form class="flex flex-col gap-4" wire:submit="submit">
         <x-forms.input id="birth_date" type="date" autocomplete="bday" autofocus required

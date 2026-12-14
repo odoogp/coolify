@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Domain\Odoo\OdooDomains;
 use App\Domain\Odoo\OdooStaging;
 use App\Services\AdminCreationQuota;
 use App\Traits\ClearsGlobalSearchCache;
@@ -128,6 +129,12 @@ class Project extends BaseModel
                     'unlimited_staging_environments' => $unlimitedStagingEnvironments,
                 ],
             );
+            if (blank($profile->subdomain)) {
+                $subdomain = OdooDomains::defaultSubdomain($this);
+                if ($subdomain !== null) {
+                    $profile->forceFill(['subdomain' => $subdomain])->save();
+                }
+            }
             $this->setRelation('odooProfile', $profile);
 
             return $profile;

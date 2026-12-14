@@ -26,6 +26,10 @@ class ForcePasswordReset extends Component
     #[Locked]
     public bool $asksBirthDate = false;
 
+    /** Team the person just joined through an invitation link; this screen is their second step. */
+    #[Locked]
+    public ?string $joinedTeamName = null;
+
     public function rules(): array
     {
         return [
@@ -42,6 +46,8 @@ class ForcePasswordReset extends Component
         }
         $this->email = auth()->user()->email;
         $this->asksBirthDate = auth()->user()->needsBirthDate();
+        $joined = session('joinedTeamName');
+        $this->joinedTeamName = is_string($joined) && $joined !== '' ? $joined : null;
     }
 
     public function render()
@@ -75,6 +81,7 @@ class ForcePasswordReset extends Component
             }
             Auth::login($user);
             session(['currentTeam' => $team]);
+            session()->forget('joinedTeamName');
 
             return redirect()->route('dashboard');
         } catch (\Throwable $e) {
