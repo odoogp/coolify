@@ -13,6 +13,7 @@ use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 use RuntimeException;
 use Throwable;
 
@@ -118,6 +119,14 @@ class AssociateOdooGithubRepositoryJob implements ShouldQueue
                 'branch' => $this->existingBranch,
             ]));
         } catch (Throwable $exception) {
+            Log::warning('Odoo GitHub association failed', [
+                'service_id' => $this->serviceId,
+                'user_id' => $this->userId,
+                'github_app_id' => $this->githubAppId,
+                'repository' => $this->existingFullName,
+                'branch' => $this->existingBranch,
+                'error' => $exception->getMessage(),
+            ]);
             $status = Cache::get($this->cacheKey);
             $this->progress(is_array($status) ? (int) ($status['step'] ?? 1) : 1, error: $exception->getMessage());
         } finally {
@@ -138,6 +147,7 @@ class AssociateOdooGithubRepositoryJob implements ShouldQueue
             'error' => $error,
             'redirect' => $redirect,
             'message' => $message,
-        ], now()->addMinutes(30));
+            // A failure stays a week: whoever comes back to the GitHub panel sees why it did not link.
+        ], $error !== null ? now()->addDays(7) : now()->addMinutes(30));
     }
 }

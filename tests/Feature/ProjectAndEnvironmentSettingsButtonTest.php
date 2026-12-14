@@ -3,6 +3,9 @@
 use App\Livewire\Project\Show as ProjectShow;
 use App\Models\InstanceSettings;
 use App\Models\Project;
+use App\Models\Server;
+use App\Models\Service;
+use App\Models\StandaloneDocker;
 use App\Models\Team;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -72,4 +75,22 @@ test('environment resource index blade includes environment settings route', fun
         ->toContain("route('project.environment.edit'")
         ->toContain('Environment settings')
         ->toContain('name="settings"');
+});
+
+test('the gear of an odoo environment opens that odoo configuration, not the environment rename form', function () {
+    $server = Server::factory()->create(['team_id' => $this->team->id]);
+    $service = Service::factory()->create([
+        'environment_id' => $this->environment->id,
+        'server_id' => $server->id,
+        'destination_id' => $server->standaloneDockers()->first()->id,
+        'destination_type' => StandaloneDocker::class,
+        'docker_compose_raw' => "services:\n  odoo:\n    image: odoo:20\n",
+    ]);
+
+    Livewire::test(ProjectShow::class, ['project_uuid' => $this->project->uuid])
+        ->assertSeeHtml(e(route('project.service.configuration', [
+            'project_uuid' => $this->project->uuid,
+            'environment_uuid' => $this->environment->uuid,
+            'service_uuid' => $service->uuid,
+        ])));
 });

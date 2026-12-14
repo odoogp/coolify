@@ -10,6 +10,7 @@ use App\Models\Environment;
 use App\Models\GithubApp;
 use App\Models\OdooEnvironmentBranch;
 use App\Models\Project;
+use App\Models\ProjectEnvironmentOrder;
 use App\Models\Server;
 use App\Models\Service;
 use App\Models\ServiceGitSync;
@@ -78,6 +79,13 @@ class Show extends Component
 
     /** @var list<array<string, mixed>> */
     public array $environmentPayload = [];
+
+    /**
+     * Environment uuids in the order this person dragged them to; empty until they do.
+     *
+     * @var list<string>
+     */
+    public array $environmentOrder = [];
 
     /**
      * True while any environment is building, updating or starting (e.g. after a GitHub push),
@@ -151,6 +159,11 @@ class Show extends Component
                 $this->defaultCatalogServerId($this->project, $production);
             }
             $this->syncEnvironmentPayload();
+            $stored = ProjectEnvironmentOrder::query()
+                ->where('user_id', auth()->id())
+                ->where('project_id', $this->project->id)
+                ->first()?->environment_uuids;
+            $this->environmentOrder = is_array($stored) ? array_values(array_filter($stored, 'is_string')) : [];
             $this->suggestCatalogEnvironmentName();
         } catch (\Throwable $e) {
             return handleError($e, $this);
@@ -370,6 +383,31 @@ class Show extends Component
             'service_uuid' => $service->uuid,
         ]);
         $this->odooUsersOpen = true;
+    }
+
+    /**
+     * Remember the order this person dragged the environments into. Only this project's
+     * environments are kept; the order is theirs alone and does not change it for the team.
+     *
+     * @param  array<int, mixed>  $uuids
+     */
+    public function saveEnvironmentOrder(array $uuids): void
+    {
+        $this->authorize('view', $this->project);
+        $known = $this->project->environments()->pluck('uuid')->all();
+        $order = array_values(array_unique(array_filter(
+            $uuids,
+            fn ($uuid): bool => is_string($uuid) && in_array($uuid, $known, true),
+        )));
+        if ($order === []) {
+            return;
+        }
+
+        ProjectEnvironmentOrder::query()->updateOrCreate(
+            ['user_id' => auth()->id(), 'project_id' => $this->project->id],
+            ['environment_uuids' => $order],
+        );
+        $this->environmentOrder = $order;
     }
 
     public function selectEnvironment(string $uuid): void
@@ -1111,12 +1149,20 @@ class Show extends Component
                     'project_uuid' => $this->project->uuid,
                     'environment_uuid' => $environment->uuid,
                 ])),
-                'settingsHref' => $canUpdateProject
-                    ? route('project.environment.edit', [
+                // The gear opens what runs in the environment (Odoo: its configuration), not the
+                // environment rename form, which read as "project settings" and confused people.
+                'settingsHref' => $isOdooService && $service instanceof Service && auth()->user()?->can('update', $service)
+                    ? route('project.service.configuration', [
                         'project_uuid' => $this->project->uuid,
                         'environment_uuid' => $environment->uuid,
+                        'service_uuid' => $service->uuid,
                     ])
-                    : null,
+                    : ($canUpdateProject
+                        ? route('project.environment.edit', [
+                            'project_uuid' => $this->project->uuid,
+                            'environment_uuid' => $environment->uuid,
+                        ])
+                        : null),
                 'addResourceHref' => $canCreateResource
                     ? ($odooOnly
                         ? route('project.resource.index', [

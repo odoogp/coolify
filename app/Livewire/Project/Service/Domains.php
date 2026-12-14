@@ -245,7 +245,9 @@ class Domains extends Component
             }
 
             // Keep the profile as a fallback for environments that have not set their own tip yet.
-            if ($environment->isProduction()) {
+            // Only the main production speaks for the project: another production environment
+            // saving its subdomain must not move every environment that falls back to it.
+            if ($environment->isProduction() && OdooGit::isMainProduction($project, $environment)) {
                 $profile->update([
                     'subdomain' => $subdomain === '' ? null : $subdomain,
                     'workers' => $workers,

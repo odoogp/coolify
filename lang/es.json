@@ -5317,5 +5317,8 @@
     "If you were not expecting it, you can ignore it.": "Si no la esperabas, puedes ignorarla.",
     "Create your access": "Crea tu acceso",
     "You are now on :team. Choose the password you will use to sign in.": "Ya estás en :team. Elige la contraseña con la que vas a entrar.",
-    "Enter :product": "Entrar a :product"
+    "Enter :product": "Entrar a :product",
+    "Custom order": "Orden personalizado",
+    "Move :name": "Mover :name",
+    "Drag to reorder": "Arrastra para reordenar"
 }

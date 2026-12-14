@@ -389,11 +389,14 @@
                 <div class="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
                     <template x-for="environment in paginatedEnvironments" :key="environment.uuid">
                         <article
+                            x-on:dragover.prevent="dragOver(environment.uuid)" x-on:drop.prevent="endDrag()"
+                            :class="dragging === environment.uuid ? 'opacity-50 ring-2 ring-accent/60' : ''"
                             class="group relative flex min-h-28 flex-col rounded-xl border border-neutral-200 bg-white p-3 shadow-sm transition-all hover:-translate-y-px hover:border-neutral-300 hover:shadow-md dark:border-white/[0.08] dark:bg-white/[0.025] dark:hover:border-white/[0.14]">
                             <a x-show="!environment.odoo" :href="environment.href" {{ wireNavigate() }} class="absolute inset-0 rounded-xl"
                                 :aria-label="`Open ${environment.name}`"></a>
 
                             <div class="flex items-start gap-3">
+                                <div class="-ml-1 mt-1">@include('livewire.project.environment-drag-handle')</div>
                                 <div
                                     class="flex size-8 shrink-0 items-center justify-center rounded-lg border border-neutral-200 bg-neutral-50 text-neutral-500 dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-fg-dim">
                                     <x-reicon name="layers" class="size-4" />
@@ -476,9 +479,11 @@
                 <template x-for="environment in paginatedEnvironments" :key="environment.uuid">
                     <div
                         class="environments-table-grid group relative min-h-14 cursor-pointer items-center border-b border-neutral-200 px-4 py-2.5 transition-colors last:border-b-0 hover:bg-neutral-50 dark:border-white/[0.07] dark:hover:bg-white/[0.025]"
-                        :class="selected === environment.uuid ? 'bg-neutral-100 dark:bg-white/[0.06]' : ''"
+                        :class="[selected === environment.uuid ? 'bg-neutral-100 dark:bg-white/[0.06]' : '', dragging === environment.uuid ? 'opacity-50' : '']"
+                        x-on:dragover.prevent="dragOver(environment.uuid)" x-on:drop.prevent="endDrag()"
                         x-on:click="$wire.selectEnvironment(environment.uuid)">
                         <div class="flex min-w-0 items-center gap-3">
+                            @include('livewire.project.environment-drag-handle')
                             <span class="flex size-4 shrink-0 items-center justify-center rounded-full border"
                                 :class="selected === environment.uuid ? 'border-accent bg-accent' : 'border-neutral-300 dark:border-white/20'"
                                 aria-hidden="true"></span>
@@ -689,7 +694,9 @@
     function projectEnvironments() {
         return {
             search: '',
-            sortBy: 'name-asc',
+            order: @entangle('environmentOrder'),
+            sortBy: @js($environmentOrder !== []) ? 'manual' : 'name-asc',
+            dragging: null,
             sortOpen: false,
             selected: @entangle('selectedEnvironmentUuid'),
             viewMode: @js($project->odooProfile !== null) ? 'table' : (localStorage.getItem('project-environments-view') || 'grid'),
@@ -698,6 +705,10 @@
             openError: null,
             environments: @entangle('environmentPayload'),
             sortOptions: [{
+                    value: 'manual',
+                    label: @js(__('Custom order'))
+                },
+                {
                     value: 'name-asc',
                     label: 'Name A–Z'
                 },
@@ -722,6 +733,15 @@
                 });
 
                 return environments.sort((first, second) => {
+                    if (this.sortBy === 'manual') {
+                        const rank = (environment) => {
+                            const index = this.order.indexOf(environment.uuid);
+
+                            return index === -1 ? Number.MAX_SAFE_INTEGER : index;
+                        };
+
+                        return rank(first) - rank(second) || first.name.localeCompare(second.name);
+                    }
                     if (this.sortBy === 'name-desc') {
                         return second.name.localeCompare(first.name);
                     }
@@ -780,6 +800,50 @@
                     pill: 'border-neutral-200 bg-neutral-50 text-neutral-600 dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-fg-dim',
                     dot: 'bg-neutral-400 dark:bg-white/40'
                 };
+            },
+            /** Uuids in the order on screen now: the start point of a drag or a ↑/↓ move. */
+            currentOrder() {
+                const search = this.search;
+                this.search = '';
+                const uuids = this.filteredEnvironments.map((environment) => environment.uuid);
+                this.search = search;
+
+                return uuids;
+            },
+            startDrag(event, uuid) {
+                this.order = this.currentOrder();
+                this.sortBy = 'manual';
+                this.dragging = uuid;
+                event.dataTransfer.effectAllowed = 'move';
+                event.dataTransfer.setData('text/plain', uuid);
+            },
+            dragOver(uuid) {
+                if (!this.dragging || this.dragging === uuid) {
+                    return;
+                }
+                const order = this.order.filter((item) => item !== this.dragging);
+                order.splice(order.indexOf(uuid), 0, this.dragging);
+                this.order = order;
+            },
+            endDrag() {
+                if (!this.dragging) {
+                    return;
+                }
+                this.dragging = null;
+                $wire.saveEnvironmentOrder(this.order);
+            },
+            moveBy(uuid, step) {
+                const order = this.sortBy === 'manual' && this.order.length ? [...this.order] : this.currentOrder();
+                const from = order.indexOf(uuid);
+                const to = from + step;
+                if (from === -1 || to < 0 || to >= order.length) {
+                    return;
+                }
+                order.splice(to, 0, order.splice(from, 1)[0]);
+                this.sortBy = 'manual';
+                this.order = order;
+                $wire.saveEnvironmentOrder(order);
+                this.$nextTick(() => document.activeElement?.focus());
             },
             setViewMode(mode) {
                 this.viewMode = mode;

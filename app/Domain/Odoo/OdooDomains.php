@@ -2,6 +2,7 @@
 
 namespace App\Domain\Odoo;
 
+use App\Models\Environment;
 use App\Models\OdooEnvironmentBranch;
 use App\Models\OdooProfile;
 use App\Models\Project;
@@ -70,6 +71,21 @@ class OdooDomains
         $label = trim(substr($label, 0, 63), '-');
 
         return $label === '' ? '' : $label.'.'.$base;
+    }
+
+    /**
+     * Subdomain of an extra production environment that has none of its own: its name,
+     * with its id when another project or environment already holds that label.
+     */
+    public static function environmentLabel(Environment $environment): string
+    {
+        $label = trim((string) preg_replace('/[^a-z0-9]+/', '-', strtolower((string) str($environment->name)->ascii())), '-');
+        $label = trim(substr($label !== '' ? $label : 'odoo', 0, 50), '-');
+        $taken = in_array($label, self::RESERVED_LABELS, true)
+            || OdooProfile::query()->where('subdomain', $label)->exists()
+            || OdooEnvironmentBranch::query()->where('subdomain', $label)->where('environment_id', '!=', $environment->id)->exists();
+
+        return $taken ? $label.'-'.$environment->id : $label;
     }
 
     public static function host(string $domain): string

@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Environment;
 use App\Models\InstanceSettings;
 use App\Models\OdooEnvironmentBranch;
 use App\Models\Project;
@@ -68,4 +69,30 @@ it('leaves the subdomain empty when the instance has no odoo base domain', funct
     $project->enableOdoo('20');
 
     expect($project->fresh()->odooProfile->subdomain)->toBeNull();
+});
+
+it('gives a second production environment its own host instead of sharing the project one', function () {
+    $project = odooProjectNamed($this->team, 'OdooGP');
+    $project->enableOdoo('20');
+    $project->odooProfile->update(['subdomain' => 'odoogp']);
+    $main = $project->productionEnvironment();
+    $extra = $project->environments()->create(['name' => 'odooh', 'role' => Environment::ROLE_PRODUCTION]);
+    $staging = $project->environments()->create(['name' => 'staging-1', 'role' => Environment::ROLE_STAGING]);
+
+    expect(OdooGit::hostFor($project->fresh(), $main))->toBe('odoogp.getcloud.sh')
+        ->and(OdooGit::hostFor($project->fresh(), $extra))->toBe('odooh.getcloud.sh')
+        ->and(OdooGit::hostFor($project->fresh(), $staging))->toBe('odoogp-staging-1-'.$staging->id.'.getcloud.sh');
+});
+
+it('does not let another production environment rewrite the project subdomain', function () {
+    $project = odooProjectNamed($this->team, 'OdooGP');
+    $project->enableOdoo('20');
+    $project->odooProfile->update(['subdomain' => 'odoogp']);
+    $extra = $project->environments()->create(['name' => 'odoogp19', 'role' => Environment::ROLE_PRODUCTION]);
+
+    expect(OdooGit::isMainProduction($project, $project->productionEnvironment()))->toBeTrue()
+        ->and(OdooGit::isMainProduction($project, $extra))->toBeFalse();
+
+    $source = file_get_contents(app_path('Livewire/Project/Service/Domains.php'));
+    expect($source)->toContain('$environment->isProduction() && OdooGit::isMainProduction($project, $environment)');
 });

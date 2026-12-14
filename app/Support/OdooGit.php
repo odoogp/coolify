@@ -1448,9 +1448,29 @@ BASH;
             if (filled($fromBranch)) {
                 return (string) $fromBranch;
             }
+            // A project may hold several production environments. Only the main one answers on
+            // the project subdomain; another production would share its host (two Odoo behind one
+            // address), so it takes its own from its name. Staging keeps the project label: its
+            // host gets a -staging-<id> suffix.
+            if ($environment->isProduction() && ! self::isMainProduction($project, $environment)) {
+                return OdooDomains::environmentLabel($environment);
+            }
         }
 
         return (string) ($project->odooProfile?->subdomain ?? '');
+    }
+
+    /**
+     * The production environment that owns the project subdomain: the oldest one.
+     */
+    public static function isMainProduction(Project $project, Environment $environment): bool
+    {
+        $mainId = $project->environments()
+            ->where('role', Environment::ROLE_PRODUCTION)
+            ->orderBy('id')
+            ->value('id');
+
+        return $mainId === null || (int) $mainId === (int) $environment->id;
     }
 
     public static function hostFor(Project $project, ?Environment $environment = null): string
