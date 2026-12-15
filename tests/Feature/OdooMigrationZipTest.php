@@ -246,3 +246,49 @@ it('shows only the branches that follow the same repository', function () {
         ->and($source)->toContain("__('Branches of this repository')")
         ->and($source)->not->toContain("__('Branches in this project')");
 });
+
+it('restores without GitHub or modules when the user picks no custom modules', function () {
+    Queue::fake();
+    Storage::fake('local');
+    $this->project->odooProfile->update(['git_repository' => 'acme/addons']);
+    $uploadId = (string) Str::uuid();
+    uploadOdooZipInChunks($this, odooBackupZipBytes(), $uploadId);
+
+    Livewire::test(OdooMigrate::class, [
+        'project_uuid' => $this->project->uuid,
+        'environment_uuid' => $this->environment->uuid,
+    ])
+        ->assertSet('modulesSource', 'none')
+        ->assertSee('data-odoo-modules-source', false)
+        ->assertSee(__('No custom modules'))
+        ->call('attachBackupZip', $uploadId, 'acme.zip')
+        ->call('start')
+        ->assertHasNoErrors();
+
+    $migration = OdooMigration::query()->where('project_id', $this->project->id)->firstOrFail();
+    expect($migration->git_repository)->toBeNull()
+        ->and($migration->hasAddonsZip())->toBeFalse()
+        ->and($migration->status)->toBe('queued');
+});
+
+it('asks for a repository when GitHub is chosen and for the zip when zip is chosen', function () {
+    Queue::fake();
+    Storage::fake('local');
+    $uploadId = (string) Str::uuid();
+    uploadOdooZipInChunks($this, odooBackupZipBytes(), $uploadId);
+
+    Livewire::test(OdooMigrate::class, [
+        'project_uuid' => $this->project->uuid,
+        'environment_uuid' => $this->environment->uuid,
+    ])
+        ->call('attachBackupZip', $uploadId, 'acme.zip')
+        ->set('modulesSource', 'github')
+        ->set('gitRepository', '')
+        ->call('start')
+        ->assertHasErrors('gitRepository')
+        ->set('modulesSource', 'zip')
+        ->call('start')
+        ->assertHasErrors('addonsZip');
+
+    Queue::assertNothingPushed();
+});

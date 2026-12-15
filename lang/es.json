@@ -5407,5 +5407,11 @@
     "Your Odoo is ready": "Tu Odoo está listo",
     "optional": "opcional",
     "Branches of this repository": "Ramas de este repositorio",
-    "The backup uses the \"vector\" extension. Switching the database to the pgvector image.": "El respaldo usa la extensión \"vector\". Cambiando la base de datos a la imagen de pgvector."
+    "The backup uses the \"vector\" extension. Switching the database to the pgvector image.": "El respaldo usa la extensión \"vector\". Cambiando la base de datos a la imagen de pgvector.",
+    "No custom modules": "Sin módulos propios",
+    "Only the standard Odoo apps.": "Solo las apps estándar de Odoo.",
+    "Clone a repository with the modules.": "Clonar un repositorio con los módulos.",
+    "Upload a zip with the modules.": "Subir un zip con los módulos.",
+    "Choose whether this migration installs your own modules. You can skip it and link GitHub later.": "Elige si esta migración instala tus propios módulos. Puedes omitirlo y vincular GitHub después.",
+    "Upload the modules zip or choose another option.": "Sube el zip de módulos o elige otra opción."
 }

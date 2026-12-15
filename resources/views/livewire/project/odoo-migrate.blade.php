@@ -232,21 +232,46 @@
                         <div class="flex items-start gap-3">
                             <span class="flex size-7 shrink-0 items-center justify-center rounded-full bg-[#2563EB]/10 text-[13px] font-semibold text-[#2563EB] dark:bg-sky-400/10 dark:text-sky-400">3</span>
                             <div class="min-w-0 flex-1">
-                                <h2 class="text-[15px] font-semibold text-neutral-900 dark:text-fg">{{ __('Custom modules') }} <span class="font-normal text-neutral-400">· {{ __('optional') }}</span></h2>
-                                <p class="mt-0.5 mb-3 {{ $muted }}">{{ __('If the database uses your own modules, give us the GitHub repository or a zip of them. Without them, Odoo starts with only the standard apps.') }}</p>
+                                <h2 class="text-[15px] font-semibold text-neutral-900 dark:text-fg">{{ __('Custom modules') }}</h2>
+                                <p class="mt-0.5 mb-3 {{ $muted }}">{{ __('Choose whether this migration installs your own modules. You can skip it and link GitHub later.') }}</p>
 
-                                <div class="grid gap-3 md:grid-cols-2">
-                                    <div class="rounded-lg border border-neutral-200 p-4 dark:border-white/[0.08]">
-                                        <p class="mb-2 text-[13px] font-semibold text-neutral-900 dark:text-fg">GitHub</p>
+                                @php
+                                    $sources = [
+                                        'none' => [__('No custom modules'), __('Only the standard Odoo apps.')],
+                                        'github' => ['GitHub', __('Clone a repository with the modules.')],
+                                        'zip' => [__('Modules zip'), __('Upload a zip with the modules.')],
+                                    ];
+                                @endphp
+                                <div class="grid gap-2 sm:grid-cols-3" role="radiogroup" data-odoo-modules-source>
+                                    @foreach ($sources as $value => [$label, $hint])
+                                        <label @class([
+                                            'flex cursor-pointer items-start gap-2.5 rounded-lg border px-3.5 py-3 transition-colors',
+                                            'border-[#2563EB] bg-[#2563EB]/[0.06] dark:border-sky-400 dark:bg-sky-400/[0.06]' => $modulesSource === $value,
+                                            'border-neutral-200 hover:border-neutral-300 dark:border-white/[0.08] dark:hover:border-white/[0.16]' => $modulesSource !== $value,
+                                        ])>
+                                            <input type="radio" value="{{ $value }}" wire:model.live="modulesSource" class="mt-0.5 size-4 accent-[#2563EB]">
+                                            <span class="min-w-0">
+                                                <span class="block text-[13px] font-semibold text-neutral-900 dark:text-fg">{{ $label }}</span>
+                                                <span class="block text-[12px] text-neutral-500 dark:text-fg-dim">{{ $hint }}</span>
+                                            </span>
+                                        </label>
+                                    @endforeach
+                                </div>
+
+                                @if ($modulesSource === 'github')
+                                    <div class="mt-3 rounded-lg border border-neutral-200 p-4 dark:border-white/[0.08]">
                                         @if ($githubReady)
                                             <x-forms.input id="gitRepository" placeholder="owner/odoo-addons" label="{{ __('Repository') }}" />
                                         @else
                                             <p class="mb-3 text-[12px] text-neutral-500 dark:text-fg-dim">{{ __('Connect the account that holds the modules.') }}</p>
                                             <x-forms.button type="button" wire:click="connectGithub">{{ __('Connect GitHub') }}</x-forms.button>
                                         @endif
+                                        @error('gitRepository')
+                                            <p class="mt-1 text-[12px] text-red-500">{{ $message }}</p>
+                                        @enderror
                                     </div>
-                                    <div class="rounded-lg border border-neutral-200 p-4 dark:border-white/[0.08]">
-                                        <p class="mb-2 text-[13px] font-semibold text-neutral-900 dark:text-fg">{{ __('Modules zip') }}</p>
+                                @elseif ($modulesSource === 'zip')
+                                    <div class="mt-3 rounded-lg border border-neutral-200 p-4 dark:border-white/[0.08]">
                                         @if ($migration?->addons_original_name)
                                             <div class="flex items-center justify-between gap-2 text-[13px]">
                                                 <span class="truncate text-neutral-800 dark:text-fg">{{ $migration->addons_original_name }}</span>
@@ -256,14 +281,14 @@
                                             <form class="flex flex-col gap-2" wire:submit="uploadAddons">
                                                 <input id="addonsZip" type="file" class="input w-full text-[13px]" wire:model="addonsZip" accept=".zip,.tar,.gz,.tgz">
                                                 <div wire:loading wire:target="addonsZip" class="text-[12px] text-neutral-500">{{ __('Uploading…') }}</div>
-                                                @error('addonsZip')
-                                                    <p class="text-[12px] text-red-500">{{ $message }}</p>
-                                                @enderror
                                                 <x-forms.button type="submit" wire:loading.attr="disabled" wire:target="addonsZip,uploadAddons">{{ __('Upload modules') }}</x-forms.button>
                                             </form>
                                         @endif
+                                        @error('addonsZip')
+                                            <p class="mt-1 text-[12px] text-red-500">{{ $message }}</p>
+                                        @enderror
                                     </div>
-                                </div>
+                                @endif
                             </div>
                         </div>
                     </div>
