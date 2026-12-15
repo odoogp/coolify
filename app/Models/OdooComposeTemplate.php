@@ -41,6 +41,31 @@ class OdooComposeTemplate extends Model
     }
 
     /**
+     * Swap the Odoo database image for pgvector/pgvector:pgN (same major, same data path).
+     * Odoo 19+ databases (AI features) need the "vector" extension, which postgres:N-alpine does not ship.
+     */
+    public static function withPgvector(string $compose): string
+    {
+        $image = self::postgresImage($compose);
+        if ($image === null || str_contains($image, 'pgvector')) {
+            return $compose;
+        }
+        $tag = self::tagFromImage($image);
+        $major = $tag !== null ? self::postgresMajor($tag) : null;
+        if ($major === null || $major < 13) {
+            return $compose;
+        }
+
+        $pattern = '/^([ \t]*image:[ \t]*)([\'"]?)'.preg_quote($image, '/').'\2([ \t]*)$/mi';
+        $updated = preg_replace($pattern, '${1}${2}pgvector/pgvector:pg'.$major.'${2}${3}', $compose, 1);
+        if (! is_string($updated) || $updated === $compose) {
+            return $compose;
+        }
+
+        return self::applyPostgresDataMount($updated, 'pg'.$major);
+    }
+
+    /**
      * Align the postgresql data volume path with the image major version.
      * PG 18+ must mount at /var/lib/postgresql (not .../data).
      */
@@ -91,7 +116,6 @@ class OdooComposeTemplate extends Model
     }
 
     /**
-     * @param  mixed  $tips
      * @return list<string>
      */
     public static function normalizeWaitingTips(mixed $tips): array
@@ -264,7 +288,7 @@ class OdooComposeTemplate extends Model
     public static function postgresMajor(string $tag): ?int
     {
         $tag = self::postgresTag($tag);
-        if (preg_match('/^(\d+)/', $tag, $matches) !== 1) {
+        if (preg_match('/^(?:pg)?(\d+)/', $tag, $matches) !== 1) {
             return null;
         }
 

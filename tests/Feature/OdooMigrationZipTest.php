@@ -5,6 +5,7 @@ use App\Jobs\MigrateOdooShJob;
 use App\Livewire\Project\OdooMigrate;
 use App\Models\GetOdooPlan;
 use App\Models\InstanceSettings;
+use App\Models\OdooComposeTemplate;
 use App\Models\OdooMigration;
 use App\Models\Project;
 use App\Models\Team;
@@ -212,4 +213,36 @@ it('shows the restore steps, progress and log while the job runs', function () {
         ->assertSee(__('Restore the database'))
         ->assertSee('Replacing the database with dump.sql.')
         ->assertDontSee('data-odoo-backup-zip', false);
+});
+
+it('detects a backup that needs the vector extension', function () {
+    $path = tempnam(sys_get_temp_dir(), 'odoozip');
+    $zip = new ZipArchive;
+    $zip->open($path, ZipArchive::OVERWRITE);
+    $zip->addFromString('dump.sql', "SET client_encoding = 'UTF8';\nCREATE EXTENSION IF NOT EXISTS vector WITH SCHEMA public;\n");
+    $zip->close();
+
+    expect(OdooZipBackup::inspect($path)['needs_vector'])->toBeTrue();
+    file_put_contents($path, odooBackupZipBytes());
+    expect(OdooZipBackup::inspect($path)['needs_vector'])->toBeFalse();
+    unlink($path);
+});
+
+it('moves the Odoo database to the pgvector image of the same major', function () {
+    $compose = "services:\n  odoo:\n    image: odoo:20\n  postgresql:\n    image: postgres:18-alpine\n    volumes:\n      - postgresql-data:/var/lib/postgresql/data\n";
+
+    $updated = OdooComposeTemplate::withPgvector($compose);
+
+    expect($updated)->toContain('image: pgvector/pgvector:pg18')
+        ->and($updated)->toContain('- postgresql-data:/var/lib/postgresql'."\n")
+        ->and($updated)->toContain('image: odoo:20')
+        ->and(OdooComposeTemplate::withPgvector($updated))->toBe($updated);
+});
+
+it('shows only the branches that follow the same repository', function () {
+    $source = file_get_contents(resource_path('views/livewire/project/service/configuration.blade.php'));
+
+    expect($source)->toContain("strtolower(\$row['repository']) === \$currentRepository")
+        ->and($source)->toContain("__('Branches of this repository')")
+        ->and($source)->not->toContain("__('Branches in this project')");
 });

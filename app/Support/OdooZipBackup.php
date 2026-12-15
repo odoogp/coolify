@@ -213,6 +213,19 @@ class OdooZipBackup
         ];
     }
 
+    /** pg_dump writes CREATE EXTENSION near the top, so the first 8 MB of dump.sql are enough. */
+    private static function dumpNeedsVector(\ZipArchive $zip): bool
+    {
+        $stream = $zip->getStream('dump.sql');
+        if ($stream === false) {
+            return false;
+        }
+        $head = (string) fread($stream, 8 * 1024 * 1024);
+        fclose($stream);
+
+        return preg_match('/CREATE\s+EXTENSION\b[^;]*\bvector\b/i', $head) === 1;
+    }
+
     /** Bytes as "1.4 GB", without the intl extension. */
     public static function humanSize(int $bytes): string
     {
@@ -230,7 +243,7 @@ class OdooZipBackup
     /**
      * Read an uploaded Odoo backup zip (Database manager / Odoo.sh download) without unpacking it.
      *
-     * @return array{db_name: ?string, version: ?string, major: ?int, filestore_files: int, dump_bytes: int}
+     * @return array{needs_vector: bool, db_name: ?string, version: ?string, major: ?int, filestore_files: int, dump_bytes: int}
      */
     public static function inspect(string $zipPath): array
     {
@@ -253,11 +266,13 @@ class OdooZipBackup
                 }
             }
 
+            $needsVector = self::dumpNeedsVector($zip);
             $manifest = json_decode((string) $zip->getFromName('manifest.json'), true);
             $version = is_array($manifest) ? (string) ($manifest['version'] ?? $manifest['major_version'] ?? '') : '';
             $major = preg_match('/^(?:saas~)?(\d+)/', $version, $matches) === 1 ? (int) $matches[1] : null;
 
             return [
+                'needs_vector' => $needsVector,
                 'db_name' => is_array($manifest) && filled($manifest['db_name'] ?? null) ? (string) $manifest['db_name'] : null,
                 'version' => $version !== '' ? $version : null,
                 'major' => $major,

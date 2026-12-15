@@ -83,6 +83,9 @@ class MigrateOdooShJob implements ShouldQueue
             $remoteDir = '/tmp/gpsh-migrate-'.$migration->uuid;
 
             OdooGit::whileServerIsFree($server, function () use ($server, $service, $databasePath, $filestorePath, $addonsPath, $remoteDir, $migration, $isZip, &$step): void {
+                if ($isZip && $this->backupNeedsVector($migration, $databasePath)) {
+                    $this->ensurePgvector($service, $migration);
+                }
                 $this->startOdooIfNeeded($service);
                 $migration->markStep('prepare', 'success', __('Odoo is running.'));
 
@@ -283,6 +286,39 @@ class MigrateOdooShJob implements ShouldQueue
         $target->unsetRelation('services');
 
         return $service->fresh() ?? $service;
+    }
+
+    private function backupNeedsVector(OdooMigration $migration, string $zipPath): bool
+    {
+        $known = data_get($migration->meta, 'manifest.needs_vector');
+        if (is_bool($known)) {
+            return $known;
+        }
+
+        return OdooZipBackup::inspect($zipPath)['needs_vector'];
+    }
+
+    /**
+     * The backup uses pgvector (Odoo AI). Move the database container to pgvector/pgvector:pgN
+     * and restart it; the Odoo database is replaced right after, so its indexes are rebuilt.
+     */
+    private function ensurePgvector(Service $service, OdooMigration $migration): void
+    {
+        $compose = (string) $service->docker_compose_raw;
+        $updated = OdooComposeTemplate::withPgvector($compose);
+        if ($updated === $compose) {
+            return;
+        }
+
+        $migration->log(__('The backup uses the "vector" extension. Switching the database to the pgvector image.'));
+        $service->docker_compose_raw = $updated;
+        $service->save();
+        $service->parse();
+        $service->refresh();
+
+        OdooGit::useHttps($service);
+        $activity = StartService::run($service, pullLatestImages: false);
+        $this->waitForServiceStart($activity, $service);
     }
 
     private function startOdooIfNeeded(Service $service): void

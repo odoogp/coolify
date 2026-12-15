@@ -5405,5 +5405,7 @@
     "We send it in parts; keep this page open until it finishes.": "Se envía por partes; deja esta página abierta hasta que termine.",
     "Where to restore": "Dónde restaurar",
     "Your Odoo is ready": "Tu Odoo está listo",
-    "optional": "opcional"
+    "optional": "opcional",
+    "Branches of this repository": "Ramas de este repositorio",
+    "The backup uses the \"vector\" extension. Switching the database to the pgvector image.": "El respaldo usa la extensión \"vector\". Cambiando la base de datos a la imagen de pgvector."
 }

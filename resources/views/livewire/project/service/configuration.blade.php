@@ -124,6 +124,11 @@
                                             ])
                                             ->sortByDesc('current')
                                             ->values();
+                                        // Only environments that follow this same repository; other repositories are other projects.
+                                        $currentRepository = strtolower((string) ($projectBranches->firstWhere('current', true)['repository'] ?? ''));
+                                        $projectBranches = $projectBranches
+                                            ->filter(fn (array $row): bool => $currentRepository !== '' && strtolower($row['repository']) === $currentRepository)
+                                            ->values();
                                     @endphp
                                     {{-- Linked: what this environment follows, then the project's branches, then people. --}}
                                     <div class="gc-github-card rounded-xl border border-neutral-200 bg-white dark:border-white/[0.08] dark:bg-white/[0.025]" data-github-linked>
@@ -187,16 +192,15 @@
                                     @if ($projectBranches->count() > 1)
                                         <div class="overflow-hidden rounded-xl border border-neutral-200 bg-white dark:border-white/[0.08] dark:bg-white/[0.025]" data-github-project-branches>
                                             <div class="flex items-center justify-between gap-3 px-5 py-3.5">
-                                                <p class="text-[15px] font-semibold text-black dark:text-fg">{{ __('Branches in this project') }}</p>
+                                                <p class="text-[15px] font-semibold text-black dark:text-fg">{{ __('Branches of this repository') }}</p>
                                                 <p class="text-[12px] text-neutral-500 dark:text-fg-faint">{{ __('Each environment follows its own branch.') }}</p>
                                             </div>
                                             <div class="overflow-x-auto">
-                                                <table class="w-full min-w-[32rem] text-left text-[13px]">
+                                                <table class="w-full min-w-[24rem] text-left text-[13px]">
                                                     <thead class="border-y border-neutral-200 bg-neutral-50 text-[12px] text-neutral-500 dark:border-white/[0.08] dark:bg-white/[0.02] dark:text-fg-faint">
                                                         <tr>
                                                             <th class="px-5 py-2 font-medium">{{ __('Environment') }}</th>
                                                             <th class="px-5 py-2 font-medium">{{ __('Branch') }}</th>
-                                                            <th class="px-5 py-2 font-medium">{{ __('Repository') }}</th>
                                                             <th class="px-5 py-2 font-medium">{{ __('Commit') }}</th>
                                                         </tr>
                                                     </thead>
@@ -210,7 +214,6 @@
                                                                     @endif
                                                                 </td>
                                                                 <td class="px-5 py-2.5 font-mono text-black dark:text-fg">{{ $row['branch'] }}</td>
-                                                                <td class="px-5 py-2.5 text-neutral-600 dark:text-fg-dim">{{ $row['repository'] }}</td>
                                                                 <td class="px-5 py-2.5 font-mono text-neutral-600 dark:text-fg-dim">{{ $row['sha'] ?: '—' }}</td>
                                                             </tr>
                                                         @endforeach
