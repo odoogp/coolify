@@ -41,6 +41,9 @@ class OdooMigrate extends Component
 
     public ?int $migrationId = null;
 
+    /** Where the custom modules come from: none, github or zip. */
+    public string $modulesSource = 'none';
+
     public function mount(string $project_uuid, string $environment_uuid): void
     {
         $this->project = Project::query()->where('uuid', $project_uuid)->firstOrFail();
@@ -62,6 +65,11 @@ class OdooMigrate extends Component
         if ($latest?->environment_id) {
             $this->environmentId = (string) $latest->environment_id;
         }
+        $this->modulesSource = match (true) {
+            filled($latest?->addons_disk_path) => 'zip',
+            filled($latest?->git_repository) => 'github',
+            default => 'none',
+        };
     }
 
     public function saveRepository(): void
@@ -136,6 +144,9 @@ class OdooMigrate extends Component
         $this->migrationId = $migration->id;
         $this->databaseDump = null;
         $this->filestoreArchive = null;
+        if ($addonsPath !== null) {
+            $this->modulesSource = 'zip';
+        }
         $this->addonsZip = null;
         $this->dispatch('success', __('Migration files uploaded.'));
     }
@@ -243,6 +254,7 @@ class OdooMigrate extends Component
             'addons_original_name' => $this->addonsZip->getClientOriginalName(),
         ]);
         $this->addonsZip = null;
+        $this->modulesSource = 'zip';
         $this->migrationId = $migration->id;
         $this->dispatch('success', __('Modules zip uploaded.'));
     }
@@ -289,6 +301,23 @@ class OdooMigrate extends Component
             return;
         }
 
+        $this->validate([
+            'modulesSource' => ['required', Rule::in(['none', 'github', 'zip'])],
+            'gitRepository' => $this->modulesSource === 'github'
+                ? ['required', 'string', 'max:255', 'regex:/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/']
+                : ['nullable'],
+        ]);
+        if ($this->modulesSource === 'zip' && ! $migration->hasAddonsZip()) {
+            $this->addError('addonsZip', __('Upload the modules zip or choose another option.'));
+
+            return;
+        }
+        if ($this->modulesSource !== 'zip' && $migration->hasAddonsZip()) {
+            Storage::disk('local')->delete((string) $migration->addons_disk_path);
+            $migration->update(['addons_disk_path' => null, 'addons_original_name' => null]);
+        }
+        $repository = $this->modulesSource === 'github' ? trim($this->gitRepository) : null;
+
         $meta = (array) ($migration->meta ?? []);
         unset($meta['steps'], $meta['log']);
         $migration->update([
@@ -296,7 +325,7 @@ class OdooMigrate extends Component
             'error' => null,
             'meta' => $meta,
             'environment_id' => $environmentId,
-            'git_repository' => trim($this->gitRepository) !== '' ? trim($this->gitRepository) : $migration->git_repository,
+            'git_repository' => $repository,
             'user_id' => auth()->id(),
         ]);
         MigrateOdooShJob::dispatch($migration->id);
