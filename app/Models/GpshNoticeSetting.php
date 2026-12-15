@@ -35,9 +35,23 @@ class GpshNoticeSetting extends Model
         ];
     }
 
+    /** Container key for the settings row of the current request or job (scoped: flushed between them). */
+    private const SCOPED_KEY = 'gpsh.notice-settings.current';
+
     public static function current(): self
     {
-        return static::query()->firstOrCreate(['id' => 1]);
+        $app = app();
+        if (! $app->bound(self::SCOPED_KEY)) {
+            $app->scoped(self::SCOPED_KEY, fn (): self => static::query()->firstOrCreate(['id' => 1]));
+        }
+
+        return $app->make(self::SCOPED_KEY);
+    }
+
+    protected static function booted(): void
+    {
+        static::saved(fn () => app()->forgetInstance(self::SCOPED_KEY));
+        static::deleted(fn () => app()->forgetInstance(self::SCOPED_KEY));
     }
 
     public function allows(string $kind): bool

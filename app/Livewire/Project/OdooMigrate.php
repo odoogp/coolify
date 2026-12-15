@@ -4,12 +4,15 @@ namespace App\Livewire\Project;
 
 use App\Domain\Odoo\OdooAbilities;
 use App\Domain\Odoo\OdooStaging;
+use App\Http\Controllers\OdooMigrationUploadController;
 use App\Jobs\MigrateOdooShJob;
 use App\Models\Environment;
 use App\Models\OdooMigration;
 use App\Models\Project;
 use App\Support\OdooGit;
+use App\Support\OdooZipBackup;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Livewire\Component;
 use Livewire\WithFileUploads;
@@ -137,6 +140,132 @@ class OdooMigrate extends Component
         $this->dispatch('success', __('Migration files uploaded.'));
     }
 
+    /**
+     * Take the zip the browser sent in chunks (dump.sql + filestore/ + manifest.json) and keep it for the restore.
+     */
+    public function attachBackupZip(string $uploadId, string $name): void
+    {
+        $this->authorize('update', $this->project);
+        $this->guardAccess();
+        $this->resetErrorBag('backupZip');
+
+        if (preg_match('/^[0-9a-fA-F-]{36}$/', $uploadId) !== 1) {
+            $this->addError('backupZip', __('The upload did not finish. Try again.'));
+
+            return;
+        }
+
+        $disk = Storage::disk('local');
+        $part = OdooMigrationUploadController::partPath($this->project, $uploadId);
+        if (! $disk->exists($part)) {
+            $this->addError('backupZip', __('The upload did not finish. Try again.'));
+
+            return;
+        }
+
+        try {
+            $summary = OdooZipBackup::inspect($disk->path($part));
+        } catch (RuntimeException $exception) {
+            $disk->delete([$part, $part.'.next']);
+            $this->addError('backupZip', $exception->getMessage());
+
+            return;
+        }
+
+        $projectMajor = (int) preg_replace('/\D.*$/', '', (string) $this->project->odooProfile?->odoo_version);
+        if ($summary['major'] !== null && $projectMajor > 0 && $summary['major'] !== $projectMajor) {
+            $disk->delete([$part, $part.'.next']);
+            $this->addError('backupZip', __('This backup is from Odoo :backup and this project runs Odoo :project. Upgrade the database first or choose a project on Odoo :backup.', [
+                'backup' => $summary['major'],
+                'project' => $projectMajor,
+            ]));
+
+            return;
+        }
+
+        $migration = $this->draft();
+        $base = 'odoo-migrations/'.$this->project->uuid.'/'.$migration->uuid;
+        $destination = $base.'/backup.zip';
+        $disk->makeDirectory($base);
+        $disk->delete($destination);
+        $disk->move($part, $destination);
+        $disk->delete($part.'.next');
+        if (filled($migration->filestore_disk_path)) {
+            $disk->delete((string) $migration->filestore_disk_path);
+        }
+
+        $migration->update([
+            'status' => 'files_ready',
+            'database_disk_path' => $destination,
+            'database_original_name' => mb_substr(basename($name), 0, 191),
+            'filestore_disk_path' => null,
+            'filestore_original_name' => null,
+            'error' => null,
+            'meta' => [
+                'format' => OdooMigration::FORMAT_ODOO_ZIP,
+                'size' => $disk->size($destination),
+                'manifest' => $summary,
+            ],
+        ]);
+        $this->migrationId = $migration->id;
+        $this->dispatch('success', __('Backup ready to restore.'));
+    }
+
+    public function removeBackupZip(): void
+    {
+        $this->authorize('update', $this->project);
+        $this->guardAccess();
+        $migration = $this->draft();
+        if (in_array($migration->status, ['queued', 'running'], true)) {
+            return;
+        }
+        if (filled($migration->database_disk_path)) {
+            Storage::disk('local')->delete((string) $migration->database_disk_path);
+        }
+        $migration->update([
+            'status' => 'draft',
+            'database_disk_path' => null,
+            'database_original_name' => null,
+            'meta' => null,
+        ]);
+    }
+
+    public function uploadAddons(): void
+    {
+        $this->authorize('update', $this->project);
+        $this->guardAccess();
+        $this->validate(['addonsZip' => ['required', 'file', 'max:256000']]);
+
+        $migration = $this->draft();
+        $base = 'odoo-migrations/'.$this->project->uuid.'/'.$migration->uuid;
+        $migration->update([
+            'addons_disk_path' => $this->addonsZip->storeAs($base, 'addons.zip', 'local'),
+            'addons_original_name' => $this->addonsZip->getClientOriginalName(),
+        ]);
+        $this->addonsZip = null;
+        $this->migrationId = $migration->id;
+        $this->dispatch('success', __('Modules zip uploaded.'));
+    }
+
+    public function removeAddons(): void
+    {
+        $this->authorize('update', $this->project);
+        $this->guardAccess();
+        $migration = $this->draft();
+        if (filled($migration->addons_disk_path)) {
+            Storage::disk('local')->delete((string) $migration->addons_disk_path);
+        }
+        $migration->update(['addons_disk_path' => null, 'addons_original_name' => null]);
+    }
+
+    /** Start over after a finished or failed run, keeping the target environment. */
+    public function newMigration(): void
+    {
+        $this->authorize('update', $this->project);
+        $this->guardAccess();
+        $this->migrationId = null;
+    }
+
     public function start(): void
     {
         $this->authorize('update', $this->project);
@@ -155,14 +284,17 @@ class OdooMigrate extends Component
 
         $migration = $this->draft();
         if (! $migration->hasFiles()) {
-            $this->dispatch('error', __('Upload both the database dump and the filestore archive first.'));
+            $this->dispatch('error', __('Upload the Odoo backup zip first.'));
 
             return;
         }
 
+        $meta = (array) ($migration->meta ?? []);
+        unset($meta['steps'], $meta['log']);
         $migration->update([
             'status' => 'queued',
             'error' => null,
+            'meta' => $meta,
             'environment_id' => $environmentId,
             'git_repository' => trim($this->gitRepository) !== '' ? trim($this->gitRepository) : $migration->git_repository,
             'user_id' => auth()->id(),
@@ -206,6 +338,11 @@ class OdooMigrate extends Component
             'plan' => $this->project->team?->getodooPlan,
             'environmentChoices' => $this->environmentChoices(),
             'service' => $this->environment->services->first(fn ($row): bool => $row->supportsOdooJupyter()),
+            'backupSize' => $migration && data_get($migration->meta, 'size') ? OdooZipBackup::humanSize((int) data_get($migration->meta, 'size')) : null,
+            'chunkUrl' => route('project.odoo.migrate.upload', [
+                'project_uuid' => $this->project->uuid,
+                'environment_uuid' => $this->environment->uuid,
+            ]),
         ]);
     }
 

@@ -59,7 +59,8 @@ it('opens the migration wizard when the plan includes migration', function () {
     ])
         ->assertOk()
         ->assertSee(__('Migrate'))
-        ->assertSee(__('Modules zip (optional)'));
+        ->assertSee(__('Odoo backup zip'))
+        ->assertSee('data-odoo-backup-zip', false);
 });
 
 it('opens the migrator for project admins without requiring the plan flag', function () {
@@ -70,7 +71,7 @@ it('opens the migrator for project admins without requiring the plan flag', func
         'environment_uuid' => $this->environment->uuid,
     ])
         ->assertOk()
-        ->assertSee(__('Restore into'));
+        ->assertSee(__('Where to restore'));
 });
 
 it('uploads dump, filestore and modules zip then queues the migrate job', function () {

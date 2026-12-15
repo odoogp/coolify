@@ -1,0 +1,215 @@
+<?php
+
+use App\Http\Controllers\OdooMigrationUploadController;
+use App\Jobs\MigrateOdooShJob;
+use App\Livewire\Project\OdooMigrate;
+use App\Models\GetOdooPlan;
+use App\Models\InstanceSettings;
+use App\Models\OdooMigration;
+use App\Models\Project;
+use App\Models\Team;
+use App\Models\User;
+use App\Support\GetOdooBackupFrequency;
+use App\Support\OdooZipBackup;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Livewire\Livewire;
+
+uses(RefreshDatabase::class);
+
+beforeEach(function () {
+    InstanceSettings::unguarded(fn () => InstanceSettings::query()->create(['id' => 0]));
+    seedOdooComposeVersions();
+
+    $this->owner = User::factory()->create();
+    $plan = GetOdooPlan::query()->create([
+        'name' => 'Migrate plan',
+        'price' => 0,
+        'currency' => 'USD',
+        'is_active' => true,
+        'includes_migration' => true,
+        'backup_frequency' => GetOdooBackupFrequency::DAILY,
+        'backup_retention_days' => 7,
+    ]);
+    $this->team = Team::factory()->create(['getodoo_plan_id' => $plan->id]);
+    $this->owner->teams()->attach($this->team, ['role' => 'owner']);
+    $this->actingAs($this->owner);
+    session(['currentTeam' => $this->team]);
+
+    $this->project = Project::factory()->create(['team_id' => $this->team->id]);
+    $this->project->enableOdoo('18');
+    $this->environment = $this->project->productionEnvironment()
+        ?? $this->project->environments()->orderBy('id')->firstOrFail();
+});
+
+/**
+ * Build an Odoo-style backup zip (dump.sql + filestore/ + manifest.json) and return its bytes.
+ */
+function odooBackupZipBytes(?string $version = '18.0', bool $withDump = true): string
+{
+    $path = tempnam(sys_get_temp_dir(), 'odoozip');
+    $zip = new ZipArchive;
+    $zip->open($path, ZipArchive::OVERWRITE);
+    if ($withDump) {
+        $zip->addFromString('dump.sql', "CREATE TABLE demo (id int);\n");
+    }
+    $zip->addFromString('filestore/ab/abcdef', 'one');
+    $zip->addFromString('filestore/cd/cdef01', 'two');
+    if ($version !== null) {
+        $zip->addFromString('manifest.json', json_encode(['db_name' => 'acme', 'version' => $version]));
+    }
+    $zip->close();
+    $bytes = (string) file_get_contents($path);
+    unlink($path);
+
+    return $bytes;
+}
+
+function uploadOdooZipInChunks(object $test, string $bytes, string $uploadId, int $parts = 2): void
+{
+    $size = (int) ceil(strlen($bytes) / $parts);
+    for ($index = 0; $index < $parts; $index++) {
+        $test->post(route('project.odoo.migrate.upload', [
+            'project_uuid' => $test->project->uuid,
+            'environment_uuid' => $test->environment->uuid,
+        ]), [
+            'upload_id' => $uploadId,
+            'index' => $index,
+            'total' => $parts,
+            'chunk' => UploadedFile::fake()->createWithContent('chunk.bin', substr($bytes, $index * $size, $size)),
+        ], ['Accept' => 'application/json'])->assertOk()->assertJson(['received' => $index + 1]);
+    }
+}
+
+it('reads an Odoo backup zip without unpacking it', function () {
+    $path = tempnam(sys_get_temp_dir(), 'odoozip');
+    file_put_contents($path, odooBackupZipBytes('saas~18.2'));
+
+    $summary = OdooZipBackup::inspect($path);
+
+    expect(OdooZipBackup::humanSize(1536))->toBe('1.5 KB')
+        ->and($summary['db_name'])->toBe('acme')
+        ->and($summary['major'])->toBe(18)
+        ->and($summary['filestore_files'])->toBe(2)
+        ->and($summary['dump_bytes'])->toBeGreaterThan(0);
+    unlink($path);
+});
+
+it('refuses a zip without dump.sql', function () {
+    $path = tempnam(sys_get_temp_dir(), 'odoozip');
+    file_put_contents($path, odooBackupZipBytes(withDump: false));
+
+    expect(fn () => OdooZipBackup::inspect($path))->toThrow(RuntimeException::class);
+    unlink($path);
+});
+
+it('joins chunks in order and rejects a chunk that skips ahead', function () {
+    Storage::fake('local');
+    $bytes = odooBackupZipBytes();
+    $uploadId = (string) Str::uuid();
+
+    uploadOdooZipInChunks($this, $bytes, $uploadId, 3);
+
+    $part = OdooMigrationUploadController::partPath($this->project, $uploadId);
+    expect(Storage::disk('local')->get($part))->toBe($bytes);
+
+    $this->post(route('project.odoo.migrate.upload', [
+        'project_uuid' => $this->project->uuid,
+        'environment_uuid' => $this->environment->uuid,
+    ]), [
+        'upload_id' => (string) Str::uuid(),
+        'index' => 2,
+        'total' => 3,
+        'chunk' => UploadedFile::fake()->createWithContent('chunk.bin', 'x'),
+    ], ['Accept' => 'application/json'])->assertStatus(409);
+});
+
+it('blocks the chunk upload for a project of another team', function () {
+    Storage::fake('local');
+    $other = Project::factory()->create(['team_id' => Team::factory()->create()->id]);
+    $environment = $other->environments()->firstOrFail();
+
+    $this->post(route('project.odoo.migrate.upload', [
+        'project_uuid' => $other->uuid,
+        'environment_uuid' => $environment->uuid,
+    ]), [
+        'upload_id' => (string) Str::uuid(),
+        'index' => 0,
+        'total' => 1,
+        'chunk' => UploadedFile::fake()->createWithContent('chunk.bin', 'x'),
+    ], ['Accept' => 'application/json'])->assertForbidden();
+});
+
+it('keeps the uploaded zip as one backup and queues the restore', function () {
+    Queue::fake();
+    Storage::fake('local');
+    $uploadId = (string) Str::uuid();
+    uploadOdooZipInChunks($this, odooBackupZipBytes(), $uploadId);
+
+    Livewire::test(OdooMigrate::class, [
+        'project_uuid' => $this->project->uuid,
+        'environment_uuid' => $this->environment->uuid,
+    ])
+        ->call('attachBackupZip', $uploadId, 'acme_2026-12-14.zip')
+        ->assertHasNoErrors()
+        ->assertSee('acme_2026-12-14.zip')
+        ->assertSee('data-odoo-backup-summary', false)
+        ->call('start')
+        ->assertDispatched('success');
+
+    $migration = OdooMigration::query()->where('project_id', $this->project->id)->firstOrFail();
+    expect($migration->isOdooZip())->toBeTrue()
+        ->and($migration->hasFiles())->toBeTrue()
+        ->and($migration->filestore_disk_path)->toBeNull()
+        ->and($migration->status)->toBe('queued')
+        ->and(data_get($migration->meta, 'manifest.filestore_files'))->toBe(2);
+    Storage::disk('local')->assertExists($migration->database_disk_path);
+    Storage::disk('local')->assertMissing(OdooMigrationUploadController::partPath($this->project, $uploadId));
+    Queue::assertPushed(MigrateOdooShJob::class);
+});
+
+it('refuses a backup from another Odoo version', function () {
+    Storage::fake('local');
+    $uploadId = (string) Str::uuid();
+    uploadOdooZipInChunks($this, odooBackupZipBytes('17.0'), $uploadId);
+
+    Livewire::test(OdooMigrate::class, [
+        'project_uuid' => $this->project->uuid,
+        'environment_uuid' => $this->environment->uuid,
+    ])
+        ->call('attachBackupZip', $uploadId, 'old.zip')
+        ->assertHasErrors('backupZip');
+
+    expect(OdooMigration::query()->whereNotNull('database_disk_path')->exists())->toBeFalse();
+});
+
+it('shows the restore steps, progress and log while the job runs', function () {
+    $migration = OdooMigration::query()->create([
+        'project_id' => $this->project->id,
+        'environment_id' => $this->environment->id,
+        'team_id' => $this->team->id,
+        'user_id' => $this->owner->id,
+        'status' => 'running',
+        'database_disk_path' => 'odoo-migrations/x/backup.zip',
+        'database_original_name' => 'acme.zip',
+        'meta' => ['format' => OdooMigration::FORMAT_ODOO_ZIP],
+    ]);
+    $migration->markStep('prepare', 'success', 'Odoo is running.');
+    $migration->markStep('upload', 'success');
+    $migration->markStep('database', 'running', 'Replacing the database with dump.sql.');
+
+    expect($migration->progressPercent())->toBe(41);
+
+    Livewire::test(OdooMigrate::class, [
+        'project_uuid' => $this->project->uuid,
+        'environment_uuid' => $this->environment->uuid,
+    ])
+        ->assertSee('data-odoo-migrate-progress', false)
+        ->assertSee('wire:poll.2s', false)
+        ->assertSee(__('Restore the database'))
+        ->assertSee('Replacing the database with dump.sql.')
+        ->assertDontSee('data-odoo-backup-zip', false);
+});

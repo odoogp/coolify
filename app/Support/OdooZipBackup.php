@@ -213,6 +213,62 @@ class OdooZipBackup
         ];
     }
 
+    /** Bytes as "1.4 GB", without the intl extension. */
+    public static function humanSize(int $bytes): string
+    {
+        $units = ['B', 'KB', 'MB', 'GB', 'TB'];
+        $size = (float) max(0, $bytes);
+        $unit = 0;
+        while ($size >= 1024 && $unit < count($units) - 1) {
+            $size /= 1024;
+            $unit++;
+        }
+
+        return ($unit === 0 ? (string) (int) $size : number_format($size, 1)).' '.$units[$unit];
+    }
+
+    /**
+     * Read an uploaded Odoo backup zip (Database manager / Odoo.sh download) without unpacking it.
+     *
+     * @return array{db_name: ?string, version: ?string, major: ?int, filestore_files: int, dump_bytes: int}
+     */
+    public static function inspect(string $zipPath): array
+    {
+        $zip = new \ZipArchive;
+        if ($zip->open($zipPath, \ZipArchive::RDONLY) !== true) {
+            throw new RuntimeException(__('This file is not a valid zip.'));
+        }
+
+        try {
+            $dump = $zip->statName('dump.sql');
+            if ($dump === false) {
+                throw new RuntimeException(__('The zip has no dump.sql. Download the backup from Odoo (Database manager or Odoo.sh) as a zip with the filestore.'));
+            }
+
+            $filestoreFiles = 0;
+            for ($index = 0; $index < $zip->numFiles; $index++) {
+                $name = (string) $zip->getNameIndex($index);
+                if (str_starts_with($name, 'filestore/') && ! str_ends_with($name, '/')) {
+                    $filestoreFiles++;
+                }
+            }
+
+            $manifest = json_decode((string) $zip->getFromName('manifest.json'), true);
+            $version = is_array($manifest) ? (string) ($manifest['version'] ?? $manifest['major_version'] ?? '') : '';
+            $major = preg_match('/^(?:saas~)?(\d+)/', $version, $matches) === 1 ? (int) $matches[1] : null;
+
+            return [
+                'db_name' => is_array($manifest) && filled($manifest['db_name'] ?? null) ? (string) $manifest['db_name'] : null,
+                'version' => $version !== '' ? $version : null,
+                'major' => $major,
+                'filestore_files' => $filestoreFiles,
+                'dump_bytes' => (int) ($dump['size'] ?? 0),
+            ];
+        } finally {
+            $zip->close();
+        }
+    }
+
     private static function assertSafeName(string $name): void
     {
         if ($name === '' || preg_match('/^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/', $name) !== 1) {

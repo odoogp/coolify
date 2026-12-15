@@ -16,6 +16,7 @@ use App\Models\Service;
 use App\Support\EnsureOdooBackupSchedules;
 use App\Support\OdooAddons;
 use App\Support\OdooGit;
+use App\Support\OdooZipBackup;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -43,10 +44,11 @@ class MigrateOdooShJob implements ShouldQueue
     {
         $migration = OdooMigration::query()->with('project.environments.services', 'project.team.getodooPlan', 'project.odooProfile')->findOrFail($this->migrationId);
         $migration->update(['status' => 'running', 'error' => null]);
+        $step = 'prepare';
 
         try {
             if (! $migration->hasFiles()) {
-                throw new RuntimeException(__('Upload both the database dump and the filestore archive.'));
+                throw new RuntimeException(__('Upload the Odoo backup zip first.'));
             }
 
             $target = $migration->environment_id
@@ -56,15 +58,17 @@ class MigrateOdooShJob implements ShouldQueue
                 throw new RuntimeException(__('Choose an environment before migrating.'));
             }
 
+            $migration->markStep('prepare', 'running', __('Preparing Odoo on :environment.', ['environment' => $target->name]));
             $service = $this->ensureOdooService($target, $migration->project);
             $service->loadMissing('destination.server');
 
+            $isZip = $migration->isOdooZip();
             $databasePath = Storage::disk('local')->path((string) $migration->database_disk_path);
-            $filestorePath = Storage::disk('local')->path((string) $migration->filestore_disk_path);
+            $filestorePath = $isZip ? null : Storage::disk('local')->path((string) $migration->filestore_disk_path);
             $addonsPath = $migration->hasAddonsZip()
                 ? Storage::disk('local')->path((string) $migration->addons_disk_path)
                 : null;
-            if (! is_file($databasePath) || ! is_file($filestorePath)) {
+            if (! is_file($databasePath) || ($filestorePath !== null && ! is_file($filestorePath))) {
                 throw new RuntimeException(__('Migration files are missing on disk.'));
             }
             if ($addonsPath !== null && ! is_file($addonsPath)) {
@@ -77,54 +81,98 @@ class MigrateOdooShJob implements ShouldQueue
             }
 
             $remoteDir = '/tmp/gpsh-migrate-'.$migration->uuid;
-            $remoteDump = $remoteDir.'/database.dump';
-            $remoteStore = $remoteDir.'/filestore.tar.gz';
-            $remoteAddons = $remoteDir.'/addons.zip';
-            $volume = OdooAddons::filestoreVolume($service);
-            $pg = escapeshellarg('postgresql-'.$service->uuid);
 
-            OdooGit::whileServerIsFree($server, function () use ($server, $service, $databasePath, $filestorePath, $addonsPath, $remoteDir, $remoteDump, $remoteStore, $remoteAddons, $volume, $pg, $migration): void {
+            OdooGit::whileServerIsFree($server, function () use ($server, $service, $databasePath, $filestorePath, $addonsPath, $remoteDir, $migration, $isZip, &$step): void {
                 $this->startOdooIfNeeded($service);
+                $migration->markStep('prepare', 'success', __('Odoo is running.'));
 
+                $step = 'upload';
+                $migration->markStep('upload', 'running', __('Copying the backup to the server.'));
                 instant_remote_process(['mkdir -p '.escapeshellarg($remoteDir)], $server);
-                $this->upload($server, $databasePath, $remoteDump);
-                $this->upload($server, $filestorePath, $remoteStore);
+                if ($isZip) {
+                    instant_scp($databasePath, $remoteDir.'/'.$migration->uuid.'.zip', $server);
+                } else {
+                    instant_scp($databasePath, $remoteDir.'/database.dump', $server);
+                    instant_scp((string) $filestorePath, $remoteDir.'/filestore.tar.gz', $server);
+                }
                 if ($addonsPath !== null) {
-                    $this->upload($server, $addonsPath, $remoteAddons);
+                    instant_scp($addonsPath, $remoteDir.'/addons.zip', $server);
+                }
+                $migration->markStep('upload', 'success', __('Backup copied (:size).', ['size' => OdooZipBackup::humanSize((int) filesize($databasePath))]));
+
+                if ($isZip) {
+                    $commands = OdooZipBackup::restoreCommands($service, $remoteDir.'/'.$migration->uuid.'.zip');
+                    $cleanup = array_pop($commands);
+                    [$mkdir, $unpack, $recreate, $restore, $filestore] = $commands;
+
+                    $step = 'database';
+                    $migration->markStep('database', 'running', __('Unpacking the zip and splitting dump.sql from the filestore.'));
+                    instant_remote_process([$mkdir, $unpack], $server);
+                    $migration->log(__('Replacing the database with dump.sql.'));
+                    instant_remote_process([$recreate, $restore], $server);
+                    $migration->markStep('database', 'success', __('Database restored.'));
+
+                    $step = 'filestore';
+                    $migration->markStep('filestore', 'running', __('Copying :count filestore files.', ['count' => (int) data_get($migration->meta, 'manifest.filestore_files', 0)]));
+                    instant_remote_process([$filestore, $cleanup], $server);
+                    $migration->markStep('filestore', 'success', __('Filestore restored.'));
+                } else {
+                    $pg = escapeshellarg('postgresql-'.$service->uuid);
+                    $volume = OdooAddons::filestoreVolume($service);
+
+                    $step = 'database';
+                    $migration->markStep('database', 'running', __('Restoring the database dump.'));
+                    instant_remote_process([
+                        'docker exec '.$pg.' sh -c '.escapeshellarg('psql -U "$POSTGRES_USER" -d postgres -v ON_ERROR_STOP=1 -c "SELECT 1" >/dev/null'),
+                        'docker exec -i '.$pg.' sh -c '.escapeshellarg('(gunzip -cf 2>/dev/null || cat) | psql -U "$POSTGRES_USER" -d "${POSTGRES_DB:-postgres}"').' < '.escapeshellarg($remoteDir.'/database.dump'),
+                    ], $server);
+                    $migration->markStep('database', 'success', __('Database restored.'));
+
+                    $step = 'filestore';
+                    $migration->markStep('filestore', 'running', __('Unpacking the filestore archive.'));
+                    instant_remote_process([
+                        'docker run --rm -v '.escapeshellarg($volume).':/target -v '.escapeshellarg($remoteDir).':/source:ro alpine sh -c '.escapeshellarg(
+                            'set -e; mkdir -p /tmp/in /target/filestore /target/sessions; '.
+                            '(tar -xzf /source/filestore.tar.gz -C /tmp/in || tar -xf /source/filestore.tar.gz -C /tmp/in); '.
+                            'if [ -d /tmp/in/filestore ]; then cp -a /tmp/in/filestore/. /target/filestore/; '.
+                            'elif [ -d /tmp/in ]; then cp -a /tmp/in/. /target/filestore/; fi; '.
+                            'chown -R 101:101 /target 2>/dev/null || true'
+                        ),
+                    ], $server);
+                    $migration->markStep('filestore', 'success', __('Filestore restored.'));
                 }
 
-                // ponytail: Odoo.sh exports vary (sql/pg_dump + tar/zip of filestore); extend parsers when a customer dump breaks.
-                $commands = [
-                    'docker exec '.$pg.' sh -c '.escapeshellarg('psql -U "$POSTGRES_USER" -d postgres -v ON_ERROR_STOP=1 -c "SELECT 1" >/dev/null'),
-                    'docker exec -i '.$pg.' sh -c '.escapeshellarg('(gunzip -cf 2>/dev/null || cat) | psql -U "$POSTGRES_USER" -d "${POSTGRES_DB:-postgres}"').' < '.escapeshellarg($remoteDump),
-                    'docker run --rm -v '.escapeshellarg($volume).':/target -v '.escapeshellarg($remoteDir).':/source:ro alpine sh -c '.escapeshellarg(
-                        'set -e; mkdir -p /tmp/in /target/filestore /target/sessions; '.
-                        '(tar -xzf /source/filestore.tar.gz -C /tmp/in || tar -xf /source/filestore.tar.gz -C /tmp/in); '.
-                        'if [ -d /tmp/in/filestore ]; then cp -a /tmp/in/filestore/. /target/filestore/; '.
-                        'elif [ -d /tmp/in ]; then cp -a /tmp/in/. /target/filestore/; fi; '.
-                        'chown -R 101:101 /target 2>/dev/null || true'
-                    ),
-                ];
+                $step = 'modules';
                 if ($addonsPath !== null) {
-                    $commands = array_merge($commands, OdooAddons::unpackArchiveCommands($service, $remoteDir));
-                }
-                $commands[] = 'rm -rf '.escapeshellarg($remoteDir);
-                instant_remote_process($commands, $server);
-
-                if ($addonsPath === null && filled($migration->git_repository)) {
+                    $migration->markStep('modules', 'running', __('Unpacking the modules zip into /mnt/extra-addons.'));
+                    instant_remote_process([
+                        'mkdir -p '.escapeshellarg($remoteDir),
+                        ...OdooAddons::unpackArchiveCommands($service, $remoteDir),
+                    ], $server);
+                    $migration->markStep('modules', 'success', __('Modules installed from the zip.'));
+                } elseif (filled($migration->git_repository)) {
+                    $migration->markStep('modules', 'running', __('Cloning :repository.', ['repository' => $migration->git_repository]));
                     $profile = $migration->project->odooProfile;
                     if ($profile !== null) {
                         $profile->git_repository = $migration->git_repository;
                         $profile->save();
                     }
                     OdooGit::cloneIntoService($service);
+                    $migration->markStep('modules', 'success', __('Modules cloned from GitHub.'));
+                } else {
+                    $migration->markStep('modules', 'skipped', __('No custom modules to install.'));
                 }
+                instant_remote_process(['rm -rf '.escapeshellarg($remoteDir)], $server, false);
 
+                $step = 'start';
+                $migration->markStep('start', 'running', __('Restarting Odoo.'));
                 EnsureOdooBackupSchedules::forService($service, $migration->project->team?->getodooPlan);
                 OdooGit::startIfPossible($service);
+                $migration->markStep('start', 'success', __('Odoo is up with the restored data.'));
             });
 
             $migration->update(['status' => 'complete', 'environment_id' => $target->id]);
+            Storage::disk('local')->deleteDirectory('odoo-migrations/'.$migration->project->uuid.'/'.$migration->uuid);
             OdooAuditLog::write($migration->user_id, $migration->project_id, $target->id, 'odoo.migrate.sh', 'finished', [
                 'migration_id' => $migration->id,
                 'environment' => $target->name,
@@ -132,6 +180,7 @@ class MigrateOdooShJob implements ShouldQueue
                 'addons_zip' => $migration->hasAddonsZip(),
             ]);
         } catch (Throwable $exception) {
+            $migration->markStep($step, 'error', $exception->getMessage());
             $migration->update([
                 'status' => 'failed',
                 'error' => $exception->getMessage(),
@@ -281,18 +330,5 @@ class MigrateOdooShJob implements ShouldQueue
         }
 
         throw new RuntimeException(__('Odoo did not start on the target environment.'));
-    }
-
-    private function upload($server, string $local, string $remote): void
-    {
-        // ponytail: base64 over SSH; ceiling ~30MB decoded. Large dumps need SFTP/rsync later.
-        $data = base64_encode((string) file_get_contents($local));
-        if (strlen($data) > 40_000_000) {
-            throw new RuntimeException(__('Migration files are too large for this channel. Use a smaller dump or ask the owner to restore on the server.'));
-        }
-
-        instant_remote_process([
-            'printf %s '.escapeshellarg($data).' | base64 -d > '.escapeshellarg($remote),
-        ], $server);
     }
 }

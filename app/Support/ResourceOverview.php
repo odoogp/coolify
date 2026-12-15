@@ -44,6 +44,8 @@ class ResourceOverview
      */
     public static function rows(Project $project): Collection
     {
+        Service::primeStartingState($project->environments->flatMap->services);
+
         return $project->environments->flatMap(function (Environment $environment) use ($project) {
             $applications = $environment->applications->map(fn (Application $application): array => [
                 'kind' => 'application',

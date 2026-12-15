@@ -7,6 +7,7 @@ use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\LocaleStringsController;
 use App\Http\Controllers\OauthController;
 use App\Http\Controllers\OdooEnterController;
+use App\Http\Controllers\OdooMigrationUploadController;
 use App\Http\Controllers\OwnerJupyterController;
 use App\Http\Controllers\PrivateKeyDownloadController;
 use App\Http\Controllers\ProfileAvatarController;
@@ -375,6 +376,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/edit', EnvironmentEdit::class)->name('project.environment.edit')->middleware('can.update.resource');
         Route::get('/odoo-backups', ProjectOdooBackups::class)->name('project.odoo.backups');
         Route::get('/odoo-migrate', ProjectOdooMigrate::class)->name('project.odoo.migrate')->middleware('can.update.resource');
+        Route::post('/odoo-migrate/upload', OdooMigrationUploadController::class)->name('project.odoo.migrate.upload')->middleware(['can.update.resource', 'throttle:600,1']);
         Route::get('/keys', ProjectEnvironmentKeys::class)->name('project.environment.keys');
     });
     Route::prefix('project/{project_uuid}/environment/{environment_uuid}/application/{application_uuid}')->group(function () {

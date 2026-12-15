@@ -174,14 +174,64 @@ class Service extends BaseModel
             ->first(['id', 'properties']);
     }
 
+    /**
+     * Short-lived answer of isStarting(): views read the status many times per request,
+     * and each read used to hit activity_log again.
+     *
+     * @var array{0: float, 1: bool}|null
+     */
+    protected ?array $startingMemo = null;
+
     public function isStarting(): bool
     {
+        if ($this->startingMemo !== null && microtime(true) - $this->startingMemo[0] < 2.0) {
+            return $this->startingMemo[1];
+        }
+
         try {
             $status = data_get($this->latestProcessActivity(), 'properties.status');
-
-            return $status === ProcessStatus::QUEUED->value || $status === ProcessStatus::IN_PROGRESS->value;
+            $starting = $status === ProcessStatus::QUEUED->value || $status === ProcessStatus::IN_PROGRESS->value;
         } catch (\Throwable) {
-            return false;
+            $starting = false;
+        }
+
+        $this->startingMemo = [microtime(true), $starting];
+
+        return $starting;
+    }
+
+    /**
+     * One query for a whole page of services: those with no queued or running process are
+     * marked as not starting, so only the few busy ones look up their latest process.
+     *
+     * @param  iterable<mixed>  $services
+     */
+    public static function primeStartingState(iterable $services): void
+    {
+        $byUuid = collect($services)
+            ->filter(fn ($service): bool => $service instanceof self && filled($service->uuid))
+            ->keyBy('uuid');
+
+        if ($byUuid->isEmpty()) {
+            return;
+        }
+
+        try {
+            $busy = Activity::query()
+                ->whereIn('properties->type_uuid', $byUuid->keys()->all())
+                ->whereIn('properties->status', [ProcessStatus::QUEUED->value, ProcessStatus::IN_PROGRESS->value])
+                ->get(['properties'])
+                ->map(fn (Activity $activity) => data_get($activity, 'properties.type_uuid'))
+                ->unique();
+        } catch (\Throwable) {
+            return;
+        }
+
+        $now = microtime(true);
+        foreach ($byUuid as $uuid => $service) {
+            if (! $busy->contains($uuid)) {
+                $service->startingMemo = [$now, false];
+            }
         }
     }
 

@@ -84,12 +84,6 @@
                     @if ($odooIsOdoo && $odooPanel === 'github')
                         <section class="application-settings-section mb-6">
                             <div class="application-settings-section-body flex flex-col gap-4">
-                                <div>
-                                    <p class="text-sm font-medium">{{ __('GitHub') }}</p>
-                                    <p class="mt-1 text-[13px] text-neutral-500 dark:text-fg-dim">
-                                        {{ __('The environment name and the GitHub branch are stored separately. A push updates the addon folder.') }}
-                                    </p>
-                                </div>
                                 @php
                                     $githubBranch = (string) ($environment->odooBranch?->git_branch ?? '');
                                     $linkedRepository = \App\Support\OdooGit::environmentGitRepository($environment);
@@ -98,51 +92,165 @@
                                         ? \App\Support\OdooGit::repositoryUrl((string) $linkedRepository, $githubBranch)
                                         : '';
                                 @endphp
-                                @if ($odooGithubLinked && ! $odooAccountChanged)
-                                    <div class="flex flex-col gap-3 rounded-xl border border-neutral-200 bg-neutral-50/80 p-4 dark:border-white/[0.08] dark:bg-white/[0.025]">
-                                        <div>
-                                            <p class="auth-plan-kicker mb-1">{{ __('Repository') }}</p>
-                                            <p class="font-mono text-[13px]">{{ $linkedRepository }}</p>
-                                        </div>
-                                        <p class="text-[13px]">{{ __('Environment :name.', ['name' => $environment->name]) }}</p>
-                                        <p class="text-[13px]">{{ __('GitHub branch :branch.', ['branch' => $githubBranch]) }}</p>
-                                        <p class="text-[12px] text-neutral-500 dark:text-fg-dim">
-                                            {{ __('This environment is linked. Repository and branch stay as set at association.') }}
+                                @unless ($odooGithubLinked && ! $odooAccountChanged)
+                                    <div>
+                                        <p class="text-sm font-medium">{{ __('GitHub') }}</p>
+                                        <p class="mt-1 text-[13px] text-neutral-500 dark:text-fg-dim">
+                                            {{ __('The environment name and the GitHub branch are stored separately. A push updates the addon folder.') }}
                                         </p>
-                                        @if ($odooGithubUrl !== '')
-                                            <a class="button w-fit" href="{{ $odooGithubUrl }}" target="_blank" rel="noopener noreferrer">
-                                                {{ __('Open on GitHub') }}
-                                            </a>
-                                        @endif
                                     </div>
-                                    <div class="flex flex-col gap-3 rounded-xl border border-neutral-200 bg-neutral-50/80 p-4 dark:border-white/[0.08] dark:bg-white/[0.025]">
-                                        <div>
-                                            <p class="auth-plan-kicker mb-1">{{ __('Collaborators') }}</p>
-                                            <p class="text-[13px] text-neutral-500 dark:text-fg-dim">
-                                                {{ __('Invite a GitHub username to this repository. Removing someone asks for confirmation.') }}
-                                            </p>
-                                        </div>
-                                        <form wire:submit="inviteGithubUser" class="flex max-w-xl flex-col gap-3 sm:flex-row sm:items-end">
+                                @endunless
+                                @if ($odooGithubLinked && ! $odooAccountChanged)
+                                    @php
+                                        $odooBranchRecord = $environment->odooBranch;
+                                        $githubHost = rtrim((string) ($project->odooProfile?->githubApp?->html_url ?: 'https://github.com'), '/');
+                                        $lastSha = (string) ($odooBranchRecord?->last_commit_sha ?? '');
+                                        $branchState = (string) ($odooBranchRecord?->status ?? 'idle');
+                                        [$branchStateLabel, $branchStateClass] = match ($branchState) {
+                                            'updating', 'running', 'pending' => [__('Updating'), 'bg-sky-50 text-sky-700 ring-sky-200 dark:bg-sky-400/10 dark:text-sky-300 dark:ring-sky-400/20'],
+                                            'failed', 'missing', 'unreachable' => [__('Needs a look'), 'bg-red-50 text-red-700 ring-red-200 dark:bg-red-500/10 dark:text-red-300 dark:ring-red-400/20'],
+                                            default => [__('Up to date'), 'bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-400/10 dark:text-emerald-300 dark:ring-emerald-400/20'],
+                                        };
+                                        $projectBranches = $project->environments()
+                                            ->with('odooBranch')
+                                            ->get()
+                                            ->filter(fn ($candidate) => filled($candidate->odooBranch?->git_branch))
+                                            ->map(fn ($candidate) => [
+                                                'name' => (string) $candidate->name,
+                                                'branch' => (string) $candidate->odooBranch->git_branch,
+                                                'repository' => (string) (\App\Support\OdooGit::environmentGitRepository($candidate) ?? ''),
+                                                'sha' => substr((string) $candidate->odooBranch->last_commit_sha, 0, 7),
+                                                'current' => $candidate->id === $environment->id,
+                                            ])
+                                            ->sortByDesc('current')
+                                            ->values();
+                                    @endphp
+                                    {{-- Linked: what this environment follows, then the project's branches, then people. --}}
+                                    <div class="gc-github-card rounded-xl border border-neutral-200 bg-white dark:border-white/[0.08] dark:bg-white/[0.025]" data-github-linked>
+                                        <div class="flex flex-wrap items-start gap-4 p-5">
+                                            <span class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-neutral-900 text-white dark:bg-white dark:text-neutral-900">
+                                                <x-reicon name="sources" class="size-5" />
+                                            </span>
                                             <div class="min-w-0 flex-1">
-                                                <x-forms.input canGate="update" :canResource="$service" id="githubLogin" label="{{ __('GitHub username') }}"
-                                                    placeholder="ronaldleongg" />
+                                                <div class="flex flex-wrap items-center gap-2">
+                                                    <a href="{{ $odooGithubUrl ?: '#' }}" target="_blank" rel="noopener noreferrer"
+                                                        class="truncate text-[17px] font-semibold text-black hover:underline dark:text-fg">{{ $linkedRepository }}</a>
+                                                    <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-[12px] font-medium ring-1 {{ $branchStateClass }}">{{ $branchStateLabel }}</span>
+                                                </div>
+                                                <p class="mt-1 text-[13px] text-neutral-500 dark:text-fg-dim">
+                                                    {{ __('A push to the branch updates the addons of :environment.', ['environment' => $environment->name]) }}
+                                                </p>
                                             </div>
-                                            <x-forms.button type="submit" canGate="update" :canResource="$service" isHighlighted>
-                                                {{ __('Invite') }}
-                                            </x-forms.button>
-                                        </form>
-                                        <ul class="max-w-xl divide-y divide-neutral-200 dark:divide-white/10">
+                                            <div class="flex shrink-0 flex-wrap gap-2">
+                                                @if ($odooGithubUrl !== '')
+                                                    <a class="button" href="{{ $odooGithubUrl }}" target="_blank" rel="noopener noreferrer">
+                                                        {{ __('Open on GitHub') }}
+                                                    </a>
+                                                @endif
+                                                <x-forms.button type="button" wire:click="changeOdooGithubAccount" canGate="update" :canResource="$service">
+                                                    {{ __('Change account') }}
+                                                </x-forms.button>
+                                            </div>
+                                        </div>
+                                        <dl class="grid grid-cols-1 border-t border-neutral-200 sm:grid-cols-3 dark:border-white/[0.08]">
+                                            <div class="px-5 py-3.5">
+                                                <dt class="text-[12px] text-neutral-500 dark:text-fg-faint">{{ __('Branch in use') }}</dt>
+                                                <dd class="mt-1 inline-flex items-center gap-1.5 rounded-md bg-neutral-100 px-2 py-0.5 font-mono text-[13px] text-black dark:bg-white/[0.06] dark:text-fg">
+                                                    <x-reicon name="sources" class="size-3.5 opacity-60" />{{ $githubBranch }}
+                                                </dd>
+                                            </div>
+                                            <div class="border-t border-neutral-200 px-5 py-3.5 sm:border-t-0 sm:border-l dark:border-white/[0.08]">
+                                                <dt class="text-[12px] text-neutral-500 dark:text-fg-faint">{{ __('Last applied commit') }}</dt>
+                                                <dd class="mt-1 min-w-0 text-[13px] text-black dark:text-fg">
+                                                    @if ($lastSha !== '')
+                                                        <a href="{{ $githubHost.'/'.$linkedRepository.'/commit/'.$lastSha }}" target="_blank" rel="noopener noreferrer"
+                                                            class="font-mono text-blue-600 hover:underline dark:text-sky-300">{{ substr($lastSha, 0, 7) }}</a>
+                                                        <span class="block truncate text-neutral-600 dark:text-fg-dim" title="{{ $odooBranchRecord?->last_commit_message }}">{{ str($odooBranchRecord?->last_commit_message)->limit(60) }}</span>
+                                                        @if ($odooBranchRecord?->last_synced_at)
+                                                            <span class="text-[12px] text-neutral-500 dark:text-fg-faint">{{ $odooBranchRecord->last_commit_author ? $odooBranchRecord->last_commit_author.', ' : '' }}{{ $odooBranchRecord->last_synced_at->diffForHumans() }}</span>
+                                                        @endif
+                                                    @else
+                                                        <span class="text-neutral-500 dark:text-fg-dim">{{ __('No push yet') }}</span>
+                                                    @endif
+                                                </dd>
+                                            </div>
+                                            <div class="border-t border-neutral-200 px-5 py-3.5 sm:border-t-0 sm:border-l dark:border-white/[0.08]">
+                                                <dt class="text-[12px] text-neutral-500 dark:text-fg-faint">{{ __('GitHub account') }}</dt>
+                                                <dd class="mt-1 text-[13px] text-black dark:text-fg">
+                                                    {{ $odooGithubLogin !== '' ? $odooGithubLogin : __('this account') }}
+                                                    <span class="block truncate text-[12px] text-neutral-500 dark:text-fg-faint">{{ __('Linked to :user', ['user' => auth()->user()->email]) }}</span>
+                                                </dd>
+                                            </div>
+                                        </dl>
+                                    </div>
+
+                                    @if ($projectBranches->count() > 1)
+                                        <div class="overflow-hidden rounded-xl border border-neutral-200 bg-white dark:border-white/[0.08] dark:bg-white/[0.025]" data-github-project-branches>
+                                            <div class="flex items-center justify-between gap-3 px-5 py-3.5">
+                                                <p class="text-[15px] font-semibold text-black dark:text-fg">{{ __('Branches in this project') }}</p>
+                                                <p class="text-[12px] text-neutral-500 dark:text-fg-faint">{{ __('Each environment follows its own branch.') }}</p>
+                                            </div>
+                                            <div class="overflow-x-auto">
+                                                <table class="w-full min-w-[32rem] text-left text-[13px]">
+                                                    <thead class="border-y border-neutral-200 bg-neutral-50 text-[12px] text-neutral-500 dark:border-white/[0.08] dark:bg-white/[0.02] dark:text-fg-faint">
+                                                        <tr>
+                                                            <th class="px-5 py-2 font-medium">{{ __('Environment') }}</th>
+                                                            <th class="px-5 py-2 font-medium">{{ __('Branch') }}</th>
+                                                            <th class="px-5 py-2 font-medium">{{ __('Repository') }}</th>
+                                                            <th class="px-5 py-2 font-medium">{{ __('Commit') }}</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody class="divide-y divide-neutral-200 dark:divide-white/[0.06]">
+                                                        @foreach ($projectBranches as $row)
+                                                            <tr @class(['bg-blue-50/60 dark:bg-sky-400/[0.05]' => $row['current']])>
+                                                                <td class="px-5 py-2.5 font-medium text-black dark:text-fg">
+                                                                    {{ $row['name'] }}
+                                                                    @if ($row['current'])
+                                                                        <span class="ml-1.5 text-[12px] font-normal text-blue-600 dark:text-sky-300">{{ __('this one') }}</span>
+                                                                    @endif
+                                                                </td>
+                                                                <td class="px-5 py-2.5 font-mono text-black dark:text-fg">{{ $row['branch'] }}</td>
+                                                                <td class="px-5 py-2.5 text-neutral-600 dark:text-fg-dim">{{ $row['repository'] }}</td>
+                                                                <td class="px-5 py-2.5 font-mono text-neutral-600 dark:text-fg-dim">{{ $row['sha'] ?: '—' }}</td>
+                                                            </tr>
+                                                        @endforeach
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                        </div>
+                                    @endif
+
+                                    <div class="rounded-xl border border-neutral-200 bg-white dark:border-white/[0.08] dark:bg-white/[0.025]" data-github-collaborators>
+                                        <div class="flex flex-wrap items-end justify-between gap-4 px-5 pt-4 pb-3">
+                                            <div>
+                                                <p class="text-[15px] font-semibold text-black dark:text-fg">{{ __('Collaborators') }}</p>
+                                                <p class="mt-0.5 text-[13px] text-neutral-500 dark:text-fg-dim">
+                                                    {{ __('Invite a GitHub username to this repository. Removing someone asks for confirmation.') }}
+                                                </p>
+                                            </div>
+                                            <form wire:submit="inviteGithubUser" class="flex w-full max-w-md items-end gap-2">
+                                                <div class="min-w-0 flex-1">
+                                                    <x-forms.input canGate="update" :canResource="$service" id="githubLogin" label="{{ __('GitHub username') }}"
+                                                        placeholder="ronaldleongg" />
+                                                </div>
+                                                <x-forms.button type="submit" canGate="update" :canResource="$service" isHighlighted>
+                                                    {{ __('Invite') }}
+                                                </x-forms.button>
+                                            </form>
+                                        </div>
+                                        <ul class="divide-y divide-neutral-200 border-t border-neutral-200 dark:divide-white/[0.06] dark:border-white/[0.08]">
                                             @forelse ($odooCollaborators as $collaborator)
-                                                <li class="flex items-center justify-between gap-3 py-2 text-sm" wire:key="github-collaborator-{{ $collaborator['login'] }}">
-                                                    <span class="font-mono">{{ $collaborator['login'] }}</span>
-                                                    <button type="button" class="text-red-500"
+                                                <li class="flex items-center gap-3 px-5 py-2.5 text-[13px]" wire:key="github-collaborator-{{ $collaborator['login'] }}">
+                                                    <span class="flex size-7 shrink-0 items-center justify-center rounded-full bg-neutral-100 text-[12px] font-semibold uppercase text-neutral-600 dark:bg-white/[0.06] dark:text-fg-dim">{{ substr($collaborator['login'], 0, 1) }}</span>
+                                                    <span class="min-w-0 flex-1 truncate font-mono text-black dark:text-fg">{{ $collaborator['login'] }}</span>
+                                                    <button type="button" class="rounded-md px-2 py-1 text-[13px] text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-500/10"
                                                         wire:click="removeGithubUser('{{ $collaborator['login'] }}')"
                                                         wire:confirm="{{ __('Remove :login from this GitHub repository?', ['login' => $collaborator['login']]) }}">
                                                         {{ __('Remove') }}
                                                     </button>
                                                 </li>
                                             @empty
-                                                <li class="py-2 text-sm text-neutral-500 dark:text-fg-dim">{{ __('No collaborators yet.') }}</li>
+                                                <li class="px-5 py-4 text-[13px] text-neutral-500 dark:text-fg-dim">{{ __('No collaborators yet.') }}</li>
                                             @endforelse
                                         </ul>
                                     </div>
@@ -154,7 +262,7 @@
                                         </x-forms.button>
                                     </div>
                                 @else
-                                    <div class="flex flex-wrap items-center justify-between gap-3">
+                                    <div @class(['flex flex-wrap items-center justify-between gap-3', 'hidden' => $odooGithubLinked && ! $odooAccountChanged])>
                                         <p class="text-[13px]">
                                             {{ __('GitHub account :login, linked to :user.', [
                                                 'login' => $odooGithubLogin !== '' ? $odooGithubLogin : __('this account'),

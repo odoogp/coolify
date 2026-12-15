@@ -4240,9 +4240,9 @@ function wireNavigate(): string
         $settings = instanceSettings();
 
         // Return wire:navigate for SPA navigation with prefetching, or empty string if disabled
-        return ($settings->is_wire_navigate_enabled ?? true) ? 'wire:navigate' : '';
+        return ($settings->is_wire_navigate_enabled ?? true) ? 'wire:navigate.hover' : '';
     } catch (Exception $e) {
-        return 'wire:navigate';
+        return 'wire:navigate.hover';
     }
 }
 

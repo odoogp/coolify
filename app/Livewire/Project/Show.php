@@ -666,6 +666,7 @@ class Show extends Component
         }
 
         $this->project->loadMissing('environments.services');
+        Service::primeStartingState($this->project->environments->flatMap->services);
         foreach ($this->project->environments as $environment) {
             foreach ($environment->services as $service) {
                 if (! $service->supportsOdooJupyter()) {
@@ -694,6 +695,7 @@ class Show extends Component
     private function activityMap(): array
     {
         $this->project->loadMissing('environments.services');
+        Service::primeStartingState($this->project->environments->flatMap->services);
         $map = [];
         foreach ($this->project->environments as $environment) {
             foreach ($environment->services as $service) {
