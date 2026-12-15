@@ -93,7 +93,14 @@ class OdooMigration extends BaseModel
     {
         $saved = (array) data_get($this->meta, 'steps', []);
 
-        return collect(self::stepTexts())
+        $texts = self::stepTexts();
+        $texts['modules']['description'] = match (true) {
+            $this->hasAddonsZip() => __('Unpack the modules zip into /mnt/extra-addons.'),
+            filled($this->git_repository) => __('Clone :repository.', ['repository' => $this->git_repository]),
+            default => __('No custom modules for this migration.'),
+        };
+
+        return collect($texts)
             ->map(fn (array $text, string $key): array => [
                 'key' => $key,
                 ...$text,

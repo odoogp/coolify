@@ -2457,6 +2457,12 @@ BASH;
         if (blank($repository) && blank($profile?->github_app_id)) {
             return;
         }
+        // This environment follows no branch (e.g. a migration restored without modules):
+        // nothing to clone, so Odoo starts with the addons it already has.
+        $linkedBranch = trim((string) ($environment?->odooBranch?->git_branch ?? ''));
+        if ($linkedBranch === '' && blank($repository)) {
+            return;
+        }
 
         if (blank($repository) || ! $githubApp instanceof GithubApp) {
             throw new RuntimeException('GitHub is linked incompletely for this project. Open the service GitHub panel and save the branch again.');

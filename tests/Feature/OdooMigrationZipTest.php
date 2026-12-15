@@ -4,13 +4,16 @@ use App\Http\Controllers\OdooMigrationUploadController;
 use App\Jobs\MigrateOdooShJob;
 use App\Livewire\Project\OdooMigrate;
 use App\Models\GetOdooPlan;
+use App\Models\GithubApp;
 use App\Models\InstanceSettings;
 use App\Models\OdooComposeTemplate;
 use App\Models\OdooMigration;
 use App\Models\Project;
+use App\Models\Service;
 use App\Models\Team;
 use App\Models\User;
 use App\Support\GetOdooBackupFrequency;
+use App\Support\OdooGit;
 use App\Support\OdooZipBackup;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -211,6 +214,7 @@ it('shows the restore steps, progress and log while the job runs', function () {
         ->assertSee('data-odoo-migrate-progress', false)
         ->assertSee('wire:poll.2s', false)
         ->assertSee(__('Restore the database'))
+        ->assertSee(__('No custom modules for this migration.'))
         ->assertSee('Replacing the database with dump.sql.')
         ->assertDontSee('data-odoo-backup-zip', false);
 });
@@ -291,4 +295,25 @@ it('asks for a repository when GitHub is chosen and for the zip when zip is chos
         ->assertHasErrors('addonsZip');
 
     Queue::assertNothingPushed();
+});
+
+it('starts Odoo without GitHub when the target environment follows no branch', function () {
+    $githubApp = GithubApp::create([
+        'name' => 'Acme GitHub',
+        'api_url' => 'https://api.github.com',
+        'html_url' => 'https://github.com',
+        'app_id' => 123,
+        'installation_id' => 456,
+        'team_id' => $this->team->id,
+        'is_public' => false,
+    ]);
+    $this->project->odooProfile->update(['git_repository' => null, 'github_app_id' => $githubApp->id]);
+    $staging = $this->project->environments()->create(['name' => 'staging-9']);
+    $staging->odooBranch()?->delete();
+    $service = Service::factory()->create([
+        'environment_id' => $staging->id,
+        'docker_compose_raw' => "services:\n  odoo:\n    image: odoo:18\n  postgresql:\n    image: postgres:16-alpine\n",
+    ]);
+
+    expect(fn () => OdooGit::cloneIntoService($service->fresh()))->not->toThrow(RuntimeException::class);
 });
