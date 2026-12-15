@@ -101,31 +101,31 @@ it('uploads dump, filestore and modules zip then queues the migrate job', functi
     expect($component->get('migrationId'))->toBe($migration->id);
 });
 
-it('offers a brand-new environment and creates it when starting migration', function () {
+it('restores only into the environment the user is in', function () {
     Queue::fake();
     Storage::fake('local');
+    $other = $this->project->environments()->create(['name' => 'odoo-other']);
 
     $component = Livewire::test(OdooMigrate::class, [
         'project_uuid' => $this->project->uuid,
         'environment_uuid' => $this->environment->uuid,
     ])
-        ->assertSee(__('New environment (:name)', ['name' => 'staging-1']))
-        ->set('environmentId', OdooMigrate::NEW_ENVIRONMENT)
+        ->assertSee('data-odoo-migrate-target', false)
+        ->assertDontSee(__('New environment (:name)', ['name' => 'staging-1']))
+        ->assertDontSee('odoo-other')
+        ->set('environmentId', (string) $other->id)
+        ->call('start')
+        ->assertHasErrors('environmentId')
+        ->set('environmentId', (string) $this->environment->id)
         ->set('databaseDump', UploadedFile::fake()->create('db.dump', 100))
         ->set('filestoreArchive', UploadedFile::fake()->create('filestore.tar.gz', 100))
         ->call('uploadFiles')
-        ->assertHasNoErrors()
         ->call('start')
-        ->assertHasNoErrors()
-        ->assertDispatched('success');
+        ->assertHasNoErrors();
 
-    $staging = $this->project->fresh()->environments()->where('name', 'staging-1')->first();
-    $migration = OdooMigration::query()->where('project_id', $this->project->id)->first();
-
-    expect($staging)->not->toBeNull()
-        ->and($migration)->not->toBeNull()
-        ->and((int) $migration->environment_id)->toBe((int) $staging->id)
-        ->and($component->get('environmentId'))->toBe((string) $staging->id);
+    $migration = OdooMigration::query()->where('project_id', $this->project->id)->firstOrFail();
+    expect((int) $migration->environment_id)->toBe((int) $this->environment->id)
+        ->and($this->project->fresh()->environments()->where('name', 'staging-1')->exists())->toBeFalse();
 });
 
 it('lists backup frequency on the plan included items', function () {

@@ -195,3 +195,9 @@ it('renders the service tab row with the active page and the rest under More', f
             'service_uuid' => $service->uuid,
         ]));
 });
+
+it('keeps the active service tab readable on hover in night mode', function () {
+    $source = file_get_contents(resource_path('views/components/service/configuration-sidebar.blade.php'));
+
+    expect(substr_count($source, 'dark:bg-white dark:text-neutral-900 dark:hover:text-neutral-900'))->toBe(2);
+});

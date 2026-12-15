@@ -112,8 +112,12 @@
                             <span class="flex size-7 shrink-0 items-center justify-center rounded-full bg-[#2563EB]/10 text-[13px] font-semibold text-[#2563EB] dark:bg-sky-400/10 dark:text-sky-400">1</span>
                             <div class="min-w-0 flex-1">
                                 <h2 class="text-[15px] font-semibold text-neutral-900 dark:text-fg">{{ __('Where to restore') }}</h2>
-                                <p class="mt-0.5 mb-3 {{ $muted }}">{{ __('If Odoo is missing there, we create and start it first. Restoring over an environment replaces its database and filestore.') }}</p>
-                                <x-forms.listbox id="environmentId" portal label="{{ __('Environment') }}" :options="$environmentChoices" />
+                                <p class="mt-0.5 mb-3 {{ $muted }}">{{ __('The backup goes into the environment you are in. Its database and filestore are replaced.') }}</p>
+                                <div class="flex items-center gap-2.5 rounded-lg border border-neutral-200 bg-neutral-50 px-3.5 py-2.5 dark:border-white/[0.08] dark:bg-white/[0.03]" data-odoo-migrate-target>
+                                    <x-reicon name="layers" class="size-4 text-neutral-500 dark:text-fg-dim" />
+                                    <span class="text-[14px] font-medium text-neutral-900 dark:text-fg">{{ $targetLabel }}</span>
+                                    <span class="text-[12px] text-neutral-500 dark:text-fg-dim">· {{ __('this environment') }}</span>
+                                </div>
                             </div>
                         </div>
                     </div>

@@ -317,3 +317,15 @@ it('starts Odoo without GitHub when the target environment follows no branch', f
 
     expect(fn () => OdooGit::cloneIntoService($service->fresh()))->not->toThrow(RuntimeException::class);
 });
+
+it('waits for the vector extension itself, not only for Odoo to answer', function () {
+    $service = Service::factory()->create(['environment_id' => $this->environment->id]);
+    $command = MigrateOdooShJob::vectorCheckCommand($service);
+    $source = file_get_contents(app_path('Jobs/MigrateOdooShJob.php'));
+
+    expect($command)->toContain('postgresql-'.$service->uuid)
+        ->and($command)->toContain('pg_available_extensions')
+        ->and($command)->toContain('vector-ready')
+        ->and($source)->toContain('$this->waitForVectorExtension($service, $migration);')
+        ->and($source)->not->toContain("\$activity = StartService::run(\$service, pullLatestImages: false);\n        \$this->waitForServiceStart(\$activity, \$service);\n    }\n\n    /**\n     * Poll");
+});

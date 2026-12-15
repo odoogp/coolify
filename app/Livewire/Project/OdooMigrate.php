@@ -3,7 +3,6 @@
 namespace App\Livewire\Project;
 
 use App\Domain\Odoo\OdooAbilities;
-use App\Domain\Odoo\OdooStaging;
 use App\Http\Controllers\OdooMigrationUploadController;
 use App\Jobs\MigrateOdooShJob;
 use App\Models\Environment;
@@ -57,14 +56,13 @@ class OdooMigrate extends Component
 
         $this->environmentId = (string) $this->environment->id;
 
+        // The wizard restores into the environment the user is in; earlier runs elsewhere stay there.
         $latest = OdooMigration::query()
             ->where('project_id', $this->project->id)
+            ->where('environment_id', $this->environment->id)
             ->latest('id')
             ->first();
         $this->migrationId = $latest?->id;
-        if ($latest?->environment_id) {
-            $this->environmentId = (string) $latest->environment_id;
-        }
         $this->modulesSource = match (true) {
             filled($latest?->addons_disk_path) => 'zip',
             filled($latest?->git_repository) => 'github',
@@ -380,33 +378,14 @@ class OdooMigrate extends Component
      */
     private function environmentChoices(): array
     {
-        $choices = $this->project->environments
-            ->filter(fn (Environment $environment): bool => $environment->isProduction() || $environment->isStaging())
-            ->sortBy(fn (Environment $environment): array => [
-                $environment->isProduction() ? 0 : 1,
-                $environment->name,
-            ])
-            ->values()
-            ->map(function (Environment $environment): array {
-                $service = $environment->services->first(fn ($row): bool => $row->supportsOdooJupyter());
-                $label = $environment->name;
-                if ($service === null) {
-                    $label .= ' · '.__('Odoo will be created');
-                }
-
-                return ['value' => (string) $environment->id, 'label' => $label];
-            })
-            ->all();
-
-        if ($this->project->canCreateStagingEnvironment()) {
-            $next = OdooStaging::nextName($this->project);
-            array_unshift($choices, [
-                'value' => self::NEW_ENVIRONMENT,
-                'label' => __('New environment (:name)', ['name' => $next]),
-            ]);
+        // Only the environment the user opened the wizard from: picking another one by mistake overwrites its data.
+        $service = $this->environment->services->first(fn ($row): bool => $row->supportsOdooJupyter());
+        $label = $this->environment->name;
+        if ($service === null) {
+            $label .= ' · '.__('Odoo will be created');
         }
 
-        return $choices;
+        return [['value' => (string) $this->environment->id, 'label' => $label]];
     }
 
     /**

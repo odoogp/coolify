@@ -83,10 +83,14 @@ class MigrateOdooShJob implements ShouldQueue
             $remoteDir = '/tmp/gpsh-migrate-'.$migration->uuid;
 
             OdooGit::whileServerIsFree($server, function () use ($server, $service, $databasePath, $filestorePath, $addonsPath, $remoteDir, $migration, $isZip, &$step): void {
-                if ($isZip && $this->backupNeedsVector($migration, $databasePath)) {
+                $needsVector = $isZip && $this->backupNeedsVector($migration, $databasePath);
+                if ($needsVector) {
                     $this->ensurePgvector($service, $migration);
                 }
                 $this->startOdooIfNeeded($service);
+                if ($needsVector) {
+                    $this->waitForVectorExtension($service, $migration);
+                }
                 $migration->markStep('prepare', 'success', __('Odoo is running.'));
 
                 $step = 'upload';
@@ -306,19 +310,59 @@ class MigrateOdooShJob implements ShouldQueue
     {
         $compose = (string) $service->docker_compose_raw;
         $updated = OdooComposeTemplate::withPgvector($compose);
-        if ($updated === $compose) {
+        if ($updated !== $compose) {
+            $migration->log(__('The backup uses the "vector" extension. Switching the database to the pgvector image.'));
+            $service->docker_compose_raw = $updated;
+            $service->save();
+            $service->parse();
+            $service->refresh();
+        }
+
+        // The compose may already say pgvector while the old container still runs (an earlier try).
+        $server = $service->destination?->server;
+        if ($server !== null && str_ends_with(trim((string) instant_remote_process([self::vectorCheckCommand($service)], $server, false)), 'vector-ready')) {
             return;
         }
 
-        $migration->log(__('The backup uses the "vector" extension. Switching the database to the pgvector image.'));
-        $service->docker_compose_raw = $updated;
-        $service->save();
-        $service->parse();
-        $service->refresh();
-
+        $migration->log(__('Recreating the database container with the pgvector image.'));
         OdooGit::useHttps($service);
-        $activity = StartService::run($service, pullLatestImages: false);
-        $this->waitForServiceStart($activity, $service);
+        StartService::run($service, pullLatestImages: false);
+        // Odoo may answer while the old database container is still up, so wait for the extension itself.
+        $this->waitForVectorExtension($service, $migration);
+    }
+
+    /**
+     * Poll the database container until "vector" is installable (new image pulled and recreated).
+     */
+    private function waitForVectorExtension(Service $service, OdooMigration $migration, int $timeoutSeconds = 1200): void
+    {
+        $server = $service->destination?->server;
+        if ($server === null) {
+            throw new RuntimeException(__('This Odoo service has no server.'));
+        }
+
+        $check = self::vectorCheckCommand($service);
+        $deadline = time() + $timeoutSeconds;
+        do {
+            $answer = trim((string) instant_remote_process([$check], $server, false));
+            if (str_ends_with($answer, 'vector-ready')) {
+                $migration->log(__('The database now has the "vector" extension.'));
+
+                return;
+            }
+            sleep(5);
+        } while (time() < $deadline);
+
+        throw new RuntimeException(__('The database did not switch to the pgvector image in time. Restart the instance and try the restore again.'));
+    }
+
+    public static function vectorCheckCommand(Service $service): string
+    {
+        $pg = escapeshellarg('postgresql-'.$service->uuid);
+
+        return 'docker exec '.$pg.' sh -c '.escapeshellarg(
+            'pg_isready -U "$POSTGRES_USER" -q && psql -U "$POSTGRES_USER" -d postgres -tAc "SELECT 1 FROM pg_available_extensions WHERE name = \'vector\'" | grep -q 1 && echo vector-ready'
+        ).' 2>/dev/null || true';
     }
 
     private function startOdooIfNeeded(Service $service): void

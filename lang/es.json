@@ -5416,5 +5416,10 @@
     "Upload the modules zip or choose another option.": "Sube el zip de módulos o elige otra opción.",
     "Unpack the modules zip into /mnt/extra-addons.": "Descomprimir el zip de módulos en /mnt/extra-addons.",
     "Clone :repository.": "Clonar :repository.",
-    "No custom modules for this migration.": "Esta migración no instala módulos propios."
+    "No custom modules for this migration.": "Esta migración no instala módulos propios.",
+    "this environment": "este entorno",
+    "The backup goes into the environment you are in. Its database and filestore are replaced.": "El respaldo se restaura en el entorno en el que estás. Se reemplazan su base de datos y su filestore.",
+    "The database now has the \"vector\" extension.": "La base de datos ya tiene la extensión \"vector\".",
+    "The database did not switch to the pgvector image in time. Restart the instance and try the restore again.": "La base de datos no cambió a la imagen de pgvector a tiempo. Reinicia la instancia y vuelve a intentar la restauración.",
+    "Recreating the database container with the pgvector image.": "Recreando el contenedor de la base de datos con la imagen de pgvector."
 }
