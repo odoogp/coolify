@@ -3,6 +3,7 @@
 use App\Domain\Odoo\OdooAbilities;
 use App\Domain\Odoo\OdooMail;
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\LivewireUpdateController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\LocaleStringsController;
 use App\Http\Controllers\OauthController;
@@ -144,7 +145,11 @@ use App\Providers\RouteServiceProvider;
 use App\Services\Cloud\AdditionalCloudCatalog;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use Livewire\Livewire;
 use Symfony\Component\HttpFoundation\File\Exception\FileNotFoundException;
+
+// Same as Livewire's update route, but logs why a request ends in "This page has expired".
+Livewire::setUpdateRoute(fn (): Illuminate\Routing\Route => Route::post('/livewire/update', [LivewireUpdateController::class, 'handleUpdate'])->middleware('web'));
 
 Route::post('/forgot-password', [Controller::class, 'forgot_password'])->name('password.forgot')->middleware('throttle:forgot-password');
 Route::post('/locale', LocaleController::class)->name('locale.update')->middleware('throttle:30,1');

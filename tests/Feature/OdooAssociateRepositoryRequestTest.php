@@ -12,8 +12,10 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Testing\TestResponse;
+use Livewire\Mechanisms\HandleComponents\CorruptComponentPayloadException;
 
 uses(RefreshDatabase::class);
 
@@ -184,4 +186,49 @@ it('loads repositories, picks one and associates it like the browser does', func
     }
 
     Queue::assertPushed(AssociateOdooGithubRepositoryJob::class);
+});
+
+it('logs why livewire answered 419 instead of hiding it', function () {
+    config(['app.debug' => false, 'app.maintenance.driver' => 'file', 'cache.default' => 'array']);
+    Log::spy();
+
+    $page = $this->get(route('project.service.configuration', [
+        'project_uuid' => $this->project->uuid,
+        'environment_uuid' => $this->environment->uuid,
+        'service_uuid' => $this->service->uuid,
+    ]))->assertOk();
+    preg_match_all('/wire:snapshot="([^"]+)"/', $page->getContent(), $all);
+    $snapshot = collect($all[1])->map(fn ($raw) => html_entity_decode($raw))
+        ->first(fn ($raw) => str_contains($raw, 'project.service.configuration'));
+
+    livewireCall($this, $snapshot, 'pickOdooRepository', ['not-a-number'])->assertStatus(419);
+
+    Log::shouldHaveReceived('warning')->withArgs(function (string $message, array $context): bool {
+        return $message === 'Livewire update answered 419'
+            && $context['component'] === 'project.service.configuration'
+            && $context['calls'] === ['pickOdooRepository']
+            && $context['exception'] === TypeError::class
+            && str_contains($context['message'], 'pickOdooRepository');
+    })->once();
+});
+
+it('logs a tampered livewire snapshot before answering 419', function () {
+    config(['app.debug' => false, 'app.maintenance.driver' => 'file', 'cache.default' => 'array']);
+    Log::spy();
+
+    $page = $this->get(route('project.service.configuration', [
+        'project_uuid' => $this->project->uuid,
+        'environment_uuid' => $this->environment->uuid,
+        'service_uuid' => $this->service->uuid,
+    ]))->assertOk();
+    preg_match_all('/wire:snapshot="([^"]+)"/', $page->getContent(), $all);
+    $snapshot = collect($all[1])->map(fn ($raw) => html_entity_decode($raw))
+        ->first(fn ($raw) => str_contains($raw, 'project.service.configuration'));
+    $tampered = json_decode($snapshot, true);
+    $tampered['data']['odooRepositoryQuery'] = 'changed';
+
+    livewireCall($this, json_encode($tampered), '', [], [])->assertStatus(419);
+
+    Log::shouldHaveReceived('warning')->withArgs(fn (string $message, array $context): bool => $message === 'Livewire update answered 419'
+        && $context['exception'] === CorruptComponentPayloadException::class)->once();
 });
