@@ -10,6 +10,7 @@ use App\Jobs\ProcessGithubPullRequestWebhook;
 use App\Models\Application;
 use App\Models\GithubApp;
 use App\Models\PrivateKey;
+use App\Models\Project;
 use App\Models\ServiceGitSync;
 use App\Support\GitSync\GitCommit;
 use App\Support\OdooGit;
@@ -259,7 +260,11 @@ class Github extends Controller
                 // Just pong
                 return response('pong');
             }
-            $github_app = GithubApp::where('app_id', $x_github_hook_installation_target_id)->first();
+            // One registered App may be installed by several members (one row per installation).
+            $github_apps = GithubApp::where('app_id', $x_github_hook_installation_target_id)->orderBy('id')->get();
+            $installationId = (string) data_get($payload, 'installation.id', '');
+            $github_app = $github_apps->first(fn (GithubApp $app): bool => $installationId !== '' && (string) $app->installation_id === $installationId)
+                ?? $github_apps->first();
             if (is_null($github_app)) {
                 return response('Nothing to do. No GitHub App found.');
             }
@@ -574,6 +579,13 @@ class Github extends Controller
         abort_unless(ctype_digit($installation_id), 422, 'Missing GitHub App installation id.');
 
         if ($setup_action === 'update') {
+            // The member picked an account where the platform App is already installed.
+            $claimed = $this->claimInstallationForCurrentMember($installation_id);
+            if ($claimed instanceof GithubApp) {
+                return $this->finishOdooConnect($claimed)
+                    ?? redirect()->route('source.github.show', ['github_app_uuid' => $claimed->uuid]);
+            }
+
             return $this->redirectAfterGithubAppInstallationUpdate($installation_id);
         }
 
@@ -605,15 +617,47 @@ class Github extends Controller
         }
         $github_app->save();
 
-        if (data_get(session('from'), 'odoo') && auth()->id() !== null) {
-            OdooGit::rememberForUser((int) auth()->id(), (int) $github_app->team_id, $github_app);
-            $redirect = OdooGit::resumeLaunchRedirect();
-            if ($redirect !== null) {
-                return $redirect;
-            }
+        return $this->finishOdooConnect($github_app)
+            ?? redirect()->route('source.github.show', ['github_app_uuid' => $github_app->uuid]);
+    }
+
+    private function claimInstallationForCurrentMember(string $installation_id): ?GithubApp
+    {
+        $teamId = currentTeam()?->id;
+        if (auth()->id() === null || $teamId === null || ! data_get(session('from'), 'odoo')) {
+            return null;
         }
 
-        return redirect()->route('source.github.show', ['github_app_uuid' => $github_app->uuid]);
+        return OdooGit::claimInstallation(
+            (int) $teamId,
+            (int) auth()->id(),
+            $installation_id,
+            fn (GithubApp $app, string $id): bool => $this->githubInstallationBelongsToApp($app, $id),
+        );
+    }
+
+    /**
+     * Back from GitHub during an Odoo connect: the account becomes this member's, and on
+     * "Change account" also the project's. Then resume where the member started.
+     */
+    private function finishOdooConnect(GithubApp $github_app): ?RedirectResponse
+    {
+        $from = session('from');
+        if (! data_get($from, 'odoo') || auth()->id() === null) {
+            return null;
+        }
+
+        OdooGit::rememberForUser((int) auth()->id(), (int) $github_app->team_id, $github_app);
+        $projectUuid = (string) data_get($from, 'parameters.project_uuid', '');
+        if (data_get($from, 'switch_account') && $projectUuid !== '') {
+            $project = Project::query()
+                ->where('uuid', $projectUuid)
+                ->where('team_id', $github_app->team_id)
+                ->first();
+            $project?->odooProfile?->update(['github_app_id' => $github_app->id]);
+        }
+
+        return OdooGit::resumeLaunchRedirect();
     }
 
     private function redirectAfterGithubAppInstallationUpdate(string $installation_id): RedirectResponse

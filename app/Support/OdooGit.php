@@ -3024,31 +3024,35 @@ BASH;
 
                 return $installed;
             }
-            // Only this member's own unfinished draft; another member's draft is theirs.
-            $githubApp = GithubApp::query()
-                ->where('team_id', $project->team_id)
-                ->where('user_id', $user->id)
-                ->whereNull('installation_id')
-                ->latest('id')
-                ->first();
-            if ($githubApp instanceof GithubApp) {
-                session(['from' => session('from') + ['source_id' => $githubApp->id]]);
-
-                return $githubApp;
-            }
         }
 
-        // Change account (or first connect with no draft): new App row, then manifest / install.
-        // Clear remembered + profile apps so appForProject does not keep the previous account.
+        // Change account keeps the current connection until GitHub sends the member back
+        // with the new installation (an abandoned GitHub screen must not disconnect the project).
         if ($forceNew) {
-            DB::table('team_user')
-                ->where('user_id', $user->id)
-                ->where('team_id', $project->team_id)
-                ->update(['github_app_id' => null]);
-            $project->loadMissing('odooProfile');
-            if ($project->odooProfile !== null) {
-                $project->odooProfile->update(['github_app_id' => null]);
-            }
+            session(['from' => session('from') + ['switch_account' => true]]);
+        }
+
+        // The platform has one GitHub App; each member only installs it on their own account
+        // (GitHub's "choose account" screen). A new App is registered only when none exists yet.
+        $platformApp = self::platformApp();
+        if ($platformApp instanceof GithubApp) {
+            $githubApp = self::pendingInstallationOf($platformApp, (int) $project->team_id, (int) $user->id);
+            session(['from' => session('from') + ['source_id' => $githubApp->id]]);
+
+            return $githubApp;
+        }
+
+        // Only this member's own unfinished draft; another member's draft is theirs.
+        $githubApp = GithubApp::query()
+            ->where('team_id', $project->team_id)
+            ->where('user_id', $user->id)
+            ->whereNull('installation_id')
+            ->latest('id')
+            ->first();
+        if ($githubApp instanceof GithubApp) {
+            session(['from' => session('from') + ['source_id' => $githubApp->id]]);
+
+            return $githubApp;
         }
 
         $githubApp = GithubApp::create([
@@ -3063,6 +3067,158 @@ BASH;
         session(['from' => session('from') + ['source_id' => $githubApp->id]]);
 
         return $githubApp;
+    }
+
+    /**
+     * The one GitHub App of the platform: registered on GitHub and public, so every member
+     * installs this same App on their own account. Prefers the App named in GitHub settings.
+     * Private Apps can only be installed by the account that created them, so they never qualify.
+     */
+    public static function platformApp(): ?GithubApp
+    {
+        $preferred = self::configuredAppName();
+        $registered = GithubApp::query()
+            ->where('is_public', false)
+            ->whereNotNull('app_id')
+            ->whereNotNull('private_key_id')
+            ->whereNotNull('webhook_secret')
+            ->orderBy('id')
+            ->get()
+            ->unique('app_id')
+            ->sortBy(fn (GithubApp $app): int => Str::kebab((string) $app->name) === $preferred ? 0 : 1)
+            ->values();
+
+        return $registered->first(fn (GithubApp $app): bool => self::isInstallableByAnyAccount($app));
+    }
+
+    /**
+     * GitHub only serves GET /apps/{slug} without credentials for public Apps.
+     */
+    public static function isInstallableByAnyAccount(GithubApp $app): bool
+    {
+        $cacheKey = 'github-app-public:'.$app->app_id;
+        if (Cache::get($cacheKey) === true) {
+            return true;
+        }
+
+        try {
+            $public = Http::accept('application/vnd.github+json')
+                ->timeout(5)
+                ->connectTimeout(3)
+                ->get(rtrim((string) $app->api_url, '/').'/apps/'.rawurlencode(Str::kebab((string) $app->name)))
+                ->successful();
+        } catch (Throwable) {
+            return false;
+        }
+        if ($public) {
+            Cache::put($cacheKey, true, now()->addDay());
+        }
+
+        return $public;
+    }
+
+    /**
+     * A row for this member's installation of the platform App: same App credentials,
+     * its own installation_id once GitHub sends the member back.
+     */
+    public static function pendingInstallationOf(GithubApp $platformApp, int $teamId, int $userId): GithubApp
+    {
+        $pending = GithubApp::query()
+            ->where('team_id', $teamId)
+            ->where('user_id', $userId)
+            ->where('app_id', $platformApp->app_id)
+            ->whereNull('installation_id')
+            ->latest('id')
+            ->first();
+        if ($pending instanceof GithubApp) {
+            return $pending;
+        }
+
+        return GithubApp::create([
+            'team_id' => $teamId,
+            'user_id' => $userId,
+            'name' => $platformApp->name,
+            'organization' => $platformApp->organization,
+            'api_url' => $platformApp->api_url,
+            'html_url' => $platformApp->html_url,
+            'custom_user' => $platformApp->custom_user,
+            'custom_port' => $platformApp->custom_port,
+            'app_id' => $platformApp->app_id,
+            'client_id' => $platformApp->client_id,
+            'client_secret' => $platformApp->client_secret,
+            'webhook_secret' => $platformApp->webhook_secret,
+            'private_key_id' => $platformApp->private_key_id,
+            'contents' => $platformApp->contents,
+            'metadata' => $platformApp->metadata,
+            'pull_requests' => $platformApp->pull_requests,
+            'administration' => $platformApp->administration,
+        ]);
+    }
+
+    /**
+     * GitHub accounts this member connected (or that the owner assigned to them) in a team.
+     *
+     * @return Collection<int, GithubApp>
+     */
+    public static function memberApps(int $teamId, int $userId): Collection
+    {
+        $assigned = (int) DB::table('team_user')
+            ->where('user_id', $userId)
+            ->where('team_id', $teamId)
+            ->value('github_app_id');
+
+        return self::connectedApps($teamId)
+            ->filter(fn (GithubApp $app): bool => (int) $app->user_id === $userId || (int) $app->id === $assigned)
+            ->values();
+    }
+
+    /**
+     * Use one of the member's GitHub accounts for themselves and for this project's repository.
+     */
+    public static function useAccountForProject(Project $project, GithubApp $githubApp, int $userId): void
+    {
+        if (! self::memberApps((int) $project->team_id, $userId)->contains('id', $githubApp->id)) {
+            throw new InvalidArgumentException('Choose one of your connected GitHub accounts.');
+        }
+
+        self::rememberForUser($userId, (int) $project->team_id, $githubApp);
+        $project->loadMissing('odooProfile');
+        $project->odooProfile?->update(['github_app_id' => $githubApp->id]);
+    }
+
+    /**
+     * After GitHub sends the member back, link the installation to the pending row of the
+     * platform App (also when the App was already installed on that account: setup_action=update).
+     */
+    public static function claimInstallation(int $teamId, int $userId, string $installationId, callable $belongsToApp): ?GithubApp
+    {
+        $own = GithubApp::query()
+            ->where('team_id', $teamId)
+            ->where('user_id', $userId)
+            ->where('installation_id', $installationId)
+            ->first();
+        if ($own instanceof GithubApp) {
+            return $own;
+        }
+
+        $pending = GithubApp::query()
+            ->where('team_id', $teamId)
+            ->where('user_id', $userId)
+            ->whereNotNull('app_id')
+            ->whereNotNull('private_key_id')
+            ->whereNull('installation_id')
+            ->latest('id')
+            ->get();
+        foreach ($pending as $app) {
+            if ($belongsToApp($app, $installationId)) {
+                $app->installation_id = $installationId;
+                $app->save();
+
+                return $app;
+            }
+        }
+
+        return null;
     }
 
     /**

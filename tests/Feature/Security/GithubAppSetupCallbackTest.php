@@ -7,6 +7,7 @@ use App\Models\Team;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 
 uses(RefreshDatabase::class);
@@ -424,4 +425,19 @@ it('never moves another member github connection to the installer account', func
     $this->githubApp->refresh();
     expect($this->githubApp->installation_id)->toBe(111111)
         ->and($this->githubApp->user_id)->toBe($owner->id);
+});
+
+it('links an account where the app was already installed to the member pending connection', function () {
+    configureGithubAppCredentials($this->githubApp);
+    $this->githubApp->forceFill(['user_id' => $this->user->id])->save();
+    authenticateGithubSetupCallbackTest($this);
+    session(['from' => ['odoo' => true, 'back' => '', 'parameters' => []]]);
+    fakeGithubInstallationVerification($this->githubApp->app_id);
+
+    $this->get('/webhooks/source/github/install?setup_action=update&installation_id=123456')
+        ->assertRedirect();
+
+    expect($this->githubApp->refresh()->installation_id)->toBe(123456)
+        ->and((int) DB::table('team_user')->where('user_id', $this->user->id)->where('team_id', $this->team->id)->value('github_app_id'))
+        ->toBe($this->githubApp->id);
 });

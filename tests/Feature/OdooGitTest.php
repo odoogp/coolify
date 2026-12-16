@@ -1702,7 +1702,7 @@ it('names a new github app after the product and keeps it on the user', function
         ->value('github_app_id'))->toBe($app->id);
 });
 
-it('starts a new github app when changing account instead of no-oping', function () {
+it('keeps the current github account until github sends the member back when changing account', function () {
     OdooGit::rememberForUser($this->user->id, $this->team->id, $this->githubApp);
     $this->project->odooProfile?->update(['github_app_id' => $this->githubApp->id]);
     $before = GithubApp::query()->where('team_id', $this->team->id)->count();
@@ -1720,12 +1720,14 @@ it('starts a new github app when changing account instead of no-oping', function
         ->and(DB::table('team_user')
             ->where('user_id', $this->user->id)
             ->where('team_id', $this->team->id)
-            ->value('github_app_id'))->toBeNull()
-        ->and($this->project->odooProfile?->github_app_id)->toBeNull();
+            ->value('github_app_id'))->toBe($this->githubApp->id)
+        ->and($this->project->odooProfile?->github_app_id)->toBe($this->githubApp->id)
+        ->and(session('from.switch_account'))->toBeTrue();
 
     $source = file_get_contents(app_path('Livewire/Project/Service/Configuration.php'));
     expect($source)
         ->toContain('function changeOdooGithubAccount')
+        ->toContain('function connectAnotherGithubAccount')
         ->toContain('forceNew: true');
     expect(file_get_contents(resource_path('views/livewire/project/service/configuration.blade.php')))
         ->toContain('wire:click="changeOdooGithubAccount"');
@@ -3271,4 +3273,147 @@ it('never hands a member another member github account and starts their own inst
         ->and($app->is($legacyClaimed))->toBeFalse()
         ->and($app->is($othersDraft))->toBeFalse()
         ->and((int) $app->user_id)->toBe($this->user->id);
+});
+
+it('changes account by installing the shared github app on the member account', function () {
+    $keyId = DB::table('private_keys')->insertGetId([
+        'uuid' => (string) str()->uuid(),
+        'name' => 'odoo-github',
+        'private_key' => 'test-key',
+        'is_git_related' => true,
+        'team_id' => $this->team->id,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+    $secondOwner = User::factory()->create();
+    $secondOwner->teams()->attach($this->team, ['role' => 'owner']);
+    $this->githubApp->update(['name' => 'acme-github', 'private_key_id' => $keyId, 'webhook_secret' => 'hook', 'client_id' => 'cid', 'user_id' => $secondOwner->id]);
+    Http::fake(['https://api.github.com/apps/*' => Http::response(['slug' => 'acme-github'])]);
+    $before = GithubApp::query()->count();
+    OdooGit::rememberForUser($this->user->id, $this->team->id, $this->githubApp);
+
+    $app = OdooGit::beginConnect($this->project, forceNew: true);
+
+    expect((int) $app->app_id)->toBe((int) $this->githubApp->app_id)
+        ->and($app->is($this->githubApp))->toBeFalse()
+        ->and($app->installation_id)->toBeNull()
+        ->and((int) $app->user_id)->toBe($this->user->id)
+        ->and((int) $app->private_key_id)->toBe($keyId)
+        ->and($app->webhook_secret)->toBe('hook')
+        ->and(getInstallationPath($app))->toStartWith('https://github.com/apps/acme-github/installations/new')
+        ->and(OdooGit::beginConnect($this->project, forceNew: true)->is($app))->toBeTrue()
+        ->and(GithubApp::query()->count())->toBe($before + 1)
+        ->and($this->githubApp->fresh()->installation_id)->toBe(456);
+});
+
+it('registers a new github app when the existing one is private to another account', function () {
+    $keyId = DB::table('private_keys')->insertGetId([
+        'uuid' => (string) str()->uuid(),
+        'name' => 'odoo-github',
+        'private_key' => 'test-key',
+        'is_git_related' => true,
+        'team_id' => $this->team->id,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+    $this->githubApp->update(['private_key_id' => $keyId, 'webhook_secret' => 'hook']);
+    Http::fake(['https://api.github.com/apps/*' => Http::response(['message' => 'Not Found'], 404)]);
+
+    $app = OdooGit::beginConnect($this->project, forceNew: true);
+
+    expect($app->app_id)->toBeNull()
+        ->and((int) $app->user_id)->toBe($this->user->id);
+});
+
+it('routes a github webhook to the row of the installation that sent it', function () {
+    $this->githubApp->update(['webhook_secret' => null]);
+    GithubApp::create([
+        'name' => 'Acme GitHub',
+        'api_url' => 'https://api.github.com',
+        'html_url' => 'https://github.com',
+        'app_id' => $this->githubApp->app_id,
+        'installation_id' => 999,
+        'webhook_secret' => 'member-hook',
+        'team_id' => $this->team->id,
+        'is_public' => false,
+    ]);
+
+    $payload = json_encode([
+        'ref' => 'refs/heads/main',
+        'repository' => ['id' => 4242],
+        'installation' => ['id' => 999],
+        'commits' => [],
+    ]);
+    $response = $this->call('POST', '/webhooks/source/github/events', [], [], [], [
+        'HTTP_X-GitHub-Event' => 'push',
+        'HTTP_X-GitHub-Hook-Installation-Target-Id' => (string) $this->githubApp->app_id,
+        'HTTP_X-Hub-Signature-256' => 'sha256='.hash_hmac('sha256', $payload, 'member-hook'),
+        'CONTENT_TYPE' => 'application/json',
+    ], $payload);
+
+    $response->assertOk();
+    expect($response->getContent())->not->toContain('Invalid signature');
+});
+
+it('installs the one platform github app for a member of another team', function () {
+    $keyId = DB::table('private_keys')->insertGetId([
+        'uuid' => (string) str()->uuid(),
+        'name' => 'platform-github',
+        'private_key' => 'test-key',
+        'is_git_related' => true,
+        'team_id' => $this->team->id,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+    $this->githubApp->update(['name' => 'acme-github', 'private_key_id' => $keyId, 'webhook_secret' => 'hook']);
+    Http::fake(['https://api.github.com/apps/*' => Http::response(['slug' => 'acme-github'])]);
+    $client = User::factory()->create();
+    $clientTeam = Team::factory()->create();
+    $client->teams()->attach($clientTeam, ['role' => 'owner']);
+    $this->actingAs($client);
+    session(['currentTeam' => $clientTeam]);
+    $project = Project::factory()->create(['team_id' => $clientTeam->id]);
+    $project->enableOdoo('20');
+
+    $app = OdooGit::beginConnect($project);
+
+    expect((int) $app->team_id)->toBe((int) $clientTeam->id)
+        ->and((int) $app->app_id)->toBe((int) $this->githubApp->app_id)
+        ->and((int) $app->user_id)->toBe($client->id)
+        ->and($app->installation_id)->toBeNull()
+        ->and(GithubApp::query()->where('app_id', $this->githubApp->app_id)->whereNull('installation_id')->count())->toBe(1);
+});
+
+it('lets a member pick one of their own github accounts for a project but not someone else', function () {
+    $keyId = DB::table('private_keys')->insertGetId([
+        'uuid' => (string) str()->uuid(),
+        'name' => 'odoo-github',
+        'private_key' => 'test-key',
+        'is_git_related' => true,
+        'team_id' => $this->team->id,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+    $secondOwner = User::factory()->create();
+    $secondOwner->teams()->attach($this->team, ['role' => 'owner']);
+    $this->githubApp->update(['private_key_id' => $keyId, 'user_id' => $secondOwner->id]);
+    $mine = GithubApp::create([
+        'name' => 'Mine',
+        'api_url' => 'https://api.github.com',
+        'html_url' => 'https://github.com',
+        'app_id' => 123,
+        'installation_id' => 777,
+        'private_key_id' => $keyId,
+        'team_id' => $this->team->id,
+        'user_id' => $this->user->id,
+        'is_public' => false,
+    ]);
+
+    expect(OdooGit::memberApps($this->team->id, $this->user->id)->pluck('id')->all())->toBe([$mine->id])
+        ->and(fn () => OdooGit::useAccountForProject($this->project, $this->githubApp, $this->user->id))->toThrow(InvalidArgumentException::class);
+
+    OdooGit::useAccountForProject($this->project, $mine, $this->user->id);
+
+    expect((int) $this->project->odooProfile->fresh()->github_app_id)->toBe($mine->id)
+        ->and(OdooGit::userApp($this->team->id, $this->user->id)?->is($mine))->toBeTrue();
 });

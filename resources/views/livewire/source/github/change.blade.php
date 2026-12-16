@@ -339,8 +339,7 @@
                                 <x-reicon name="settings" class="size-5" />
                             </div>
                             <p class="mt-4 max-w-md text-[12px] leading-5 text-neutral-500 dark:text-fg-dim">
-                                {{ __('Use this path when the automated GitHub manifest flow is unavailable or you need') }}
-                                complete control over the App configuration.
+                                {{ __('Use this path when the automated GitHub manifest flow is unavailable or you need complete control over the App configuration.') }}
                             </p>
                             <button type="button" class="button mt-auto w-fit"
                                 wire:click.prevent="createGithubAppManually">
@@ -414,7 +413,9 @@
                     },
                     redirect_url: `${webhookBaseUrl}/source/github/redirect`,
                     callback_urls: [`${baseUrl}/login/github/app`],
-                    public: false,
+                    // GetCloud apps are installable on any account, so each team member
+                    // connects their own GitHub with the same App.
+                    public: forOdooProject,
                     request_oauth_on_install: false,
                     setup_url: `${webhookBaseUrl}/source/github/install`,
                     setup_on_update: true,

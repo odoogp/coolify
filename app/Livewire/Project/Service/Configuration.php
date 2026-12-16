@@ -52,6 +52,13 @@ class Configuration extends Component
 
     public ?int $odooGithubAppId = null;
 
+    public bool $choosingGithubAccount = false;
+
+    /** @var list<array{id: int, label: string}> */
+    public array $myGithubAccounts = [];
+
+    public string $odooGithubOwnerEmail = '';
+
     public array $odooGithubApps = [];
 
     public array $odooRepositories = [];
@@ -327,10 +334,54 @@ class Configuration extends Component
     }
 
     /**
-     * Start a new GitHub App for another account. Reusing beginConnect without forceNew
-     * returns the already-installed app and the button appeared to do nothing.
+     * Change account: pick one of the member's connected GitHub accounts. GitHub opens only
+     * when the member has none, or asks to connect another account.
      */
     public function changeOdooGithubAccount(): mixed
+    {
+        try {
+            $this->authorize('update', $this->service);
+            $accounts = OdooGit::memberApps((int) $this->project->team_id, (int) auth()->id());
+            if ($accounts->isEmpty()) {
+                return $this->connectAnotherGithubAccount();
+            }
+
+            $this->myGithubAccounts = $accounts
+                ->map(fn (GithubApp $app): array => ['id' => $app->id, 'label' => OdooGit::githubAppLabel($app)])
+                ->all();
+            $this->choosingGithubAccount = true;
+
+            return null;
+        } catch (\Throwable $e) {
+            return handleError($e, $this);
+        }
+    }
+
+    public function useOdooGithubAccount(int $githubAppId): void
+    {
+        try {
+            $this->authorize('update', $this->service);
+            $app = OdooGit::memberApps((int) $this->project->team_id, (int) auth()->id())->firstWhere('id', $githubAppId);
+            if (! $app instanceof GithubApp) {
+                throw new InvalidArgumentException('Choose one of your connected GitHub accounts.');
+            }
+
+            OdooGit::useAccountForProject($this->project, $app, (int) auth()->id());
+            $this->choosingGithubAccount = false;
+            $this->project->unsetRelation('odooProfile');
+            $this->syncOdooGithub();
+            $this->dispatch('success', __('GitHub account changed.'));
+        } catch (InvalidArgumentException $exception) {
+            $this->dispatch('error', __($exception->getMessage()));
+        } catch (\Throwable $e) {
+            handleError($e, $this);
+        }
+    }
+
+    /**
+     * Install the platform GitHub App on another account. No new App is registered.
+     */
+    public function connectAnotherGithubAccount(): mixed
     {
         try {
             $this->authorize('update', $this->service);
@@ -345,9 +396,10 @@ class Configuration extends Component
                 ],
                 forceNew: true,
             );
-            $this->odooGithubConnected = false;
-            $this->odooGithubAppId = null;
-            $this->odooNeedsGithub = true;
+
+            if (filled($githubApp->app_id)) {
+                return redirect()->away(getInstallationPath($githubApp));
+            }
 
             return redirect()->route('source.github.show', ['github_app_uuid' => $githubApp->uuid]);
         } catch (\Throwable $e) {
@@ -845,9 +897,11 @@ class Configuration extends Component
                 // Keep the GitHub panel usable if GitHub is briefly unreachable.
             }
         }
-        if ($app instanceof GithubApp && auth()->id() !== null) {
+        // The project's account is only remembered as this member's own when they connected it.
+        if ($app instanceof GithubApp && auth()->id() !== null && (int) $app->user_id === (int) auth()->id()) {
             OdooGit::rememberForUser((int) auth()->id(), (int) $this->project->team_id, $app);
         }
+        $this->odooGithubOwnerEmail = (string) ($app?->user?->email ?? '');
         $profile = $this->project->odooProfile;
         $profileApp = (int) ($profile?->github_app_id ?? 0);
         // First successful connect: remember the app on the project (do not overwrite a deliberate Change account).
