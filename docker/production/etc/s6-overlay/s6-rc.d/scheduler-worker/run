@@ -8,4 +8,4 @@ if grep -qE '^SCHEDULER_ENABLED=false' .env 2>/dev/null; then
 fi
 
 echo "   INFO  Scheduler is enabled, starting..."
-exec php artisan schedule:work
+exec s6-setuidgid www-data php artisan schedule:work

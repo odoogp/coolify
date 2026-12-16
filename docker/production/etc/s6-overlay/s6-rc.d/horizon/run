@@ -8,4 +8,4 @@ if grep -qE '^HORIZON_ENABLED=false' .env 2>/dev/null; then
 fi
 
 echo "   INFO  Horizon is enabled, starting..."
-exec php artisan horizon
+exec s6-setuidgid www-data php artisan horizon

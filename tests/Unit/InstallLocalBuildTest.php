@@ -420,3 +420,21 @@ it('parses the install scripts as bash', function () {
             ->and($exit)->toBe(0);
     }
 });
+
+it('runs the artisan services as www-data so their logs stay writable by php-fpm', function (string $service, string $command) {
+    $run = file_get_contents(dirname(__DIR__, 2)."/docker/production/etc/s6-overlay/s6-rc.d/{$service}/run");
+
+    expect($run)
+        ->toContain("exec s6-setuidgid www-data php artisan {$command}")
+        ->not->toContain("exec php artisan {$command}");
+})->with([
+    ['horizon', 'horizon'],
+    ['scheduler-worker', 'schedule:work'],
+    ['nightwatch-agent', 'nightwatch:agent'],
+]);
+
+it('hands storage back to www-data when the container starts', function () {
+    $script = (string) @file_get_contents(dirname(__DIR__, 2).'/docker/production/entrypoint.d/60-storage-owner.sh');
+
+    expect($script)->toContain('chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache');
+});
