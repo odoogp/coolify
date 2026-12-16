@@ -109,6 +109,8 @@ class ConfigurationChecker extends Component
         }
 
         $this->isConfigurationChanged = $this->resource->isConfigurationChanged();
-        $this->configurationDiff = [];
+        $this->configurationDiff = $this->resource instanceof Service && $this->isConfigurationChanged
+            ? $this->resource->pendingConfigurationChanges()
+            : [];
     }
 }

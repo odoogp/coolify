@@ -61,6 +61,7 @@ class Service extends BaseModel
         'jupyter_enabled',
         'service_type',
         'config_hash',
+        'config_snapshot',
         'compose_parsing_version',
         'is_container_label_escape_enabled',
         'environment_id',
@@ -75,6 +76,7 @@ class Service extends BaseModel
     {
         return array_merge(parent::casts(), [
             'jupyter_enabled' => 'boolean',
+            'config_snapshot' => 'array',
         ]);
     }
 
@@ -87,6 +89,7 @@ class Service extends BaseModel
     protected $hidden = [
         'docker_compose',
         'docker_compose_raw',
+        'config_snapshot',
     ];
 
     protected static function booted()
@@ -122,26 +125,99 @@ class Service extends BaseModel
         $newConfigHash .= json_encode($this->environment_variables()->get('value')->makeVisible('value')->sort());
         $newConfigHash = md5($newConfigHash);
         $oldConfigHash = data_get($this, 'config_hash');
-        if ($oldConfigHash === null) {
-            if ($save) {
-                $this->config_hash = $newConfigHash;
-                $this->save();
-
-                return false;
-            }
-
-            return true;
-        }
         if ($oldConfigHash === $newConfigHash) {
             return false;
-        } else {
-            if ($save) {
-                $this->config_hash = $newConfigHash;
-                $this->save();
-            }
-
-            return true;
         }
+        if ($save) {
+            $this->config_hash = $newConfigHash;
+            $this->config_snapshot = $this->configurationSnapshot();
+            $this->save();
+        }
+
+        // First save (no hash yet) is the baseline, not a change.
+        return ! ($save && $oldConfigHash === null);
+    }
+
+    /**
+     * What a deploy applies, comparable later. Env values are stored as hashes only.
+     *
+     * @return array{domains: array<string, string>, images: array<string, string>, noindex_domains: array<string, string>, storages: array<string, string>, environment: array<string, string>}
+     */
+    public function configurationSnapshot(): array
+    {
+        $applications = $this->applications()->get();
+        $databases = $this->databases()->get();
+        $label = fn ($resource): string => (string) ($resource->human_name ?: $resource->name);
+
+        $storages = [];
+        foreach ($applications->merge($databases) as $resource) {
+            foreach ($resource->persistentStorages as $storage) {
+                $storages[$label($resource).': '.($storage->mount_path ?: $storage->name)] = (string) $storage->updated_at;
+            }
+        }
+
+        return [
+            'domains' => $applications->mapWithKeys(fn ($application): array => [$label($application) => (string) $application->fqdn])->all(),
+            'images' => $applications->merge($databases)->mapWithKeys(fn ($resource): array => [$label($resource) => (string) $resource->image])->all(),
+            'noindex_domains' => $applications->mapWithKeys(fn ($application): array => [
+                $label($application) => collect($application->noindex_domains ?? [])->flatten()->filter()->sort()->implode(','),
+            ])->all(),
+            'storages' => $storages,
+            'environment' => $this->environment_variables()->get()
+                ->mapWithKeys(fn (EnvironmentVariable $variable): array => [$variable->key => md5((string) $variable->makeVisible('value')->value)])
+                ->all(),
+        ];
+    }
+
+    /**
+     * What changed since the last deploy, for the "Changes pending" warning.
+     * Never includes environment variable values.
+     *
+     * @return array{never_deployed: bool, changes: list<string>}
+     */
+    public function pendingConfigurationChanges(): array
+    {
+        if (blank($this->config_hash)) {
+            return ['never_deployed' => true, 'changes' => []];
+        }
+        $before = $this->config_snapshot;
+        if (! is_array($before) || ! $this->isConfigurationChanged()) {
+            return ['never_deployed' => false, 'changes' => []];
+        }
+
+        $now = $this->configurationSnapshot();
+        $changes = [];
+        foreach (['domains' => 'Domain of :name: :old → :new', 'images' => 'Image of :name: :old → :new'] as $section => $message) {
+            foreach ($now[$section] as $name => $value) {
+                $old = (string) ($before[$section][$name] ?? '');
+                if ($old !== $value) {
+                    $changes[] = __($message, ['name' => $name, 'old' => $old !== '' ? $old : '-', 'new' => $value !== '' ? $value : '-']);
+                }
+            }
+        }
+        foreach ($now['noindex_domains'] as $name => $value) {
+            if ((string) ($before['noindex_domains'][$name] ?? '') !== $value) {
+                $changes[] = __('Hidden from search engines changed on :name', ['name' => $name]);
+            }
+        }
+        foreach (array_unique([...array_keys($before['storages'] ?? []), ...array_keys($now['storages'])]) as $storage) {
+            if (($before['storages'][$storage] ?? null) !== ($now['storages'][$storage] ?? null)) {
+                $changes[] = __('Storage changed: :name', ['name' => $storage]);
+            }
+        }
+        $beforeEnvironment = $before['environment'] ?? [];
+        foreach ($now['environment'] as $key => $hash) {
+            if (! array_key_exists($key, $beforeEnvironment)) {
+                $changes[] = __('Environment variable added: :key', ['key' => $key]);
+            } elseif ($beforeEnvironment[$key] !== $hash) {
+                $changes[] = __('Environment variable changed: :key', ['key' => $key]);
+            }
+        }
+        foreach (array_diff_key($beforeEnvironment, $now['environment']) as $key => $hash) {
+            $changes[] = __('Environment variable removed: :key', ['key' => $key]);
+        }
+
+        return ['never_deployed' => false, 'changes' => $changes];
     }
 
     protected function serverStatus(): Attribute

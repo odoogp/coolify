@@ -5439,5 +5439,13 @@
     "The safety backup of the current database failed, so nothing was replaced: :error": "Falló la copia de seguridad de la base actual, así que no se reemplazó nada: :error",
     "No branches": "Sin ramas",
     ":repository has no branches yet (empty repository).": ":repository todavía no tiene ramas (repositorio vacío).",
-    "Create the branch with a README": "Crear rama con un README"
+    "Create the branch with a README": "Crear rama con un README",
+    "This service has not been deployed yet. Deploy to apply its configuration.": "Este servicio todavía no se ha desplegado. Despliégalo para aplicar su configuración.",
+    "Domain of :name: :old → :new": "Dominio de :name: :old → :new",
+    "Image of :name: :old → :new": "Imagen de :name: :old → :new",
+    "Hidden from search engines changed on :name": "Cambió la ocultación a buscadores en :name",
+    "Storage changed: :name": "Almacenamiento cambiado: :name",
+    "Environment variable added: :key": "Variable de entorno añadida: :key",
+    "Environment variable changed: :key": "Variable de entorno cambiada: :key",
+    "Environment variable removed: :key": "Variable de entorno eliminada: :key"
 }

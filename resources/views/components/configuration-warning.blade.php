@@ -21,7 +21,11 @@
                     {{ __('The latest configuration has not been applied') }}
                 </p>
                 <p class="mt-0.5 text-[11px] leading-4 text-neutral-600 dark:text-fg-dim">
-                    @if (data_get($diff, 'count'))
+                    @if (data_get($diff, 'never_deployed'))
+                        {{ __('This service has not been deployed yet. Deploy to apply its configuration.') }}
+                    @elseif (filled(data_get($diff, 'changes')) && ! data_get($diff, 'count'))
+                        {{ __('Redeploy to apply.') }}
+                    @elseif (data_get($diff, 'count'))
                         {{ data_get($diff, 'count') }}
                         {{ data_get($diff, 'count') === 1 ? 'change' : 'changes' }} unapplied.
                         {{ data_get($diff, 'requires_build') ? __('Rebuild required.') : __('Redeploy to apply.') }}
@@ -35,6 +39,13 @@
                         {{ __('Redeploy to apply.') }}
                     @endif
                 </p>
+                @if (filled(data_get($diff, 'changes')) && ! data_get($diff, 'count'))
+                    <ul class="mt-2 max-h-48 list-disc space-y-0.5 overflow-y-auto pl-4 text-[11px] leading-4 text-neutral-700 dark:text-fg">
+                        @foreach (data_get($diff, 'changes') as $change)
+                            <li class="break-all">{{ $change }}</li>
+                        @endforeach
+                    </ul>
+                @endif
             </div>
         </div>
     </div>
