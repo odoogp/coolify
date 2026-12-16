@@ -522,6 +522,31 @@ class Configuration extends Component
         }
     }
 
+    /**
+     * An empty repository has no branch to associate: commit a README (and a branch for
+     * this environment when it is not production), then reload the branches.
+     */
+    public function initializeOdooRepository(): void
+    {
+        try {
+            $this->authorize('update', $this->service);
+            $fullName = trim($this->odooRepositoryFullName);
+            if ($fullName === '' || $this->odooGithubBranches !== []) {
+                return;
+            }
+            OdooGit::initializeEmptyRepository(
+                $this->odooGithubApp(),
+                $fullName,
+                $this->environment->isProduction() ? null : $this->environment->name,
+            );
+            $this->updatedOdooRepositoryId();
+        } catch (InvalidArgumentException|RuntimeException $exception) {
+            $this->dispatch('error', __($exception->getMessage()));
+        } catch (\Throwable $e) {
+            handleError($e, $this);
+        }
+    }
+
     public function updatedOdooPanel(string $value): void
     {
         if (
@@ -1007,7 +1032,9 @@ class Configuration extends Component
     private function preferAvailableOdooBranch(string $preferred, string $default, array $branches): string
     {
         $taken = $this->takenOdooGithubBranches();
-        foreach ([$preferred, $default, ...$branches] as $candidate) {
+        // A staging environment tracks the branch named after it (as on repository creation).
+        $environmentBranch = $this->environment->isProduction() ? '' : (string) $this->environment->name;
+        foreach ([$preferred, $environmentBranch, $default, ...$branches] as $candidate) {
             $candidate = trim((string) $candidate);
             if ($candidate === '' || ! in_array($candidate, $branches, true)) {
                 continue;

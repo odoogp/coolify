@@ -2418,6 +2418,39 @@ BASH;
         ]);
     }
 
+    /**
+     * First commit on an empty repository (no branches yet): a README on the default branch,
+     * plus a branch named after a non-production environment so it can be associated.
+     */
+    public static function initializeEmptyRepository(GithubApp $githubApp, string $fullName, ?string $environmentBranch = null): void
+    {
+        [$owner, $name] = self::splitRepository($fullName);
+        $repo = rawurlencode($owner).'/'.rawurlencode($name);
+
+        $created = githubApi($githubApp, "/repos/{$repo}/contents/README.md", 'put', [
+            'message' => 'Initial commit',
+            'content' => base64_encode("# {$name}\n"),
+        ]);
+        $sha = (string) data_get($created, 'data.commit.sha');
+        if ($sha === '') {
+            throw new RuntimeException('GitHub did not return a commit to start the branch.');
+        }
+
+        $environmentBranch = trim((string) $environmentBranch);
+        if ($environmentBranch === '') {
+            return;
+        }
+        $check = Validator::make(['branch' => $environmentBranch], ['branch' => ['required', 'string', new ValidGitBranch]]);
+        if ($check->fails() || $environmentBranch === self::defaultBranch($githubApp, $owner, $name)) {
+            return;
+        }
+
+        githubApi($githubApp, "/repos/{$repo}/git/refs", 'post', [
+            'ref' => 'refs/heads/'.$environmentBranch,
+            'sha' => $sha,
+        ]);
+    }
+
     public static function cloneBranch(GithubApp $githubApp, string $fullName, string $fromBranch, string $toBranch): void
     {
         if ($fromBranch === $toBranch) {

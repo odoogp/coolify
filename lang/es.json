@@ -5438,5 +5438,6 @@
     "The current database could not be checked, so nothing was replaced. Start the environment and try again.": "No se pudo revisar la base actual, así que no se reemplazó nada. Inicia el entorno y vuelve a intentarlo.",
     "The safety backup of the current database failed, so nothing was replaced: :error": "Falló la copia de seguridad de la base actual, así que no se reemplazó nada: :error",
     "No branches": "Sin ramas",
-    ":repository has no branches yet (empty repository). Push a first commit on GitHub, then press refresh.": ":repository todavía no tiene ramas (repositorio vacío). Sube un primer commit en GitHub y pulsa actualizar."
+    ":repository has no branches yet (empty repository).": ":repository todavía no tiene ramas (repositorio vacío).",
+    "Create the branch with a README": "Crear rama con un README"
 }

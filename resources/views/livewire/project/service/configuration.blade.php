@@ -411,9 +411,16 @@
                                                 </button>
                                             </div>
                                             @if (filled($odooRepositoryFullName) && $odooGithubBranches === [])
-                                                <p class="text-[12px] text-amber-700 dark:text-amber-300">
-                                                    {{ __(':repository has no branches yet (empty repository). Push a first commit on GitHub, then press refresh.', ['repository' => $odooRepositoryFullName]) }}
-                                                </p>
+                                                <div class="flex flex-wrap items-center gap-3">
+                                                    <p class="text-[12px] text-amber-700 dark:text-amber-300">
+                                                        {{ __(':repository has no branches yet (empty repository).', ['repository' => $odooRepositoryFullName]) }}
+                                                    </p>
+                                                    @can('update', $service)
+                                                        <x-forms.button type="button" wire:click="initializeOdooRepository">
+                                                            {{ __('Create the branch with a README') }}
+                                                        </x-forms.button>
+                                                    @endcan
+                                                </div>
                                             @elseif ($takenGithubBranches !== [])
                                                 <p class="text-[12px] text-neutral-500 dark:text-fg-dim">
                                                     {{ __('Each environment needs its own tip on the same repository. The same branch name on another repository is fine.') }}
