@@ -367,9 +367,9 @@
                                             @endif
                                         </p>
                                     @else
-                                        <div class="w-full max-w-xl space-y-3">
-                                            <div class="flex items-end gap-2">
-                                                <div class="min-w-0 flex-1">
+                                        <div class="w-full max-w-3xl space-y-2">
+                                            <div class="grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+                                                <div class="min-w-0">
                                                     @if ($odooRepositories !== [])
                                                         <x-forms.searchable-listbox id="odooRepositoryId" label="{{ __('Repository') }}" live
                                                             searchPlaceholder="{{ __('Search repositories') }}"
@@ -384,6 +384,25 @@
                                                         </p>
                                                     @endif
                                                 </div>
+                                                <div class="min-w-0">
+                                                    @if ($odooGithubBranches !== [])
+                                                        <x-forms.searchable-listbox id="odooBranch" label="{{ __('GitHub branch') }}"
+                                                            searchPlaceholder="{{ __('Search branches') }}"
+                                                            emptyText="{{ __('No matching branch') }}"
+                                                            :options="collect($odooGithubBranches)->map(function (string $branch) use ($takenGithubBranches): array {
+                                                                $taken = in_array($branch, $takenGithubBranches, true);
+
+                                                                return [
+                                                                    'value' => $branch,
+                                                                    'label' => $taken ? $branch.' ('.__('in use').')' : $branch,
+                                                                    'disabled' => $taken,
+                                                                ];
+                                                            })->all()" />
+                                                    @elseif (filled($odooRepositoryFullName))
+                                                        <x-forms.searchable-listbox id="odooBranch" label="{{ __('GitHub branch') }}" disabled
+                                                            placeholder="{{ __('No branches') }}" :options="[]" />
+                                                    @endif
+                                                </div>
                                                 <button type="button" wire:click="reloadOdooRepositories" title="{{ __('Refresh repositories') }}"
                                                     aria-label="{{ __('Refresh repositories') }}"
                                                     class="flex size-10 shrink-0 items-center justify-center rounded-lg border border-neutral-200 text-neutral-500 hover:bg-neutral-100 hover:text-black dark:border-white/[0.08] dark:text-fg-dim dark:hover:bg-white/[0.06] dark:hover:text-fg"
@@ -391,24 +410,14 @@
                                                     <x-reicon name="refresh" class="size-4" wire:loading.class="animate-spin" wire:target="reloadOdooRepositories" />
                                                 </button>
                                             </div>
-                                            @if ($odooGithubBranches !== [])
-                                                <x-forms.searchable-listbox id="odooBranch" label="{{ __('GitHub branch') }}"
-                                                    searchPlaceholder="{{ __('Search branches') }}"
-                                                    emptyText="{{ __('No matching branch') }}"
-                                                    :options="collect($odooGithubBranches)->map(function (string $branch) use ($takenGithubBranches): array {
-                                                        $taken = in_array($branch, $takenGithubBranches, true);
-
-                                                        return [
-                                                            'value' => $branch,
-                                                            'label' => $taken ? $branch.' ('.__('in use').')' : $branch,
-                                                            'disabled' => $taken,
-                                                        ];
-                                                    })->all()" />
-                                                @if ($takenGithubBranches !== [])
-                                                    <p class="text-[12px] text-neutral-500 dark:text-fg-dim">
-                                                        {{ __('Each environment needs its own tip on the same repository. The same branch name on another repository is fine.') }}
-                                                    </p>
-                                                @endif
+                                            @if (filled($odooRepositoryFullName) && $odooGithubBranches === [])
+                                                <p class="text-[12px] text-amber-700 dark:text-amber-300">
+                                                    {{ __(':repository has no branches yet (empty repository). Push a first commit on GitHub, then press refresh.', ['repository' => $odooRepositoryFullName]) }}
+                                                </p>
+                                            @elseif ($takenGithubBranches !== [])
+                                                <p class="text-[12px] text-neutral-500 dark:text-fg-dim">
+                                                    {{ __('Each environment needs its own tip on the same repository. The same branch name on another repository is fine.') }}
+                                                </p>
                                             @endif
                                         </div>
                                     @endif

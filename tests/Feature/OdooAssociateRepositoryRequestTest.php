@@ -295,3 +295,31 @@ it('loads the branches of the repository the project already uses when the list 
         ->and($data['odooBranch'])->toBe('gea');
     expect($response->json('components.0.effects.html'))->toContain('odooBranch');
 });
+
+it('says the picked repository has no branches instead of hiding the branch field', function () {
+    config(['app.debug' => false, 'app.maintenance.driver' => 'file', 'cache.default' => 'array']);
+    Cache::put('github-installation-token:'.$this->githubApp->id, 'test-token', 3000);
+    Http::fake([
+        'https://api.github.com/installation/repositories*' => Http::response(['total_count' => 1, 'repositories' => [[
+            'id' => 1499383211, 'name' => 'GEA', 'owner' => ['login' => 'Arielmim97'], 'default_branch' => 'main',
+        ]]]),
+        'https://api.github.com/repos/Arielmim97/GEA/branches*' => Http::response([]),
+        '*' => Http::response([], 200),
+    ]);
+
+    $page = $this->get(route('project.service.configuration', [
+        'project_uuid' => $this->project->uuid,
+        'environment_uuid' => $this->environment->uuid,
+        'service_uuid' => $this->service->uuid,
+    ]))->assertOk();
+    preg_match_all('/wire:snapshot="([^"]+)"/', $page->getContent(), $all);
+    $snapshot = collect($all[1])->map(fn ($raw) => html_entity_decode($raw))
+        ->first(fn ($raw) => str_contains($raw, 'project.service.configuration'));
+
+    $snapshot = livewireCall($this, $snapshot, 'reloadOdooRepositories', [], ['odooRepoMode' => 'existing'])->assertOk()->json('components.0.snapshot');
+    $html = livewireCall($this, $snapshot, '', [], ['odooRepositoryId' => 1499383211])->assertOk()->json('components.0.effects.html');
+
+    expect($html)
+        ->toContain('id="odooBranch-trigger"')
+        ->toContain('Arielmim97/GEA has no branches yet');
+});
