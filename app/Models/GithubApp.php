@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Casts\Attribute;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\DB;
 
 class GithubApp extends BaseModel
@@ -14,6 +15,7 @@ class GithubApp extends BaseModel
 
     protected $fillable = [
         'team_id',
+        'user_id',
         'private_key_id',
         'name',
         'organization',
@@ -87,6 +89,14 @@ class GithubApp extends BaseModel
     public function applications()
     {
         return $this->morphMany(Application::class, 'source');
+    }
+
+    /**
+     * The team member who connected this GitHub account.
+     */
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
     }
 
     public function privateKey()

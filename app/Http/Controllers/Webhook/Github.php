@@ -589,7 +589,20 @@ class Github extends Controller
             'GitHub App installation could not be verified.'
         );
 
+        $installerId = auth()->id();
+        $belongsToSomeoneElse = $github_app->user_id !== null
+            && $installerId !== null
+            && (int) $github_app->user_id !== (int) $installerId;
+        abort_if(
+            $belongsToSomeoneElse && filled($github_app->installation_id) && (string) $github_app->installation_id !== $installation_id,
+            403,
+            'This GitHub connection belongs to another team member. Connect your own GitHub account instead.'
+        );
+
         $github_app->installation_id = $installation_id;
+        if ($github_app->user_id === null && $installerId !== null) {
+            $github_app->user_id = $installerId;
+        }
         $github_app->save();
 
         if (data_get(session('from'), 'odoo') && auth()->id() !== null) {

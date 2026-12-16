@@ -74,6 +74,7 @@ class Create extends Component
                 'custom_port' => $this->custom_port,
                 'is_system_wide' => $this->is_system_wide,
                 'team_id' => currentTeam()->id,
+                'user_id' => auth()->id(),
             ];
             $github_app = GithubApp::create($payload);
             if (session('from')) {

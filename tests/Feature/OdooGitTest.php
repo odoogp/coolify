@@ -3200,3 +3200,75 @@ it('syncs and restarts odoo once per push, recording the deployment on the addon
     Queue::assertPushed(SyncOdooAddonsJob::class, 1);
     expect($application->deployment_queue()->count())->toBe(1);
 });
+
+it('gives each owner of the same team their own github account', function () {
+    $keyId = DB::table('private_keys')->insertGetId([
+        'uuid' => (string) str()->uuid(),
+        'name' => 'odoo-github',
+        'private_key' => 'test-key',
+        'is_git_related' => true,
+        'team_id' => $this->team->id,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+    $secondOwner = User::factory()->create();
+    $secondOwner->teams()->attach($this->team, ['role' => 'owner']);
+    // The second owner's app has the lowest id, which the old fallback picked for everyone.
+    $this->githubApp->update(['private_key_id' => $keyId, 'user_id' => $secondOwner->id]);
+    $mine = GithubApp::create([
+        'name' => 'Mine',
+        'api_url' => 'https://api.github.com',
+        'html_url' => 'https://github.com',
+        'app_id' => 321,
+        'installation_id' => 654,
+        'private_key_id' => $keyId,
+        'team_id' => $this->team->id,
+        'user_id' => $this->user->id,
+        'is_public' => false,
+    ]);
+
+    expect(OdooGit::userApp($this->team->id, $this->user->id)?->is($mine))->toBeTrue()
+        ->and(OdooGit::installedApp($this->team->id, $secondOwner->id)?->is($this->githubApp))->toBeTrue();
+});
+
+it('never hands a member another member github account and starts their own instead', function () {
+    $keyId = DB::table('private_keys')->insertGetId([
+        'uuid' => (string) str()->uuid(),
+        'name' => 'odoo-github',
+        'private_key' => 'test-key',
+        'is_git_related' => true,
+        'team_id' => $this->team->id,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+    $secondOwner = User::factory()->create();
+    $secondOwner->teams()->attach($this->team, ['role' => 'owner']);
+    $this->githubApp->update(['private_key_id' => $keyId, 'user_id' => $secondOwner->id]);
+    $legacyClaimed = GithubApp::create([
+        'name' => 'Legacy',
+        'api_url' => 'https://api.github.com',
+        'html_url' => 'https://github.com',
+        'app_id' => 777,
+        'installation_id' => 888,
+        'private_key_id' => $keyId,
+        'team_id' => $this->team->id,
+        'is_public' => false,
+    ]);
+    OdooGit::rememberForUser($secondOwner->id, $this->team->id, $legacyClaimed);
+    $othersDraft = GithubApp::create([
+        'name' => 'gpsh1',
+        'api_url' => 'https://api.github.com',
+        'html_url' => 'https://github.com',
+        'team_id' => $this->team->id,
+        'user_id' => $secondOwner->id,
+    ]);
+
+    expect(OdooGit::userApp($this->team->id, $this->user->id))->toBeNull();
+
+    $app = OdooGit::beginConnect($this->project);
+
+    expect($app->is($this->githubApp))->toBeFalse()
+        ->and($app->is($legacyClaimed))->toBeFalse()
+        ->and($app->is($othersDraft))->toBeFalse()
+        ->and((int) $app->user_id)->toBe($this->user->id);
+});

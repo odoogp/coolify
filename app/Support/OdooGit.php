@@ -2057,23 +2057,47 @@ BASH;
         return $name !== '' ? substr($name, 0, 34) : 'gpsh1';
     }
 
+    /**
+     * The GitHub account of one team member. Never another member's account:
+     * 1. the app remembered (or assigned by the owner) on the member's team_user row,
+     * 2. an app this member connected,
+     * 3. a legacy app with no owner that no other member has claimed.
+     */
     public static function userApp(int $teamId, ?int $userId): ?GithubApp
     {
         $connected = self::connectedApps($teamId);
-        if ($userId !== null) {
-            $id = DB::table('team_user')
-                ->where('user_id', $userId)
-                ->where('team_id', $teamId)
-                ->value('github_app_id');
-            if ($id !== null) {
-                $match = $connected->firstWhere('id', (int) $id);
-                if ($match instanceof GithubApp) {
-                    return $match;
-                }
+        if ($userId === null) {
+            return null;
+        }
+
+        $id = DB::table('team_user')
+            ->where('user_id', $userId)
+            ->where('team_id', $teamId)
+            ->value('github_app_id');
+        if ($id !== null) {
+            $match = $connected->firstWhere('id', (int) $id);
+            if ($match instanceof GithubApp) {
+                return $match;
             }
         }
 
-        return $connected->sortBy('id')->first();
+        $own = $connected->where('user_id', $userId)->sortByDesc('id')->first();
+        if ($own instanceof GithubApp) {
+            return $own;
+        }
+
+        $claimedByOthers = DB::table('team_user')
+            ->where('team_id', $teamId)
+            ->where('user_id', '!=', $userId)
+            ->whereNotNull('github_app_id')
+            ->pluck('github_app_id')
+            ->map(fn ($appId): int => (int) $appId)
+            ->all();
+
+        return $connected
+            ->filter(fn (GithubApp $app): bool => $app->user_id === null && ! in_array((int) $app->id, $claimedByOthers, true))
+            ->sortBy('id')
+            ->first();
     }
 
     /**
@@ -3000,8 +3024,10 @@ BASH;
 
                 return $installed;
             }
+            // Only this member's own unfinished draft; another member's draft is theirs.
             $githubApp = GithubApp::query()
                 ->where('team_id', $project->team_id)
+                ->where('user_id', $user->id)
                 ->whereNull('installation_id')
                 ->latest('id')
                 ->first();
@@ -3032,6 +3058,7 @@ BASH;
             'custom_user' => 'git',
             'custom_port' => 22,
             'team_id' => $project->team_id,
+            'user_id' => $user->id,
         ]);
         session(['from' => session('from') + ['source_id' => $githubApp->id]]);
 

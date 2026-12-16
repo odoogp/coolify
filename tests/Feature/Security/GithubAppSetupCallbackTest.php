@@ -394,3 +394,34 @@ it('allows reinstalling an already configured github app installation id', funct
     $this->githubApp->refresh();
     expect($this->githubApp->installation_id)->toBe(222222);
 });
+
+it('claims an unowned github app for the member who installs it', function () {
+    authenticateGithubSetupCallbackTest($this);
+    configureGithubAppCredentials($this->githubApp);
+    fakeGithubInstallationVerification($this->githubApp->app_id);
+    cacheGithubAppSetupState('valid-install-state', 'install', $this->githubApp);
+
+    $this->get('/webhooks/source/github/install?state=valid-install-state&setup_action=install&installation_id=123456')
+        ->assertRedirect();
+
+    expect($this->githubApp->refresh()->user_id)->toBe($this->user->id);
+});
+
+it('never moves another member github connection to the installer account', function () {
+    $owner = User::factory()->create();
+    $this->team->members()->attach($owner->id, ['role' => 'owner']);
+    configureGithubAppCredentials($this->githubApp);
+    $this->githubApp->forceFill(['user_id' => $owner->id, 'installation_id' => 111111])->save();
+
+    authenticateGithubSetupCallbackTest($this);
+    fakeGithubInstallationVerification($this->githubApp->app_id);
+    cacheGithubAppSetupState('valid-install-state', 'install', $this->githubApp);
+
+    $this->withHeader('Accept', 'application/json')
+        ->get('/webhooks/source/github/install?state=valid-install-state&setup_action=install&installation_id=123456')
+        ->assertForbidden();
+
+    $this->githubApp->refresh();
+    expect($this->githubApp->installation_id)->toBe(111111)
+        ->and($this->githubApp->user_id)->toBe($owner->id);
+});
