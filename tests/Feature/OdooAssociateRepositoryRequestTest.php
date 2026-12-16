@@ -175,8 +175,7 @@ it('loads repositories, picks one and associates it like the browser does', func
 
     $steps = [
         ['reloadOdooRepositories', [], ['odooRepoMode' => 'existing']],
-        ['', [], ['odooRepositoryQuery' => 'gea']],
-        ['pickOdooRepository', [1499383211], []],
+        ['', [], ['odooRepositoryId' => 1499383211]],
         ['associateOdooRepository', [], []],
     ];
     foreach ($steps as [$method, $params, $updates]) {
@@ -201,14 +200,14 @@ it('logs why livewire answered 419 instead of hiding it', function () {
     $snapshot = collect($all[1])->map(fn ($raw) => html_entity_decode($raw))
         ->first(fn ($raw) => str_contains($raw, 'project.service.configuration'));
 
-    livewireCall($this, $snapshot, 'pickOdooRepository', ['not-a-number'])->assertStatus(419);
+    livewireCall($this, $snapshot, '', [], ['odooRepositoryId' => 'not-a-number'])->assertStatus(419);
 
     Log::shouldHaveReceived('warning')->withArgs(function (string $message, array $context): bool {
         return $message === 'Livewire update answered 419'
             && $context['component'] === 'project.service.configuration'
-            && $context['calls'] === ['pickOdooRepository']
+            && $context['updates'] === ['odooRepositoryId']
             && $context['exception'] === TypeError::class
-            && str_contains($context['message'], 'pickOdooRepository');
+            && str_contains($context['message'], 'odooRepositoryId');
     })->once();
 });
 
@@ -225,7 +224,7 @@ it('logs a tampered livewire snapshot before answering 419', function () {
     $snapshot = collect($all[1])->map(fn ($raw) => html_entity_decode($raw))
         ->first(fn ($raw) => str_contains($raw, 'project.service.configuration'));
     $tampered = json_decode($snapshot, true);
-    $tampered['data']['odooRepositoryQuery'] = 'changed';
+    $tampered['data']['odooBranch'] = 'changed';
 
     livewireCall($this, json_encode($tampered), '', [], [])->assertStatus(419);
 

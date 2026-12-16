@@ -81,8 +81,6 @@ class Configuration extends Component
     /** True when the GitHub App installation is on a personal user account (cannot auto-create repos). */
     public bool $odooGithubIsPersonal = false;
 
-    public string $odooRepositoryQuery = '';
-
     public bool $odooAccountChanged = false;
 
     public bool $awaitingRepositoryChoice = false;
@@ -495,12 +493,6 @@ class Configuration extends Component
         $this->odooRepositoriesLoaded = false;
         $this->odooRepositoriesLoading = false;
         $this->loadOdooRepositories();
-    }
-
-    public function pickOdooRepository(int $id): void
-    {
-        $this->odooRepositoryId = $id;
-        $this->updatedOdooRepositoryId();
     }
 
     public function updatedOdooRepositoryId(): void

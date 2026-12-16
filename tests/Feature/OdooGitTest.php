@@ -1336,7 +1336,7 @@ it('shows the repository choice on the odoo service page', function () {
         ->toContain('odooGithubLinked')
         ->toContain('You only set this once')
         ->toContain('odooAccountChanged')
-        ->toContain('odooRepositoryQuery')
+        ->toContain('id="odooRepositoryId"')
         ->toContain('reloadOdooRepositories')
         ->toContain('takenOdooGithubBranches')
         ->not->toContain('Change repository')

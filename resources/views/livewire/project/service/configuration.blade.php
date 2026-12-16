@@ -367,65 +367,29 @@
                                             @endif
                                         </p>
                                     @else
-                                        @php
-                                            $repositoryQuery = strtolower(trim($odooRepositoryQuery));
-                                            $repositoryMatches = collect($odooRepositories)
-                                                ->filter(fn (array $repository): bool => $repositoryQuery === '' || str_contains(strtolower($repository['full_name']), $repositoryQuery))
-                                                ->take(20);
-                                        @endphp
                                         <div class="w-full max-w-xl space-y-3">
-                                            <div>
-                                                <label class="mb-1.5 block text-[13px] font-medium" for="odoo-repository-query">{{ __('Repository') }}</label>
-                                                <div class="relative">
-                                                    <x-reicon name="search" class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 opacity-50" />
-                                                    <input id="odoo-repository-query" type="search" wire:model.live.debounce.200ms="odooRepositoryQuery"
-                                                        placeholder="{{ __('Search repositories') }}" class="input w-full !pr-11 !pl-9" autocomplete="off">
-                                                    <button type="button" wire:click="reloadOdooRepositories" title="{{ __('Refresh repositories') }}"
-                                                        aria-label="{{ __('Refresh repositories') }}"
-                                                        class="absolute top-1/2 right-1.5 flex size-8 -translate-y-1/2 items-center justify-center rounded-md text-neutral-500 hover:bg-neutral-100 hover:text-black dark:text-fg-dim dark:hover:bg-white/[0.06] dark:hover:text-fg"
-                                                        @cannot('update', $service) disabled @endcannot>
-                                                        <x-reicon name="refresh" class="size-4" wire:loading.class="animate-spin" wire:target="reloadOdooRepositories" />
-                                                    </button>
-                                                </div>
-                                            </div>
-                                            <div class="overflow-hidden rounded-xl border border-neutral-200 dark:border-white/[0.08]">
-                                                <div wire:loading.flex wire:target="reloadOdooRepositories,odooRepoMode"
-                                                    class="items-center gap-2 px-3 py-3 text-[13px] text-neutral-500 dark:text-fg-dim">
-                                                    <x-reicon name="refresh" class="size-4 animate-spin" />{{ __('Loading repositories…') }}
-                                                </div>
-                                                <div wire:loading.remove wire:target="reloadOdooRepositories,odooRepoMode">
-                                                    @if ($repositoryMatches->isNotEmpty())
-                                                        <ul class="max-h-64 divide-y divide-neutral-100 overflow-y-auto dark:divide-white/[0.05]">
-                                                            @foreach ($repositoryMatches as $repository)
-                                                                @php $isPicked = (int) $odooRepositoryId === (int) $repository['id']; @endphp
-                                                                <li wire:key="odoo-repo-{{ $repository['id'] }}">
-                                                                    <button type="button" wire:click="pickOdooRepository({{ $repository['id'] }})"
-                                                                        @class([
-                                                                            'flex w-full items-center justify-between gap-3 px-3 py-2.5 text-left text-[13px] transition',
-                                                                            'bg-neutral-100 dark:bg-white/[0.07]' => $isPicked,
-                                                                            'hover:bg-neutral-50 dark:hover:bg-white/[0.04]' => ! $isPicked,
-                                                                        ])>
-                                                                        <span class="min-w-0 truncate">
-                                                                            <span class="text-neutral-500 dark:text-fg-dim">{{ $repository['owner'] ?? '' }}/</span><span class="font-medium text-black dark:text-fg">{{ $repository['name'] ?? $repository['full_name'] }}</span>
-                                                                        </span>
-                                                                        @if ($isPicked)
-                                                                            <x-reicon name="check" class="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                                                                        @endif
-                                                                    </button>
-                                                                </li>
-                                                            @endforeach
-                                                        </ul>
-                                                        @if (count($odooRepositories) > $repositoryMatches->count())
-                                                            <p class="border-t border-neutral-100 px-3 py-2 text-[12px] text-neutral-500 dark:border-white/[0.05] dark:text-fg-dim">
-                                                                {{ __('Showing :shown of :total. Type to narrow the list.', ['shown' => $repositoryMatches->count(), 'total' => count($odooRepositories)]) }}
-                                                            </p>
-                                                        @endif
+                                            <div class="flex items-end gap-2">
+                                                <div class="min-w-0 flex-1">
+                                                    @if ($odooRepositories !== [])
+                                                        <x-forms.searchable-listbox id="odooRepositoryId" label="{{ __('Repository') }}" live
+                                                            searchPlaceholder="{{ __('Search repositories') }}"
+                                                            emptyText="{{ __('No matching repository') }}"
+                                                            :options="collect($odooRepositories)->map(fn (array $repository): array => [
+                                                                'value' => $repository['id'],
+                                                                'label' => $repository['full_name'],
+                                                            ])->all()" />
                                                     @else
-                                                        <p class="px-3 py-3 text-[13px] text-neutral-500 dark:text-fg-dim">
+                                                        <p class="text-[13px] text-neutral-500 dark:text-fg-dim">
                                                             {{ $odooRepositoriesLoaded ? __('No matching repositories.') : __('Press refresh to load your repositories.') }}
                                                         </p>
                                                     @endif
                                                 </div>
+                                                <button type="button" wire:click="reloadOdooRepositories" title="{{ __('Refresh repositories') }}"
+                                                    aria-label="{{ __('Refresh repositories') }}"
+                                                    class="flex size-10 shrink-0 items-center justify-center rounded-lg border border-neutral-200 text-neutral-500 hover:bg-neutral-100 hover:text-black dark:border-white/[0.08] dark:text-fg-dim dark:hover:bg-white/[0.06] dark:hover:text-fg"
+                                                    @cannot('update', $service) disabled @endcannot>
+                                                    <x-reicon name="refresh" class="size-4" wire:loading.class="animate-spin" wire:target="reloadOdooRepositories" />
+                                                </button>
                                             </div>
                                             @if ($odooGithubBranches !== [])
                                                 <x-forms.searchable-listbox id="odooBranch" label="{{ __('GitHub branch') }}"
