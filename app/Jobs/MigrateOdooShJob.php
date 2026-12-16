@@ -9,6 +9,7 @@ use App\Enums\ProcessStatus;
 use App\Models\Environment;
 use App\Models\EnvironmentVariable;
 use App\Models\OdooAuditLog;
+use App\Models\OdooBackup;
 use App\Models\OdooComposeTemplate;
 use App\Models\OdooMigration;
 use App\Models\Project;
@@ -59,8 +60,18 @@ class MigrateOdooShJob implements ShouldQueue
             }
 
             $migration->markStep('prepare', 'running', __('Preparing Odoo on :environment.', ['environment' => $target->name]));
+            $hadOdoo = $target->services->contains(fn ($row): bool => $row->supportsOdooJupyter());
             $service = $this->ensureOdooService($target, $migration->project);
             $service->loadMissing('destination.server');
+
+            // Never replace a database without a copy in Backups first. A failed copy stops here.
+            if ($hadOdoo) {
+                $migration->log(__('Saving a safety backup of the current database before replacing it.'));
+                $safety = OdooZipBackup::safetyBackup($service);
+                $migration->log($safety instanceof OdooBackup
+                    ? __('Safety backup saved in Backups. Restore it there to undo this migration.')
+                    : __('This environment has no database yet. No safety backup needed.'));
+            }
 
             $isZip = $migration->isOdooZip();
             $databasePath = Storage::disk('local')->path((string) $migration->database_disk_path);

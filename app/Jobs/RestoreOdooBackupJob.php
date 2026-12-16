@@ -58,6 +58,9 @@ class RestoreOdooBackupJob implements ShouldQueue
         }
 
         try {
+            // Keep the database being replaced, so this restore can be undone from Backups.
+            OdooZipBackup::safetyBackup($service);
+
             OdooGit::whileServerIsFree($server, function () use ($server, $service, $backup): void {
                 instant_remote_process(OdooZipBackup::restoreCommands($service, (string) $backup->filename), $server);
                 OdooGit::startIfPossible($service);

@@ -9,6 +9,7 @@ use App\Models\Environment;
 use App\Models\OdooAuditLog;
 use App\Models\OdooBackup;
 use App\Models\Project;
+use App\Models\User;
 use App\Support\EnsureOdooBackupSchedules;
 use App\Support\GetOdooBackupFrequency;
 use App\Support\GetOdooCountries;
@@ -117,9 +118,11 @@ class OdooBackups extends Component
                     'version' => (string) ($this->project->odooProfile?->odoo_version ?: '-'),
                     'status' => $statusLabel,
                     'statusType' => $statusType,
-                    'kind' => $backup->kind === OdooBackup::KIND_AUTOMATIC
-                        ? __('Automatic :frequency backup', ['frequency' => GetOdooBackupFrequency::label($frequency)])
-                        : __('Manual backup'),
+                    'kind' => match ($backup->kind) {
+                        OdooBackup::KIND_AUTOMATIC => __('Automatic :frequency backup', ['frequency' => GetOdooBackupFrequency::label($frequency)]),
+                        OdooBackup::KIND_SAFETY => __('Safety copy before a migration or restore'),
+                        default => __('Manual backup'),
+                    },
                     'automatic' => $backup->kind === OdooBackup::KIND_AUTOMATIC,
                     'complete' => $backup->hasZip(),
                     'busy' => $backup->isBusy(),
@@ -165,7 +168,7 @@ class OdooBackups extends Component
         ]);
     }
 
-    private function displayTimezoneFor(?\App\Models\User $user): string
+    private function displayTimezoneFor(?User $user): string
     {
         $iso = strtoupper((string) ($user?->country_iso ?? ''));
         if ($iso === '') {

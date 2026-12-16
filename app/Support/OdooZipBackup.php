@@ -118,6 +118,58 @@ class OdooZipBackup
         return backup_dir().'/odoo/'.$slug;
     }
 
+    /**
+     * Save the current database and filestore in Backups before anything replaces them.
+     * Returns null only when the environment has no database yet (nothing to lose).
+     * Throws when a database exists but could not be saved: the caller must not replace it.
+     */
+    public static function safetyBackup(Service $service): ?OdooBackup
+    {
+        $service->loadMissing(['environment', 'destination.server']);
+        $server = $service->destination?->server;
+        $environment = $service->environment;
+        if ($server === null || $environment === null) {
+            throw new RuntimeException(__('This Odoo service has no server.'));
+        }
+
+        $database = self::databaseName($service);
+        $pg = escapeshellarg('postgresql-'.$service->uuid);
+        $check = 'docker exec '.$pg.' sh -c '.escapeshellarg(
+            'psql -U "$POSTGRES_USER" -d postgres -tAc '.escapeshellarg("SELECT 1 FROM pg_database WHERE datname = '{$database}'")
+        );
+
+        try {
+            $exists = trim((string) instant_remote_process([$check], $server));
+        } catch (\Throwable) {
+            throw new RuntimeException(__('The current database could not be checked, so nothing was replaced. Start the environment and try again.'));
+        }
+        if ($exists !== '1') {
+            return null;
+        }
+
+        $backup = OdooBackup::query()->create([
+            'environment_id' => $environment->id,
+            'status' => 'running',
+            'kind' => OdooBackup::KIND_SAFETY,
+        ]);
+
+        try {
+            $result = self::create($service);
+            $backup->update([
+                'status' => 'complete',
+                'filename' => $result['filename'],
+                'filesize' => $result['filesize'],
+                'error' => null,
+            ]);
+        } catch (\Throwable $exception) {
+            $backup->update(['status' => 'failed', 'error' => $exception->getMessage()]);
+
+            throw new RuntimeException(__('The safety backup of the current database failed, so nothing was replaced: :error', ['error' => $exception->getMessage()]));
+        }
+
+        return $backup;
+    }
+
     public static function databaseName(Service $service): string
     {
         $database = OdooGit::runtimeValue($service, 'ODOO_DATABASE')
@@ -159,6 +211,7 @@ class OdooZipBackup
         $days = max(1, $retentionDays);
         $old = OdooBackup::query()
             ->where('environment_id', $environment->id)
+            ->where('kind', '!=', OdooBackup::KIND_SAFETY)
             ->whereNotNull('filename')
             ->where('created_at', '<', now()->subDays($days))
             ->get();

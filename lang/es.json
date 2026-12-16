@@ -5430,5 +5430,11 @@
     "This GitHub connection belongs to another team member. Connect your own GitHub account instead.": "Esta conexión de GitHub es de otro miembro del equipo. Conecta tu propia cuenta de GitHub.",
     "Connected by :user": "Conectada por :user",
     "Showing :shown of :total. Type to narrow the list.": "Mostrando :shown de :total. Escribe para filtrar.",
-    "Press refresh to load your repositories.": "Pulsa actualizar para cargar tus repositorios."
+    "Press refresh to load your repositories.": "Pulsa actualizar para cargar tus repositorios.",
+    "Saving a safety backup of the current database before replacing it.": "Guardando una copia de seguridad de la base actual antes de reemplazarla.",
+    "Safety backup saved in Backups. Restore it there to undo this migration.": "Copia de seguridad guardada en Respaldos. Restáurala ahí para deshacer esta migración.",
+    "This environment has no database yet. No safety backup needed.": "Este entorno todavía no tiene base de datos. No hace falta copia de seguridad.",
+    "Safety copy before a migration or restore": "Copia de seguridad antes de migrar o restaurar",
+    "The current database could not be checked, so nothing was replaced. Start the environment and try again.": "No se pudo revisar la base actual, así que no se reemplazó nada. Inicia el entorno y vuelve a intentarlo.",
+    "The safety backup of the current database failed, so nothing was replaced: :error": "Falló la copia de seguridad de la base actual, así que no se reemplazó nada: :error"
 }

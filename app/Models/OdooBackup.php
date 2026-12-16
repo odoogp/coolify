@@ -11,6 +11,9 @@ class OdooBackup extends Model
 
     public const KIND_AUTOMATIC = 'automatic';
 
+    /** Taken automatically right before a migration or restore replaces the database. */
+    public const KIND_SAFETY = 'safety';
+
     protected $fillable = [
         'environment_id',
         'database_backup_execution_id',
