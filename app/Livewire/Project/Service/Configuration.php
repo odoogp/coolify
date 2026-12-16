@@ -481,6 +481,13 @@ class Configuration extends Component
             handleError($e, $this);
         }
         $this->odooRepositoriesLoading = false;
+
+        // The project repository is pre-selected on mount: load its branches too, or the
+        // list shows it ticked with no branch picker and Associate says "choose a branch".
+        if ($this->odooRepositoriesLoaded && filled($this->odooRepositoryId)
+            && collect($this->odooRepositories)->contains('id', (int) $this->odooRepositoryId)) {
+            $this->updatedOdooRepositoryId();
+        }
     }
 
     public function reloadOdooRepositories(): void

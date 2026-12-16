@@ -257,3 +257,42 @@ it('shows the validation message instead of expiring the page when associating w
     expect(json_encode($response->json('components.0.effects.dispatches')))->toContain('Choose a GitHub branch');
     Queue::assertNothingPushed();
 });
+
+it('loads the branches of the repository the project already uses when the list loads', function () {
+    config(['app.debug' => false, 'app.maintenance.driver' => 'file', 'cache.default' => 'array']);
+    Cache::put('github-installation-token:'.$this->githubApp->id, 'test-token', 3000);
+    $this->project->odooProfile->update([
+        'github_app_id' => $this->githubApp->id,
+        'repository_id' => 1499383211,
+        'git_repository' => 'Arielmim97/GEA',
+    ]);
+    $staging = $this->project->environments()->create(['name' => 'gea']);
+    $this->service->update(['environment_id' => $staging->id]);
+    $this->project->environments()->where('name', 'production')->firstOrFail()
+        ->odooBranch()->updateOrCreate([], ['git_branch' => 'main', 'git_repository' => 'Arielmim97/GEA']);
+    Http::fake([
+        'https://api.github.com/installation/repositories*' => Http::response(['total_count' => 1, 'repositories' => [[
+            'id' => 1499383211, 'name' => 'GEA', 'owner' => ['login' => 'Arielmim97'], 'default_branch' => 'main',
+        ]]]),
+        'https://api.github.com/repos/Arielmim97/GEA/branches*' => Http::response([['name' => 'main'], ['name' => 'gea']]),
+        '*' => Http::response([], 200),
+    ]);
+
+    $page = $this->get(route('project.service.configuration', [
+        'project_uuid' => $this->project->uuid,
+        'environment_uuid' => $staging->uuid,
+        'service_uuid' => $this->service->uuid,
+    ]))->assertOk();
+    preg_match_all('/wire:snapshot="([^"]+)"/', $page->getContent(), $all);
+    $snapshot = collect($all[1])->map(fn ($raw) => html_entity_decode($raw))
+        ->first(fn ($raw) => str_contains($raw, 'project.service.configuration'));
+
+    $response = livewireCall($this, $snapshot, 'reloadOdooRepositories')->assertOk();
+    $data = json_decode($response->json('components.0.snapshot'), true)['data'];
+
+    expect($data['odooRepositoryId'])->toBe(1499383211)
+        ->and($data['odooRepositoryFullName'])->toBe('Arielmim97/GEA')
+        ->and($data['odooGithubBranches'][0])->toBe(['main', 'gea'])
+        ->and($data['odooBranch'])->toBe('gea');
+    expect($response->json('components.0.effects.html'))->toContain('odooBranch');
+});
