@@ -232,3 +232,28 @@ it('logs a tampered livewire snapshot before answering 419', function () {
     Log::shouldHaveReceived('warning')->withArgs(fn (string $message, array $context): bool => $message === 'Livewire update answered 419'
         && $context['exception'] === CorruptComponentPayloadException::class)->once();
 });
+
+it('shows the validation message instead of expiring the page when associating without a branch', function () {
+    config(['app.debug' => false, 'app.maintenance.driver' => 'file', 'cache.default' => 'array']);
+    Queue::fake();
+
+    $page = $this->get(route('project.service.configuration', [
+        'project_uuid' => $this->project->uuid,
+        'environment_uuid' => $this->environment->uuid,
+        'service_uuid' => $this->service->uuid,
+    ]))->assertOk();
+    preg_match_all('/wire:snapshot="([^"]+)"/', $page->getContent(), $all);
+    $snapshot = collect($all[1])->map(fn ($raw) => html_entity_decode($raw))
+        ->first(fn ($raw) => str_contains($raw, 'project.service.configuration'));
+
+    $response = livewireCall($this, $snapshot, 'associateOdooRepository', [], [
+        'odooRepoMode' => 'existing',
+        'odooRepositoryId' => 1499383298,
+        'odooRepositoryFullName' => 'Arielmim97/GEA',
+        'odooBranch' => '',
+    ]);
+
+    $response->assertOk();
+    expect(json_encode($response->json('components.0.effects.dispatches')))->toContain('Choose a GitHub branch');
+    Queue::assertNothingPushed();
+});
