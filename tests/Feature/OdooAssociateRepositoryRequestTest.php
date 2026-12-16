@@ -1,0 +1,187 @@
+<?php
+
+use App\Jobs\AssociateOdooGithubRepositoryJob;
+use App\Models\GithubApp;
+use App\Models\InstanceSettings;
+use App\Models\Project;
+use App\Models\Server;
+use App\Models\Service;
+use App\Models\StandaloneDocker;
+use App\Models\Team;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Testing\TestResponse;
+
+uses(RefreshDatabase::class);
+
+beforeEach(function () {
+    InstanceSettings::unguarded(fn () => InstanceSettings::query()->create(['id' => 0]));
+    seedOdooComposeVersions();
+
+    $this->user = User::factory()->create();
+    $this->team = Team::factory()->create();
+    $this->user->teams()->attach($this->team, ['role' => 'owner']);
+    $this->actingAs($this->user);
+    session(['currentTeam' => $this->team]);
+
+    $this->project = Project::factory()->create(['team_id' => $this->team->id]);
+    $this->project->enableOdoo('20', 3, false);
+    $this->environment = $this->project->environments()->where('name', 'production')->firstOrFail();
+    $server = Server::factory()->create(['team_id' => $this->team->id]);
+    $destination = StandaloneDocker::query()->where('server_id', $server->id)->first()
+        ?? StandaloneDocker::create(['name' => 'local', 'network' => 'coolify', 'server_id' => $server->id]);
+    $this->service = Service::factory()->create([
+        'environment_id' => $this->environment->id,
+        'server_id' => $server->id,
+        'destination_id' => $destination->id,
+        'destination_type' => $destination->getMorphClass(),
+        'docker_compose_raw' => "services:\n  odoo:\n    image: odoo:20\n",
+    ]);
+
+    $keyId = DB::table('private_keys')->insertGetId([
+        'uuid' => (string) str()->uuid(),
+        'name' => 'odoo-github',
+        'private_key' => 'test-key',
+        'is_git_related' => true,
+        'team_id' => $this->team->id,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+    $this->githubApp = GithubApp::create([
+        'name' => 'acme-github',
+        'api_url' => 'https://api.github.com',
+        'html_url' => 'https://github.com',
+        'app_id' => 123,
+        'installation_id' => 456,
+        'private_key_id' => $keyId,
+        'team_id' => $this->team->id,
+        'user_id' => $this->user->id,
+        'is_public' => false,
+    ]);
+    Cache::put('github-installation-account:'.$this->githubApp->id, ['login' => 'acme', 'type' => 'User'], now()->addHour());
+});
+
+/**
+ * The browser sends the component snapshot back to /livewire/update. Livewire turns a
+ * TypeError there into a bare 419 ("This page has expired") when debug is off.
+ */
+it('associates an existing repository through a real livewire request without expiring the page', function () {
+    config(['app.debug' => true, 'app.maintenance.driver' => 'file', 'cache.default' => 'array']);
+    Queue::fake();
+    Http::preventStrayRequests();
+
+    $page = $this->get(route('project.service.configuration', [
+        'project_uuid' => $this->project->uuid,
+        'environment_uuid' => $this->environment->uuid,
+        'service_uuid' => $this->service->uuid,
+        'odooPanel' => 'github',
+    ]));
+    $page->assertOk();
+
+    preg_match('/wire:snapshot="([^"]+)"[^>]*wire:effects="[^"]*"[^>]*wire:id="[^"]+"[^>]*wire:name="project\.service\.configuration"/', $page->getContent(), $match);
+    if ($match === []) {
+        preg_match_all('/wire:snapshot="([^"]+)"/', $page->getContent(), $all);
+        $snapshots = collect($all[1])->map(fn ($raw) => html_entity_decode($raw));
+        $snapshot = $snapshots->first(fn ($raw) => str_contains($raw, 'project.service.configuration'));
+    } else {
+        $snapshot = html_entity_decode($match[1]);
+    }
+    expect($snapshot)->not->toBeNull();
+
+    $response = $this->postJson('/livewire/update', [
+        '_token' => csrf_token(),
+        'components' => [[
+            'snapshot' => $snapshot,
+            'updates' => [
+                'odooRepoMode' => 'existing',
+                'odooRepositoryId' => 1499383298,
+                'odooRepositoryFullName' => 'Arielmim97/GEA',
+                'odooBranch' => 'main',
+                'odooGithubBranches' => ['main'],
+            ],
+            'calls' => [['path' => '', 'method' => 'associateOdooRepository', 'params' => []]],
+        ]],
+    ], ['X-Livewire' => 'true']);
+
+    expect($response->status())->not->toBe(419);
+    $response->assertOk();
+    expect($response->json('components.0.effects.html') ?? '')->not->toContain('Connect a GitHub account');
+
+    // The queue worker runs the job (no browser session there), then the page polls.
+    $job = null;
+    Queue::assertPushed(AssociateOdooGithubRepositoryJob::class, function ($pushed) use (&$job) {
+        $job = $pushed;
+
+        return true;
+    });
+    $job->handle();
+    $this->actingAs($this->user);
+
+    $poll = $this->postJson('/livewire/update', [
+        '_token' => csrf_token(),
+        'components' => [[
+            'snapshot' => $response->json('components.0.snapshot'),
+            'updates' => [],
+            'calls' => [['path' => '', 'method' => 'refreshAssociateProgress', 'params' => []]],
+        ]],
+    ], ['X-Livewire' => 'true']);
+
+    expect($poll->status())->not->toBe(419);
+    $poll->assertOk();
+});
+
+function livewireCall(object $test, string $snapshot, string $method, array $params = [], array $updates = []): TestResponse
+{
+    return $test->postJson('/livewire/update', [
+        '_token' => csrf_token(),
+        'components' => [[
+            'snapshot' => $snapshot,
+            'updates' => $updates,
+            'calls' => $method === '' ? [] : [['path' => '', 'method' => $method, 'params' => $params]],
+        ]],
+    ], ['X-Livewire' => 'true']);
+}
+
+it('loads repositories, picks one and associates it like the browser does', function () {
+    config(['app.debug' => true, 'app.maintenance.driver' => 'file', 'cache.default' => 'array']);
+    Queue::fake();
+    Cache::put('github-installation-token:'.$this->githubApp->id, 'test-token', 3000);
+    $repositories = collect(range(1, 211))->map(fn (int $i): array => [
+        'id' => 1499383000 + $i,
+        'name' => $i === 211 ? 'GEA' : 'repo-'.$i,
+        'owner' => ['login' => 'Arielmim97'],
+        'default_branch' => 'main',
+    ])->all();
+    Http::fake([
+        'https://api.github.com/installation/repositories*' => Http::response(['total_count' => 211, 'repositories' => $repositories]),
+        'https://api.github.com/repos/Arielmim97/GEA/branches*' => Http::response([['name' => 'main']]),
+        '*' => Http::response([], 200),
+    ]);
+
+    $page = $this->get(route('project.service.configuration', [
+        'project_uuid' => $this->project->uuid,
+        'environment_uuid' => $this->environment->uuid,
+        'service_uuid' => $this->service->uuid,
+        'odooPanel' => 'github',
+    ]))->assertOk();
+    preg_match_all('/wire:snapshot="([^"]+)"/', $page->getContent(), $all);
+    $snapshot = collect($all[1])->map(fn ($raw) => html_entity_decode($raw))
+        ->first(fn ($raw) => str_contains($raw, 'project.service.configuration'));
+
+    $steps = [
+        ['reloadOdooRepositories', [], ['odooRepoMode' => 'existing']],
+        ['', [], ['odooRepositoryQuery' => 'gea']],
+        ['pickOdooRepository', [1499383211], []],
+        ['associateOdooRepository', [], []],
+    ];
+    foreach ($steps as [$method, $params, $updates]) {
+        $response = livewireCall($this, $snapshot, $method, $params, $updates);
+        expect($response->status())->toBe(200, $method.' → '.$response->status().' '.substr((string) $response->getContent(), 0, 600));
+        $snapshot = $response->json('components.0.snapshot');
+    }
+
+    Queue::assertPushed(AssociateOdooGithubRepositoryJob::class);
+});
