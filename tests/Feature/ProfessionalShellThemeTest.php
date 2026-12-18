@@ -106,13 +106,20 @@ test('letify light is a named light theme and does not restyle dark appearances'
         ->toContain('window.resetThemeAccent');
 });
 
-test('the light theme frosts cards on a layer so fixed menus are not trapped', function () {
+test('the light theme glass never blurs cards or relies on a scrolling layer', function () {
     $styles = file_get_contents(resource_path('css/letify-light.css'));
     $glass = substr($styles, strpos($styles, 'Letify glass'));
 
     expect($glass)
-        ->toContain('--letify-glass-blur: blur(24px) saturate(1.6);')
-        ->toMatch('/\.application-settings-section::before,[^{]*\.listbox-panel::before,[^{]*\.modal-box::before \{[^}]*backdrop-filter: var\(--letify-glass-blur\);/s')
+        ->toMatch('/\.listbox-panel,\s*html\[data-theme="light"\] \.top-user-menu-panel \{[^}]*background: var\(--letify-glass-panel\);[^}]*backdrop-filter: blur\(24px\) saturate\(1\.6\);/s')
+        ->not->toContain('-webkit-backdrop-filter: blur(24px)')
         ->not->toMatch('/\.application-settings-section,\s*html\[data-theme="light"\] \.box,[^{]*\{[^}]*backdrop-filter/s')
-        ->not->toMatch('/\.listbox-panel,\s*html\[data-theme="light"\] \.top-user-menu-panel,[^{]*\{[^}]*backdrop-filter/s');
+        ->not->toMatch('/\.modal-box \{[^}]*backdrop-filter/s')
+        ->not->toContain('::before');
+});
+
+test('the active service tab keeps its white label on hover', function () {
+    $view = file_get_contents(resource_path('views/components/service/configuration-sidebar.blade.php'));
+
+    expect($view)->toContain("'bg-neutral-900 text-white hover:text-white! dark:bg-white dark:text-neutral-900 dark:hover:text-neutral-900!' => \$tab['active'],");
 });

@@ -134,7 +134,7 @@
             @if ($tab['active']) aria-current="page" @endif
             @class([
                 'gc-tab inline-flex h-9 items-center gap-2 rounded-lg px-3.5 text-[13.5px] font-medium whitespace-nowrap transition-colors hover:no-underline',
-                'bg-neutral-900 text-white hover:text-white dark:bg-white dark:text-neutral-900 dark:hover:text-neutral-900' => $tab['active'],
+                'bg-neutral-900 text-white hover:text-white! dark:bg-white dark:text-neutral-900 dark:hover:text-neutral-900!' => $tab['active'],
                 'text-neutral-600 hover:bg-neutral-100 hover:text-black dark:text-fg-dim dark:hover:bg-white/[0.06] dark:hover:text-fg' => ! $tab['active'],
             ])>
             <x-reicon :name="$tab['icon']" class="size-4 opacity-80" />
