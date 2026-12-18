@@ -105,3 +105,14 @@ test('letify light is a named light theme and does not restyle dark appearances'
         ->toContain('resources/css/theme-accent.css')
         ->toContain('window.resetThemeAccent');
 });
+
+test('the light theme frosts cards on a layer so fixed menus are not trapped', function () {
+    $styles = file_get_contents(resource_path('css/letify-light.css'));
+    $glass = substr($styles, strpos($styles, 'Letify glass'));
+
+    expect($glass)
+        ->toContain('--letify-glass-blur: blur(24px) saturate(1.6);')
+        ->toMatch('/\.application-settings-section::before,[^{]*\.listbox-panel::before,[^{]*\.modal-box::before \{[^}]*backdrop-filter: var\(--letify-glass-blur\);/s')
+        ->not->toMatch('/\.application-settings-section,\s*html\[data-theme="light"\] \.box,[^{]*\{[^}]*backdrop-filter/s')
+        ->not->toMatch('/\.listbox-panel,\s*html\[data-theme="light"\] \.top-user-menu-panel,[^{]*\{[^}]*backdrop-filter/s');
+});
