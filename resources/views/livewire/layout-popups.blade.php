@@ -76,7 +76,7 @@
         {{-- } --}}
     }
 }">
-    <div class="pointer-events-none fixed inset-x-0 bottom-0 z-[999] flex flex-col items-center gap-3 px-3 pb-3 sm:px-5 sm:pb-5">
+    <div class="pointer-events-none fixed inset-x-0 bottom-0 z-[90] flex flex-col items-center gap-3 px-3 pb-3 sm:px-5 sm:pb-5">
     @auth
         <span x-show="popups.realtime === true" class="pointer-events-none w-full max-w-2xl">
             @if (!isCloud())

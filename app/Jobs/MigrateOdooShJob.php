@@ -171,8 +171,12 @@ class MigrateOdooShJob implements ShouldQueue
                     $migration->markStep('modules', 'success', __('Modules installed from the zip.'));
                 } elseif (filled($migration->git_repository)) {
                     $migration->markStep('modules', 'running', __('Cloning :repository.', ['repository' => $migration->git_repository]));
+                    // Store the repository on this environment only, so the project and its other environments keep theirs.
+                    $environmentBranch = $service->environment?->odooBranch;
                     $profile = $migration->project->odooProfile;
-                    if ($profile !== null) {
+                    if ($environmentBranch !== null) {
+                        $environmentBranch->update(['git_repository' => $migration->git_repository]);
+                    } elseif ($profile !== null) {
                         $profile->git_repository = $migration->git_repository;
                         $profile->save();
                     }

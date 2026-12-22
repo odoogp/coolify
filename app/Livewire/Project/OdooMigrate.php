@@ -52,9 +52,9 @@ class OdooMigrate extends Component
 
         $profile = $this->project->odooProfile;
         abort_unless($profile !== null, 404);
-        $this->gitRepository = (string) ($profile->git_repository ?? '');
-
         $this->environmentId = (string) $this->environment->id;
+        // Each environment can follow its own repository; the project one is only the fallback.
+        $this->gitRepository = (string) (OdooGit::environmentGitRepository($this->environment) ?? '');
 
         // The wizard restores into the environment the user is in; earlier runs elsewhere stay there.
         $latest = OdooMigration::query()

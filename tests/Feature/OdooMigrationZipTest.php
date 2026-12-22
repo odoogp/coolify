@@ -302,6 +302,36 @@ it('defaults to GitHub and warns that the followed branch is cloned anyway when 
         ->assertSee($notice);
 });
 
+it('suggests the repository this environment follows, not the project one', function () {
+    $githubApp = GithubApp::create([
+        'name' => 'Acme GitHub',
+        'api_url' => 'https://api.github.com',
+        'html_url' => 'https://github.com',
+        'app_id' => 123,
+        'installation_id' => 456,
+        'team_id' => $this->team->id,
+        'is_public' => false,
+    ]);
+    OdooGit::assign($this->project, $githubApp, 'acme/addons', 99, ['main'], [$this->environment->id => 'main']);
+    $this->environment->fresh()->odooBranch->update(['git_repository' => 'acme/contagp']);
+
+    Livewire::test(OdooMigrate::class, [
+        'project_uuid' => $this->project->uuid,
+        'environment_uuid' => $this->environment->uuid,
+    ])
+        ->assertSet('modulesSource', 'github')
+        ->assertSet('gitRepository', 'acme/contagp');
+
+    expect($this->project->odooProfile->fresh()->git_repository)->toBe('acme/addons');
+});
+
+it('saves the GitHub repository of a restore on the environment, not on the whole project', function () {
+    $source = file_get_contents(app_path('Jobs/MigrateOdooShJob.php'));
+
+    expect($source)->toContain("\$environmentBranch->update(['git_repository' => \$migration->git_repository]);")
+        ->and($source)->toContain('} elseif ($profile !== null) {');
+});
+
 it('keeps no custom modules as the default and shows no branch notice without GitHub', function () {
     expect(OdooGit::followedBranch($this->environment))->toBeNull();
 
