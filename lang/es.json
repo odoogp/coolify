@@ -5450,5 +5450,7 @@
     "Environment variable removed: :key": "Variable de entorno eliminada: :key",
     "app": "app",
     "apps": "apps",
-    "in :project": "en :project"
+    "in :project": "en :project",
+    "No modules from this migration. This environment follows the branch :branch, so its modules are cloned when Odoo restarts.": "Esta migración no trae módulos. Este ambiente sigue la rama :branch, así que sus módulos se clonan al reiniciar Odoo.",
+    "This environment follows the branch :branch on GitHub. Its modules are cloned again when Odoo restarts, even with this option.": "Este ambiente sigue la rama :branch en GitHub. Sus módulos se vuelven a clonar al reiniciar Odoo, aunque elijas esta opción."
 }

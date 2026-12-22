@@ -178,6 +178,8 @@ class MigrateOdooShJob implements ShouldQueue
                     }
                     OdooGit::cloneIntoService($service);
                     $migration->markStep('modules', 'success', __('Modules cloned from GitHub.'));
+                } elseif ($service->environment !== null && ($branch = OdooGit::followedBranch($service->environment)) !== null) {
+                    $migration->markStep('modules', 'skipped', __('No modules from this migration. This environment follows the branch :branch, so its modules are cloned when Odoo restarts.', ['branch' => $branch]));
                 } else {
                     $migration->markStep('modules', 'skipped', __('No custom modules to install.'));
                 }

@@ -393,6 +393,16 @@ class OdooGit
         return $application;
     }
 
+    /**
+     * The GitHub branch this environment follows, which every Odoo start clones into extra-addons; null when it follows none.
+     */
+    public static function followedBranch(Environment $environment): ?string
+    {
+        $branch = trim((string) ($environment->odooBranch?->git_branch ?? ''));
+
+        return $branch !== '' && filled(self::environmentGitRepository($environment)) ? $branch : null;
+    }
+
     public static function tracksBranch(Environment $environment): bool
     {
         return $environment->isProduction() || $environment->isStaging();

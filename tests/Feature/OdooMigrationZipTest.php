@@ -262,9 +262,10 @@ it('restores without GitHub or modules when the user picks no custom modules', f
         'project_uuid' => $this->project->uuid,
         'environment_uuid' => $this->environment->uuid,
     ])
-        ->assertSet('modulesSource', 'none')
+        ->assertSet('modulesSource', 'github')
         ->assertSee('data-odoo-modules-source', false)
         ->assertSee(__('No custom modules'))
+        ->set('modulesSource', 'none')
         ->call('attachBackupZip', $uploadId, 'acme.zip')
         ->call('start')
         ->assertHasNoErrors();
@@ -273,6 +274,50 @@ it('restores without GitHub or modules when the user picks no custom modules', f
     expect($migration->git_repository)->toBeNull()
         ->and($migration->hasAddonsZip())->toBeFalse()
         ->and($migration->status)->toBe('queued');
+});
+
+it('defaults to GitHub and warns that the followed branch is cloned anyway when no modules is picked', function () {
+    $githubApp = GithubApp::create([
+        'name' => 'Acme GitHub',
+        'api_url' => 'https://api.github.com',
+        'html_url' => 'https://github.com',
+        'app_id' => 123,
+        'installation_id' => 456,
+        'team_id' => $this->team->id,
+        'is_public' => false,
+    ]);
+    OdooGit::assign($this->project, $githubApp, 'acme/addons', 99, ['main'], [$this->environment->id => 'main']);
+    $notice = __('This environment follows the branch :branch on GitHub. Its modules are cloned again when Odoo restarts, even with this option.', ['branch' => 'main']);
+
+    expect(OdooGit::followedBranch($this->environment->fresh()))->toBe('main');
+
+    Livewire::test(OdooMigrate::class, [
+        'project_uuid' => $this->project->uuid,
+        'environment_uuid' => $this->environment->uuid,
+    ])
+        ->assertSet('modulesSource', 'github')
+        ->assertDontSee('data-odoo-modules-branch-notice', false)
+        ->set('modulesSource', 'none')
+        ->assertSee('data-odoo-modules-branch-notice', false)
+        ->assertSee($notice);
+});
+
+it('keeps no custom modules as the default and shows no branch notice without GitHub', function () {
+    expect(OdooGit::followedBranch($this->environment))->toBeNull();
+
+    Livewire::test(OdooMigrate::class, [
+        'project_uuid' => $this->project->uuid,
+        'environment_uuid' => $this->environment->uuid,
+    ])
+        ->assertSet('modulesSource', 'none')
+        ->assertDontSee('data-odoo-modules-branch-notice', false);
+});
+
+it('says in the modules step that the followed branch is cloned on restart', function () {
+    $source = file_get_contents(app_path('Jobs/MigrateOdooShJob.php'));
+
+    expect($source)->toContain('OdooGit::followedBranch($service->environment)')
+        ->and($source)->toContain('so its modules are cloned when Odoo restarts.');
 });
 
 it('asks for a repository when GitHub is chosen and for the zip when zip is chosen', function () {

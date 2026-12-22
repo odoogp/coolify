@@ -66,6 +66,7 @@ class OdooMigrate extends Component
         $this->modulesSource = match (true) {
             filled($latest?->addons_disk_path) => 'zip',
             filled($latest?->git_repository) => 'github',
+            $latest === null && $this->gitRepository !== '' => 'github',
             default => 'none',
         };
     }
@@ -362,6 +363,7 @@ class OdooMigrate extends Component
         return view('livewire.project.odoo-migrate', [
             'migration' => $migration,
             'githubReady' => $githubReady,
+            'followedBranch' => OdooGit::followedBranch($this->environment),
             'plan' => $this->project->team?->getodooPlan,
             'environmentChoices' => $this->environmentChoices(),
             'service' => $this->environment->services->first(fn ($row): bool => $row->supportsOdooJupyter()),
