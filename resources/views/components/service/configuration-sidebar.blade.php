@@ -125,23 +125,11 @@
     $moreTabs = $tabItems->reject(fn (array $item): bool => in_array($tabKey($item), $primaryRoutes, true))->values();
     $activeMore = $moreTabs->firstWhere('active', true);
 
-    // A fixed way back to where the user came from: the Odoo overview of this environment, or its resource list.
-    $backUrl = $odooIsOdoo
-        ? route('project.show', ['project_uuid' => $odooEnvParameters['project_uuid'], 'environment' => $odooEnvParameters['environment_uuid']])
-        : route('project.resource.index', $odooEnvParameters);
-    $backLabel = (string) $service->environment->name;
 @endphp
 
 {{-- Service pages: one row of tabs (most used first) and a More menu for the rest. --}}
 <nav aria-label="{{ __('Service settings') }}" data-service-tabs
     class="gc-tabs relative z-20 flex min-w-0 flex-wrap items-center gap-1 rounded-xl border border-neutral-200 bg-white p-1 dark:border-white/[0.08] dark:bg-white/[0.03] xl:col-span-full">
-    <a href="{{ $backUrl }}" {{ wireNavigate() }} data-service-back
-        title="{{ __('Back to :name', ['name' => $backLabel]) }}"
-        class="inline-flex h-9 max-w-48 items-center gap-1.5 rounded-lg px-3 text-[13.5px] font-medium whitespace-nowrap text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-black hover:no-underline dark:text-fg-dim dark:hover:bg-white/[0.06] dark:hover:text-fg">
-        <svg class="size-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" /></svg>
-        <span class="truncate">{{ $backLabel }}</span>
-    </a>
-    <span class="mx-0.5 h-5 w-px bg-neutral-200 dark:bg-white/[0.08]" aria-hidden="true"></span>
     @foreach ($primaryTabs as $tab)
         <a href="{{ $tabLink($tab) }}" @if ($tab['navigate'] ?? true) {{ wireNavigate() }} @endif
             @if ($tab['active']) aria-current="page" @endif

@@ -23,6 +23,34 @@
         ? $currentEnvironment->services()->where('uuid', $serviceUuid)->first()
         : null;
     $currentResource = $currentApplication ?? $currentDatabase ?? $currentService;
+    $projectHref = $currentProject ? route($projectDestinationRoute, ['project_uuid' => $currentProject->uuid]) : null;
+    $environmentHref = $currentProject && $currentEnvironment
+        ? ($odooProject
+            ? route('project.show', ['project_uuid' => $currentProject->uuid, 'environment' => $currentEnvironment->uuid])
+            : route('project.resource.index', ['project_uuid' => $currentProject->uuid, 'environment_uuid' => $currentEnvironment->uuid]))
+        : null;
+    $routeName = (string) request()->route()?->getName();
+    $currentSection = $odooProject && $currentEnvironment
+        ? match (true) {
+            $routeName === 'project.service.configuration' => request()->query('odooPanel') === 'github' ? 'GitHub' : __('General'),
+            $routeName === 'project.service.deployments' => __('Deployments'),
+            $routeName === 'project.service.domains' => __('Domains'),
+            $routeName === 'project.service.logs' => __('Runtime Logs'),
+            $routeName === 'project.service.command' => __('Terminal'),
+            $routeName === 'project.service.resources' => __('Resources'),
+            $routeName === 'project.service.environment-variables' => __('Environment Variables'),
+            $routeName === 'project.service.storages' => __('Persistent Storage'),
+            str_starts_with($routeName, 'project.service.scheduled-tasks') => __('Scheduled Tasks'),
+            $routeName === 'project.service.webhooks' => __('Webhooks'),
+            $routeName === 'project.service.resource-operations' => __('Resource Operations'),
+            $routeName === 'project.service.tags' => __('Tags'),
+            $routeName === 'project.service.danger' => __('Danger Zone'),
+            $routeName === 'project.odoo.migrate' => __('Migrate'),
+            $routeName === 'project.odoo.backups',
+            str_contains($routeName, 'backup') => __('Backups'),
+            default => null,
+        }
+        : null;
     $resourceItems = $currentEnvironment
         ? collect()
             ->concat($currentEnvironment->applications->map(fn ($application) => [
@@ -245,13 +273,18 @@
         <span class="shrink-0 text-neutral-300 dark:text-fg-faint px-0.5">/</span>
         {{-- Project switcher --}}
         <div class="relative min-w-0 shrink" x-data="{ open: false }" @keydown.escape.window="open = false">
-            <button type="button" @click="open = !open" @click.outside="open = false" title="{{ __('Switch project') }}"
-                class="flex items-center gap-1.5 min-w-0 h-8 px-2 rounded-md opacity-70 transition-[background-color,opacity] hover:opacity-100 hover:bg-neutral-100 dark:hover:bg-white/[0.05]">
-                <span class="min-w-0 truncate font-semibold text-black dark:text-fg">{{ $currentProject->name }}</span>
+            <div class="flex min-w-0 items-center" @click.outside="open = false">
+                <a href="{{ $projectHref }}" {{ wireNavigate() }} data-breadcrumb-link="project"
+                    class="min-w-0 h-8 inline-flex items-center rounded-md pl-2 pr-1 opacity-70 transition-[background-color,opacity] hover:opacity-100 hover:bg-neutral-100 hover:no-underline dark:hover:bg-white/[0.05]">
+                    <span class="min-w-0 truncate font-semibold text-black dark:text-fg">{{ $currentProject->name }}</span>
+                </a>
+                <button type="button" @click="open = !open" title="{{ __('Switch project') }}" aria-label="{{ __('Switch project') }}"
+                    class="flex h-8 shrink-0 items-center rounded-md px-1 opacity-70 transition-[background-color,opacity] hover:opacity-100 hover:bg-neutral-100 dark:hover:bg-white/[0.05]">
                 <svg class="size-4 shrink-0 text-neutral-400 dark:text-fg-faint" viewBox="0 0 24 24" fill="none">
                     <path d="M8 9l4-4 4 4M8 15l4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
                 </svg>
             </button>
+            </div>
             <div x-show="open" x-cloak x-transition.opacity.duration.120ms
                 class="listbox-panel scrollbar left-0! z-[90]! max-h-80! min-w-56 max-w-72">
                 <div class="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-neutral-400 dark:text-fg-faint">
@@ -271,13 +304,18 @@
         <span class="shrink-0 text-neutral-300 dark:text-fg-faint px-0.5">/</span>
         {{-- Environment switcher --}}
         <div class="relative min-w-0 shrink" x-data="{ open: false }" @keydown.escape.window="open = false">
-            <button type="button" @click="open = !open" @click.outside="open = false" title="{{ __('Switch environment') }}"
-                class="flex items-center gap-1.5 min-w-0 h-8 px-2 rounded-md opacity-70 transition-[background-color,opacity] hover:opacity-100 hover:bg-neutral-100 dark:hover:bg-white/[0.05]">
-                <span class="min-w-0 truncate font-semibold text-black dark:text-fg">{{ $currentEnvironment->name }}</span>
+            <div class="flex min-w-0 items-center" @click.outside="open = false">
+                <a href="{{ $environmentHref }}" {{ wireNavigate() }} data-breadcrumb-link="environment"
+                    class="min-w-0 h-8 inline-flex items-center rounded-md pl-2 pr-1 opacity-70 transition-[background-color,opacity] hover:opacity-100 hover:bg-neutral-100 hover:no-underline dark:hover:bg-white/[0.05]">
+                    <span class="min-w-0 truncate font-semibold text-black dark:text-fg">{{ $currentEnvironment->name }}</span>
+                </a>
+                <button type="button" @click="open = !open" title="{{ __('Switch environment') }}" aria-label="{{ __('Switch environment') }}"
+                    class="flex h-8 shrink-0 items-center rounded-md px-1 opacity-70 transition-[background-color,opacity] hover:opacity-100 hover:bg-neutral-100 dark:hover:bg-white/[0.05]">
                 <svg class="size-4 shrink-0 text-neutral-400 dark:text-fg-faint" viewBox="0 0 24 24" fill="none">
                     <path d="M8 9l4-4 4 4M8 15l4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
                 </svg>
             </button>
+            </div>
             <div x-show="open" x-cloak x-transition.opacity.duration.120ms
                 class="listbox-panel scrollbar left-0! z-[90]! max-h-80! min-w-52 max-w-72">
                 <div class="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-neutral-400 dark:text-fg-faint">
@@ -291,6 +329,11 @@
                 @endforeach
             </div>
         </div>
+    @endif
+
+    @if ($currentSection)
+        <span class="shrink-0 text-neutral-300 dark:text-fg-faint px-0.5">/</span>
+        <span data-breadcrumb-current aria-current="page" class="min-w-0 truncate px-2 font-semibold text-black dark:text-fg">{{ $currentSection }}</span>
     @endif
 
     @if ($currentResource && ! $odooProject)

@@ -17,6 +17,8 @@ use App\Models\Team;
 use App\Models\User;
 use App\Support\OdooGit;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
@@ -73,15 +75,45 @@ it('deletes the GitHub modules helper together with the Odoo service', function 
         ->and($this->environment->fresh()->odooBranch->addons_application_id)->toBeNull();
 });
 
-it('shows a way back to the Odoo environment overview on every service page', function () {
+/**
+ * Render the top breadcrumb as it appears on a named service route.
+ */
+function odooBreadcrumbOn(object $test, string $routeName, array $query = []): string
+{
+    $parameters = [
+        'project_uuid' => $test->project->uuid,
+        'environment_uuid' => $test->environment->uuid,
+        'service_uuid' => $test->service->uuid,
+    ];
+    $request = Request::create(route($routeName, [...$parameters, ...$query]));
+    $route = app('router')->getRoutes()->getByName($routeName);
+    $route->bind($request);
+    $request->setRouteResolver(fn () => $route);
+    app()->instance('request', $request);
+
+    return Blade::render('<x-top-breadcrumb />');
+}
+
+it('shows Odoo-style breadcrumbs: project and environment as links, then the current section', function () {
+    $html = odooBreadcrumbOn($this, 'project.service.deployments');
+
+    expect($html)->toContain('data-breadcrumb-link="project"')
+        ->and($html)->toContain('data-breadcrumb-link="environment"')
+        ->and($html)->toContain(e(route('project.show', ['project_uuid' => $this->project->uuid, 'environment' => $this->environment->uuid])))
+        ->and($html)->toContain('data-breadcrumb-current')
+        ->and($html)->toContain(__('Deployments'));
+
+    expect(odooBreadcrumbOn($this, 'project.service.configuration', ['odooPanel' => 'github']))
+        ->toMatch('/data-breadcrumb-current[^>]*>GitHub</');
+});
+
+it('drops the back pill from the service tabs now that the breadcrumb leads back', function () {
     $html = (string) $this->blade(
         '<x-service.configuration-sidebar :service="$service" current-route="project.service.configuration" panel="github" />',
         ['service' => $this->service],
     );
 
-    expect($html)->toContain('data-service-back')
-        ->and($html)->toContain(e(route('project.show', ['project_uuid' => $this->project->uuid, 'environment' => $this->environment->uuid])))
-        ->and($html)->toContain('production');
+    expect($html)->not->toContain('data-service-back');
 });
 
 function odooConfigurationFor(object $test): Configuration
