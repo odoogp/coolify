@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Domain\Odoo\OdooAbilities;
+use App\Models\OdooMigration;
 use App\Models\Project;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -77,6 +78,6 @@ class OdooMigrationUploadController extends Controller
     /** Where the chunks of one upload are joined, on the local disk. */
     public static function partPath(Project $project, string $uploadId): string
     {
-        return 'odoo-migrations/uploads/'.$project->uuid.'/'.$uploadId.'.part';
+        return OdooMigration::STORAGE_ROOT.'/uploads/'.$project->uuid.'/'.$uploadId.'.part';
     }
 }

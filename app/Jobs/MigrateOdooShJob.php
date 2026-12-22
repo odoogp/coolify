@@ -71,7 +71,7 @@ class MigrateOdooShJob implements ShouldQueue
                 ? Storage::disk('local')->path((string) $migration->addons_disk_path)
                 : null;
             if (! is_file($databasePath) || ($filestorePath !== null && ! is_file($filestorePath))) {
-                throw new RuntimeException(__('Migration files are missing on disk.'));
+                throw new RuntimeException(__('The uploaded backup is no longer on the server (Coolify was restarted or updated). Upload it again.'));
             }
             if ($addonsPath !== null && ! is_file($addonsPath)) {
                 throw new RuntimeException(__('The modules zip is missing on disk.'));
@@ -193,7 +193,7 @@ class MigrateOdooShJob implements ShouldQueue
             });
 
             $migration->update(['status' => 'complete', 'environment_id' => $target->id]);
-            Storage::disk('local')->deleteDirectory('odoo-migrations/'.$migration->project->uuid.'/'.$migration->uuid);
+            Storage::disk('local')->deleteDirectory($migration->storageDirectory());
             OdooAuditLog::write($migration->user_id, $migration->project_id, $target->id, 'odoo.migrate.sh', 'finished', [
                 'migration_id' => $migration->id,
                 'environment' => $target->name,

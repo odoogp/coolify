@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\Storage;
 
 class OdooMigration extends BaseModel
 {
@@ -54,6 +55,12 @@ class OdooMigration extends BaseModel
     /** One Odoo backup zip (dump.sql + filestore/ + manifest.json), as Odoo and Odoo.sh download it. */
     public const FORMAT_ODOO_ZIP = 'odoo_zip';
 
+    /**
+     * Uploaded migration files live under storage/app/backups, which the production compose mounts from
+     * /data/coolify/backups: they survive a Coolify restart or upgrade. Any other storage/app folder does not.
+     */
+    public const STORAGE_ROOT = 'backups/odoo-migrations';
+
     /** Restore steps, in order, as the wizard shows them. */
     public const STEPS = ['prepare', 'upload', 'database', 'filestore', 'modules', 'start'];
 
@@ -69,6 +76,25 @@ class OdooMigration extends BaseModel
         }
 
         return filled($this->database_disk_path) && filled($this->filestore_disk_path);
+    }
+
+    /** Folder of this migration's files on the local disk. */
+    public function storageDirectory(): string
+    {
+        return self::STORAGE_ROOT.'/'.$this->project->uuid.'/'.$this->uuid;
+    }
+
+    /** The uploaded files are still on disk, not only recorded in the database. */
+    public function filesAreOnDisk(): bool
+    {
+        if (! $this->hasFiles()) {
+            return false;
+        }
+
+        $disk = Storage::disk('local');
+        $paths = array_filter([$this->database_disk_path, $this->isOdooZip() ? null : $this->filestore_disk_path, $this->addons_disk_path]);
+
+        return collect($paths)->every(fn ($path): bool => $disk->exists((string) $path));
     }
 
     /**

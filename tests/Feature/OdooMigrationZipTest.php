@@ -320,6 +320,46 @@ it('says in the modules step that the followed branch is cloned on restart', fun
         ->and($source)->toContain('so its modules are cloned when Odoo restarts.');
 });
 
+it('keeps uploaded backups in a folder that survives a Coolify restart', function () {
+    Queue::fake();
+    Storage::fake('local');
+    $uploadId = (string) Str::uuid();
+    uploadOdooZipInChunks($this, odooBackupZipBytes(), $uploadId);
+
+    Livewire::test(OdooMigrate::class, [
+        'project_uuid' => $this->project->uuid,
+        'environment_uuid' => $this->environment->uuid,
+    ])->call('attachBackupZip', $uploadId, 'acme.zip');
+
+    $migration = OdooMigration::query()->where('project_id', $this->project->id)->firstOrFail();
+    expect($migration->database_disk_path)->toStartWith('backups/odoo-migrations/')
+        ->and(file_get_contents(base_path('docker-compose.prod.yml')))->toContain('/data/coolify/backups:/var/www/html/storage/app/backups');
+});
+
+it('asks to upload again instead of queueing when the backup is gone from disk', function () {
+    Queue::fake();
+    Storage::fake('local');
+    $uploadId = (string) Str::uuid();
+    uploadOdooZipInChunks($this, odooBackupZipBytes(), $uploadId);
+
+    $component = Livewire::test(OdooMigrate::class, [
+        'project_uuid' => $this->project->uuid,
+        'environment_uuid' => $this->environment->uuid,
+    ])->call('attachBackupZip', $uploadId, 'acme.zip');
+
+    $migration = OdooMigration::query()->where('project_id', $this->project->id)->firstOrFail();
+    Storage::disk('local')->deleteDirectory($migration->storageDirectory());
+
+    $component->set('modulesSource', 'none')
+        ->call('start')
+        ->assertHasErrors('backupZip')
+        ->assertSee(__('The uploaded backup is no longer on the server (Coolify was restarted or updated). Upload it again.'));
+
+    Queue::assertNothingPushed();
+    expect($migration->fresh()->status)->toBe('draft')
+        ->and($migration->fresh()->database_disk_path)->toBeNull();
+});
+
 it('asks for a repository when GitHub is chosen and for the zip when zip is chosen', function () {
     Queue::fake();
     Storage::fake('local');

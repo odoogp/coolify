@@ -118,7 +118,7 @@ class OdooMigrate extends Component
         }
 
         $migration = $this->draft();
-        $base = 'odoo-migrations/'.$this->project->uuid.'/'.$migration->uuid;
+        $base = $migration->storageDirectory();
         $databasePath = $this->databaseDump->storeAs($base, 'database.dump', 'local');
         $filestorePath = $this->filestoreArchive->storeAs($base, 'filestore.tar.gz', 'local');
         $addonsPath = null;
@@ -194,7 +194,7 @@ class OdooMigrate extends Component
         }
 
         $migration = $this->draft();
-        $base = 'odoo-migrations/'.$this->project->uuid.'/'.$migration->uuid;
+        $base = $migration->storageDirectory();
         $destination = $base.'/backup.zip';
         $disk->makeDirectory($base);
         $disk->delete($destination);
@@ -247,7 +247,7 @@ class OdooMigrate extends Component
         $this->validate(['addonsZip' => ['required', 'file', 'max:256000']]);
 
         $migration = $this->draft();
-        $base = 'odoo-migrations/'.$this->project->uuid.'/'.$migration->uuid;
+        $base = $migration->storageDirectory();
         $migration->update([
             'addons_disk_path' => $this->addonsZip->storeAs($base, 'addons.zip', 'local'),
             'addons_original_name' => $this->addonsZip->getClientOriginalName(),
@@ -296,6 +296,21 @@ class OdooMigrate extends Component
         $migration = $this->draft();
         if (! $migration->hasFiles()) {
             $this->dispatch('error', __('Upload the Odoo backup zip first.'));
+
+            return;
+        }
+        if (! $migration->filesAreOnDisk()) {
+            $migration->update([
+                'status' => 'draft',
+                'database_disk_path' => null,
+                'database_original_name' => null,
+                'filestore_disk_path' => null,
+                'filestore_original_name' => null,
+                'addons_disk_path' => null,
+                'addons_original_name' => null,
+                'meta' => null,
+            ]);
+            $this->addError('backupZip', __('The uploaded backup is no longer on the server (Coolify was restarted or updated). Upload it again.'));
 
             return;
         }
