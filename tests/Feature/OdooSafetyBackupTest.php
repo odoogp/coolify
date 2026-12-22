@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Support\OdooGit;
 use App\Support\OdooZipBackup;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Process;
 
 uses(RefreshDatabase::class);
@@ -72,6 +73,24 @@ it('saves a safety backup in Backups before a database is replaced', function ()
         ->and($backup->status)->toBe('complete')
         ->and($backup->filesize)->toBe(2048)
         ->and($backup->environment_id)->toBe($this->environment->id);
+});
+
+it('saves a safety backup while the same job already holds the server lock', function () {
+    Process::fake([
+        '*pg_database*' => Process::result(output: '1'),
+        '*test -f*' => Process::result(output: 'ok'),
+        '*stat -c*' => Process::result(output: '2048'),
+        '*' => Process::result(output: ''),
+    ]);
+    $server = $this->service->destination->server;
+
+    $startedAt = microtime(true);
+    $backup = OdooGit::whileServerIsFree($server, fn () => OdooZipBackup::safetyBackup($this->service));
+
+    expect($backup)->toBeInstanceOf(OdooBackup::class)
+        ->and($backup->status)->toBe('complete')
+        ->and(microtime(true) - $startedAt)->toBeLessThan(5)
+        ->and(Cache::lock('gpsh-host-'.$server->id, 10)->get())->toBeTrue();
 });
 
 it('stops the restore and never drops the database when the safety backup fails', function () {

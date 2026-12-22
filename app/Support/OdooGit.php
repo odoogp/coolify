@@ -858,11 +858,17 @@ class OdooGit
 
     /**
      * One start or database copy at a time on a server.
+     * Reentrant within one process: work nested in work already holding the lock (a migration's safety backup) runs at once instead of waiting on itself.
      * ponytail: the waiter gives up after 10 minutes; the lock itself expires after 30 if the job dies. A single dump is not size-capped.
      */
     public static function whileServerIsFree(Server $server, callable $work): mixed
     {
-        $lock = Cache::lock('gpsh-host-'.$server->id, 1800);
+        $key = 'gpsh-host-'.$server->id;
+        if (isset(self::$heldServerLocks[$key])) {
+            return $work();
+        }
+
+        $lock = Cache::lock($key, 1800);
 
         try {
             $lock->block(600);
@@ -870,12 +876,18 @@ class OdooGit
             throw new RuntimeException(__('Another environment is still being copied on this server. Try again when it finishes.'));
         }
 
+        self::$heldServerLocks[$key] = true;
+
         try {
             return $work();
         } finally {
+            unset(self::$heldServerLocks[$key]);
             $lock->release();
         }
     }
+
+    /** @var array<string, true> Server locks this process holds right now. */
+    private static array $heldServerLocks = [];
 
     public static function publicHttpsUrl(Service $service): string
     {
