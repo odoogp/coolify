@@ -4520,7 +4520,7 @@
     "Available since :date": "Disponible desde :date",
     "The date is saved when you publish.": "La fecha se guarda al publicar.",
     "Nothing launched yet": "Aún no hay nada lanzado",
-    "Pick a service from the catalog and launch it in one click. Odoo stays the recommended hook; any visible template works.": "Elige un servicio del catálogo y lánzalo en un clic. Odoo es el gancho recomendado; cualquier plantilla visible sirve.",
+    "Pick an app from the catalog and launch it in one click.": "Elige una app del catálogo y lánzala en un clic.",
     "Which server should run this?": "¿En qué servidor debe correr?",
     "Search the catalog": "Buscar en el catálogo",
     "Browse full catalog": "Ver catálogo completo",
@@ -5447,5 +5447,8 @@
     "Storage changed: :name": "Almacenamiento cambiado: :name",
     "Environment variable added: :key": "Variable de entorno añadida: :key",
     "Environment variable changed: :key": "Variable de entorno cambiada: :key",
-    "Environment variable removed: :key": "Variable de entorno eliminada: :key"
+    "Environment variable removed: :key": "Variable de entorno eliminada: :key",
+    "app": "app",
+    "apps": "apps",
+    "in :project": "en :project"
 }

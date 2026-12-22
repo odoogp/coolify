@@ -395,3 +395,44 @@ it('does not touch a repository that already has branches', function () {
 
     Http::assertNotSent(fn ($request) => in_array($request->method(), ['PUT', 'POST'], true));
 });
+
+it('rebuilds the branch picker when refresh brings a new github branch', function () {
+    config(['app.debug' => false, 'app.maintenance.driver' => 'file', 'cache.default' => 'array']);
+    Cache::put('github-installation-token:'.$this->githubApp->id, 'test-token', 3000);
+    Http::fake([
+        'https://api.github.com/installation/repositories*' => Http::response(['total_count' => 1, 'repositories' => [[
+            'id' => 1499383211, 'name' => 'contagp', 'owner' => ['login' => 'Arielmim97'], 'default_branch' => 'main',
+        ]]]),
+        'https://api.github.com/repos/Arielmim97/contagp/branches*' => Http::sequence()
+            ->push([['name' => 'main']])
+            ->whenEmpty(Http::response([['name' => 'main'], ['name' => 'produccion']])),
+        '*' => Http::response([], 200),
+    ]);
+
+    $page = $this->get(route('project.service.configuration', [
+        'project_uuid' => $this->project->uuid,
+        'environment_uuid' => $this->environment->uuid,
+        'service_uuid' => $this->service->uuid,
+    ]))->assertOk();
+    preg_match_all('/wire:snapshot="([^"]+)"/', $page->getContent(), $all);
+    $snapshot = collect($all[1])->map(fn ($raw) => html_entity_decode($raw))
+        ->first(fn ($raw) => str_contains($raw, 'project.service.configuration'));
+
+    $snapshot = livewireCall($this, $snapshot, 'reloadOdooRepositories', [], ['odooRepoMode' => 'existing'])->assertOk()->json('components.0.snapshot');
+    $first = livewireCall($this, $snapshot, '', [], ['odooRepositoryId' => 1499383211])->assertOk();
+    $second = livewireCall($this, $first->json('components.0.snapshot'), 'reloadOdooRepositories')->assertOk();
+
+    $keyOf = function (string $html): string {
+        preg_match('/wire:key="(odoo-branch-picker-[^"]+)"/', $html, $match);
+
+        return $match[1] ?? '';
+    };
+    $firstKey = $keyOf((string) $first->json('components.0.effects.html'));
+    $secondHtml = (string) $second->json('components.0.effects.html');
+
+    // Alpine keeps the options it was first given: a new key makes Livewire rebuild the picker.
+    expect($firstKey)->not->toBe('')
+        ->and($keyOf($secondHtml))->not->toBe('')
+        ->and($keyOf($secondHtml))->not->toBe($firstKey)
+        ->and($secondHtml)->toContain('produccion');
+});

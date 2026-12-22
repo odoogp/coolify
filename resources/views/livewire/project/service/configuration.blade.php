@@ -369,7 +369,8 @@
                                     @else
                                         <div class="w-full max-w-3xl space-y-2">
                                             <div class="grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
-                                                <div class="min-w-0">
+                                                {{-- The listbox keeps its first options in Alpine: a new key rebuilds it after Refresh. --}}
+                                                <div class="min-w-0" wire:key="odoo-repository-picker-{{ md5(json_encode(array_column($odooRepositories, 'id'))) }}">
                                                     @if ($odooRepositories !== [])
                                                         <x-forms.searchable-listbox id="odooRepositoryId" label="{{ __('Repository') }}" live
                                                             searchPlaceholder="{{ __('Search repositories') }}"
@@ -384,7 +385,7 @@
                                                         </p>
                                                     @endif
                                                 </div>
-                                                <div class="min-w-0">
+                                                <div class="min-w-0" wire:key="odoo-branch-picker-{{ md5(json_encode([$odooRepositoryFullName, $odooGithubBranches, $takenGithubBranches])) }}">
                                                     @if ($odooGithubBranches !== [])
                                                         <x-forms.searchable-listbox id="odooBranch" label="{{ __('GitHub branch') }}"
                                                             searchPlaceholder="{{ __('Search branches') }}"

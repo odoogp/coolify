@@ -10,8 +10,8 @@
                     @if ($odooOnly)
                         {{ __('Odoo environment in :project', ['project' => $project->name]) }}
                     @else
-                    <span x-text="`${resources.length} ${resources.length === 1 ? 'resource' : 'resources'}`"></span>
-                    in {{ $project->name }}
+                    <span x-text="`${resources.length} ${resources.length === 1 ? @js(__('app')) : @js(__('apps'))}`"></span>
+                    {{ __('in :project', ['project' => $project->name]) }}
                     @endif
                 </p>
             </div>
@@ -71,7 +71,7 @@
         @if ($environment->isEmpty())
             @if (auth()->user()->can('createAnyResource'))
                 <x-empty title="{{ __('Nothing launched yet') }}"
-                    description="{{ __('Pick a service from the catalog and launch it in one click. Odoo stays the recommended hook; any visible template works.') }}"
+                    description="{{ __('Pick an app from the catalog and launch it in one click.') }}"
                     icon-name="layers">
                     <x-slot:contents>
                         @if ($needsServer)
