@@ -329,3 +329,14 @@ it('waits for the vector extension itself, not only for Odoo to answer', functio
         ->and($source)->toContain('$this->waitForVectorExtension($service, $migration);')
         ->and($source)->not->toContain("\$activity = StartService::run(\$service, pullLatestImages: false);\n        \$this->waitForServiceStart(\$activity, \$service);\n    }\n\n    /**\n     * Poll");
 });
+
+it('starts the target Odoo before taking the safety backup of a stopped environment', function () {
+    $source = file_get_contents(app_path('Jobs/MigrateOdooShJob.php'));
+    $start = strpos($source, '$this->startOdooIfNeeded($service);');
+    $safety = strpos($source, 'OdooZipBackup::safetyBackup($service)');
+
+    // A stopped container made the safety backup fail with "container ... is not running".
+    expect($start)->not->toBeFalse()
+        ->and($safety)->not->toBeFalse()
+        ->and($start)->toBeLessThan($safety);
+});

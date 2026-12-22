@@ -64,15 +64,6 @@ class MigrateOdooShJob implements ShouldQueue
             $service = $this->ensureOdooService($target, $migration->project);
             $service->loadMissing('destination.server');
 
-            // Never replace a database without a copy in Backups first. A failed copy stops here.
-            if ($hadOdoo) {
-                $migration->log(__('Saving a safety backup of the current database before replacing it.'));
-                $safety = OdooZipBackup::safetyBackup($service);
-                $migration->log($safety instanceof OdooBackup
-                    ? __('Safety backup saved in Backups. Restore it there to undo this migration.')
-                    : __('This environment has no database yet. No safety backup needed.'));
-            }
-
             $isZip = $migration->isOdooZip();
             $databasePath = Storage::disk('local')->path((string) $migration->database_disk_path);
             $filestorePath = $isZip ? null : Storage::disk('local')->path((string) $migration->filestore_disk_path);
@@ -93,7 +84,7 @@ class MigrateOdooShJob implements ShouldQueue
 
             $remoteDir = '/tmp/gpsh-migrate-'.$migration->uuid;
 
-            OdooGit::whileServerIsFree($server, function () use ($server, $service, $databasePath, $filestorePath, $addonsPath, $remoteDir, $migration, $isZip, &$step): void {
+            OdooGit::whileServerIsFree($server, function () use ($server, $service, $databasePath, $filestorePath, $addonsPath, $remoteDir, $migration, $isZip, $hadOdoo, &$step): void {
                 $needsVector = $isZip && $this->backupNeedsVector($migration, $databasePath);
                 if ($needsVector) {
                     $this->ensurePgvector($service, $migration);
@@ -101,6 +92,16 @@ class MigrateOdooShJob implements ShouldQueue
                 $this->startOdooIfNeeded($service);
                 if ($needsVector) {
                     $this->waitForVectorExtension($service, $migration);
+                }
+
+                // Never replace a database without a copy in Backups first. A failed copy stops here.
+                // The copy runs after the start: a stopped environment has no container to copy from.
+                if ($hadOdoo) {
+                    $migration->log(__('Saving a safety backup of the current database before replacing it.'));
+                    $safety = OdooZipBackup::safetyBackup($service);
+                    $migration->log($safety instanceof OdooBackup
+                        ? __('Safety backup saved in Backups. Restore it there to undo this migration.')
+                        : __('This environment has no database yet. No safety backup needed.'));
                 }
                 $migration->markStep('prepare', 'success', __('Odoo is running.'));
 
