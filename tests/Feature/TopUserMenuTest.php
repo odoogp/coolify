@@ -66,7 +66,7 @@ it('changes appearance from a submenu instead of navigating to a separate page',
         ->toContain('this.open = false;')
         ->toContain('<div x-show="open" x-cloak @class([')
         ->toContain('<div x-show="appearanceOpen" x-cloak class="mx-1 grid shrink-0 gap-0.5 pb-1 pl-6">')
-        ->not->toContain('x-collapse');
+        ->not->toContain('x-collapse')
         ->not->toContain('<template x-if="open">')
         ->not->toContain('x-show.important="open"')
         ->not->toContain('<div x-show="open" x-cloak x-transition.opacity.duration.120ms')

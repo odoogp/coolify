@@ -87,6 +87,9 @@ class Configuration extends Component
 
     public bool $associatingWithoutGithub = false;
 
+    /** First launch: once GitHub is linked, ask whether to restore a database or start a clean Odoo. */
+    public bool $odooNextStep = false;
+
     /**
      * This environment has no git_branch yet — show the one-time repository picker.
      * After associate, repo + branch stay locked on this panel.
@@ -737,7 +740,10 @@ class Configuration extends Component
                     return $this->queueAssociateOdooRepository($githubApp);
                 }
 
-                return $this->startPlannedLaunch(createRepository: true);
+                // First launch: create the repository, then let the user choose restore or clean.
+                $this->odooNextStep = true;
+
+                return $this->queueAssociateOdooRepository($githubApp);
             }
 
             $branch = trim($this->odooBranch);
@@ -757,6 +763,9 @@ class Configuration extends Component
                 throw new InvalidArgumentException('Each environment needs its own GitHub branch on the same repository. Pick another tip, or create a new branch on GitHub first.');
             }
 
+            // First launch: link only, then let the user choose restore or clean.
+            $this->odooNextStep = $this->awaitingRepositoryChoice;
+
             // Attach runs in a job only — never GitHub HTTP inside this Livewire request.
             return $this->queueAssociateOdooRepository(
                 $githubApp,
@@ -764,7 +773,7 @@ class Configuration extends Component
                 existingRepositoryId: $repositoryId,
                 existingBranch: $branch,
                 existingBranches: $branches,
-                startLaunch: $this->awaitingRepositoryChoice || $this->associatingWithoutGithub,
+                startLaunch: $this->associatingWithoutGithub && ! $this->awaitingRepositoryChoice,
             );
         } catch (InvalidArgumentException|RuntimeException $exception) {
             $this->dispatch('error', __($exception->getMessage()));
@@ -870,8 +879,30 @@ class Configuration extends Component
         }
     }
 
+    /** Next step after linking GitHub on a first launch: restore a database from a backup. */
+    public function restoreDatabaseAfterGithub(): mixed
+    {
+        $this->authorize('update', $this->service);
+        $this->odooNextStep = false;
+
+        return redirect()->route('project.odoo.migrate', [
+            'project_uuid' => $this->project->uuid,
+            'environment_uuid' => $this->environment->uuid,
+        ]);
+    }
+
+    /** Next step after linking GitHub on a first launch: start a clean Odoo with the repository's modules. */
+    public function launchCleanAfterGithub(): mixed
+    {
+        $this->authorize('update', $this->service);
+        $this->odooNextStep = false;
+
+        return $this->startPlannedLaunch();
+    }
+
     public function dismissAssociateError(): void
     {
+        $this->odooNextStep = false;
         $this->associateRunning = false;
         $this->associateError = null;
         if (is_string($this->associateKey) && $this->associateKey !== '') {

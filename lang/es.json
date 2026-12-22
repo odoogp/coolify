@@ -5453,5 +5453,11 @@
     "in :project": "en :project",
     "No modules from this migration. This environment follows the branch :branch, so its modules are cloned when Odoo restarts.": "Esta migración no trae módulos. Este ambiente sigue la rama :branch, así que sus módulos se clonan al reiniciar Odoo.",
     "This environment follows the branch :branch on GitHub. Its modules are cloned again when Odoo restarts, even with this option.": "Este ambiente sigue la rama :branch en GitHub. Sus módulos se vuelven a clonar al reiniciar Odoo, aunque elijas esta opción.",
-    "The uploaded backup is no longer on the server (Coolify was restarted or updated). Upload it again.": "La copia subida ya no está en el servidor (Coolify se reinició o se actualizó). Súbela de nuevo."
+    "The uploaded backup is no longer on the server (Coolify was restarted or updated). Upload it again.": "La copia subida ya no está en el servidor (Coolify se reinició o se actualizó). Súbela de nuevo.",
+    "Back to :name": "Volver a :name",
+    "GitHub is linked. What do you want to do now?": "GitHub quedó asociado. ¿Qué quieres hacer ahora?",
+    "Restore a database": "Restaurar una base de datos",
+    "Upload an Odoo backup zip and start from your data.": "Sube un zip de respaldo de Odoo y empieza con tus datos.",
+    "Start a clean Odoo": "Montar Odoo limpio",
+    "A new empty database with the modules of your branch.": "Una base nueva y vacía con los módulos de tu rama."
 }

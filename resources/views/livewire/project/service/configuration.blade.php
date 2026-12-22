@@ -132,6 +132,21 @@
                                         </p>
                                     </div>
                                 @endunless
+                                @if ($odooNextStep && ! $associateRunning && ! $associateError)
+                                    <div class="rounded-xl border border-[#2563EB]/30 bg-[#2563EB]/[0.04] p-4 dark:border-sky-400/20 dark:bg-sky-400/[0.05]" data-odoo-next-step>
+                                        <p class="text-sm font-semibold text-neutral-900 dark:text-fg">{{ __('GitHub is linked. What do you want to do now?') }}</p>
+                                        <div class="mt-3 grid gap-2 sm:grid-cols-2">
+                                            <button type="button" wire:click="restoreDatabaseAfterGithub" class="rounded-lg border border-neutral-200 bg-white px-4 py-3 text-left hover:border-[#2563EB] dark:border-white/[0.08] dark:bg-white/[0.03] dark:hover:border-sky-400">
+                                                <span class="block text-[13px] font-semibold text-neutral-900 dark:text-fg">{{ __('Restore a database') }}</span>
+                                                <span class="block text-[12px] text-neutral-500 dark:text-fg-dim">{{ __('Upload an Odoo backup zip and start from your data.') }}</span>
+                                            </button>
+                                            <button type="button" wire:click="launchCleanAfterGithub" class="rounded-lg border border-neutral-200 bg-white px-4 py-3 text-left hover:border-[#2563EB] dark:border-white/[0.08] dark:bg-white/[0.03] dark:hover:border-sky-400">
+                                                <span class="block text-[13px] font-semibold text-neutral-900 dark:text-fg">{{ __('Start a clean Odoo') }}</span>
+                                                <span class="block text-[12px] text-neutral-500 dark:text-fg-dim">{{ __('A new empty database with the modules of your branch.') }}</span>
+                                            </button>
+                                        </div>
+                                    </div>
+                                @endif
                                 @if ($odooGithubLinked && ! $odooAccountChanged)
                                     @php
                                         $odooBranchRecord = $environment->odooBranch;
@@ -442,7 +457,7 @@
                                         <x-forms.button type="button" wire:click="associateOdooRepository" canGate="update" :canResource="$service" isHighlighted
                                             :disabled="$associateRunning || ($showCreateOdooRepository && $odooGithubIsPersonal)">
                                             {{ $showCreateOdooRepository
-                                                ? ($associatingWithoutGithub ? __('Create repository') : __('Create repository and launch'))
+                                                ? __('Create repository')
                                                 : __('Associate repository') }}
                                         </x-forms.button>
                                         @unless ($associatingWithoutGithub || ($needsEnvironmentGithubLink && filled($project->odooProfile?->git_repository)))

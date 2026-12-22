@@ -8,6 +8,7 @@ use App\Jobs\CheckHelperImageJob;
 use App\Jobs\CheckTraefikVersionJob;
 use App\Jobs\CleanupInstanceStuffsJob;
 use App\Jobs\CleanupOrphanedPreviewContainersJob;
+use App\Jobs\CleanupOrphanedVolumesJob;
 use App\Jobs\CleanupStaleMultiplexedConnections;
 use App\Jobs\NotifyGetOdooServerInvoicesJob;
 use App\Jobs\PullChangelog;
@@ -95,6 +96,9 @@ class Kernel extends ConsoleKernel
 
             // Cleanup orphaned PR preview containers daily
             $this->scheduleInstance->job(new CleanupOrphanedPreviewContainersJob)->daily()->onOneServer();
+
+            // Nightly: orphaned volumes (resource gone 7+ days), GetCloud temp files and abandoned migration uploads
+            $this->scheduleInstance->job(new CleanupOrphanedVolumesJob)->dailyAt('03:30')->timezone($this->instanceTimezone)->onOneServer();
         }
     }
 

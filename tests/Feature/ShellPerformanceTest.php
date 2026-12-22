@@ -24,7 +24,7 @@ it('lazy loads hidden menus and mobile-only shell copies', function () {
         ->toContain('<livewire:upgrade key="mobile-upgrade" lazy />')
         ->toContain('<livewire:gpsh-notice-bell key="notice-bell-mobile" lazy />')
         ->and($menu)
-        ->toContain('<livewire:settings-dropdown trigger="account-menu" lazy />')
+        ->not->toContain('<livewire:settings-dropdown')
         ->toContain('<livewire:help lazy />')
         ->and(substr_count($switcher, '<livewire:team.create'))->toBe(substr_count($switcher, 'lazy />'));
 });

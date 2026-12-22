@@ -67,3 +67,9 @@ it('uses the default button palette for the changelog fetch action in light mode
         ->toContain('wire:click="manualFetchChangelog"')
         ->not->toContain('bg-coolgray-200 hover:bg-coolgray-300');
 });
+
+it('hides the Coolify release notes from the account menu', function () {
+    $menu = file_get_contents(resource_path('views/components/top-user-menu.blade.php'));
+
+    expect($menu)->not->toContain('<livewire:settings-dropdown');
+});

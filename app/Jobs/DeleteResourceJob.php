@@ -99,7 +99,8 @@ class DeleteResourceJob implements ShouldBeEncrypted, ShouldQueue
             ]);
         }
 
-        DB::transaction(function (): void {
+        $odooAddons = collect();
+        DB::transaction(function () use (&$odooAddons): void {
             try {
                 $this->deleteScheduledVolumeBackups();
             } catch (\Throwable $e) {
@@ -111,6 +112,7 @@ class DeleteResourceJob implements ShouldBeEncrypted, ShouldQueue
             }
 
             if ($this->resource instanceof Service) {
+                $odooAddons = app(DeleteService::class)->detachOdooAddons($this->resource);
                 app(DeleteService::class)->deleteLocal($this->resource);
 
                 return;
@@ -129,6 +131,11 @@ class DeleteResourceJob implements ShouldBeEncrypted, ShouldQueue
             $this->resource->environment_variables()->delete();
             $this->resource->forceDelete();
         });
+
+        foreach ($odooAddons as $application) {
+            $application->delete();
+            self::dispatch($application, $this->deleteVolumes, $this->deleteConnectedNetworks, $this->deleteConfigurations, $this->dockerCleanup);
+        }
 
         Artisan::queue('cleanup:stucked-resources');
     }

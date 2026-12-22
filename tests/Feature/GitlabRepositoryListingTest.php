@@ -1,11 +1,16 @@
 <?php
 
 use App\Models\GitlabApp;
+use App\Rules\SafeExternalUrl;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Encryption\Encrypter;
 use Illuminate\Support\Facades\Http;
 
 beforeEach(function () {
+    Http::macro('GitSource', fn (string $url) => Http::withOptions([
+        ...SafeExternalUrl::httpClientOptions($url, resolver: fn (string $host): array => ['93.184.216.34']),
+        'allow_redirects' => SafeExternalUrl::sameOriginRedirectOptions(),
+    ]));
     Model::encryptUsing(new Encrypter(str_repeat('a', 32), 'AES-256-CBC'));
 });
 

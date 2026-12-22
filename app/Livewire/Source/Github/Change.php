@@ -4,9 +4,9 @@ namespace App\Livewire\Source\Github;
 
 use App\Jobs\GithubAppPermissionJob;
 use App\Models\GithubApp;
-use App\Support\OdooGit;
 use App\Models\PrivateKey;
 use App\Rules\SafeExternalUrl;
+use App\Support\OdooGit;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -272,7 +272,7 @@ class Change extends Component
             }
 
             $jwt = generateGithubJwt($this->github_app);
-            $appResponse = Http::withHeaders([
+            $appResponse = Http::GitSource($this->github_app->api_url)->withHeaders([
                 'Authorization' => "Bearer $jwt",
                 'Accept' => 'application/vnd.github+json',
             ])->timeout(10)->get("{$this->github_app->api_url}/app");

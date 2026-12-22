@@ -1595,6 +1595,18 @@ try:
         "        registry = odoo.modules.registry.Registry(DATABASE)\n"
         "        cr = registry.cursor()\n"
         "        return cr, odoo.api.Environment(cr, odoo.SUPERUSER_ID, {})\n"
+        "    def _failed(self):\n"
+        "        import html, traceback\n"
+        "        detail = html.escape(traceback.format_exc())\n"
+        "        page = ('<!doctype html><html lang=\"es\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">'\n"
+        "            '<title>Ha ocurrido un error</title><style>body{margin:0;font-family:system-ui,sans-serif;background:#f5f7fb;color:#111}'\n"
+        "            'main{max-width:760px;margin:12vh auto;padding:0 24px}h1{font-size:26px;margin:0 0 8px}p{color:#555;line-height:1.5}'\n"
+        "            'details{margin-top:20px;background:#fff;border:1px solid #e3e6ee;border-radius:10px;padding:12px 16px}'\n"
+        "            'summary{cursor:pointer;font-weight:600;color:#2563eb}pre{white-space:pre-wrap;word-break:break-word;font-size:12px;color:#333}</style></head>'\n"
+        "            '<body><main data-gpsh-error><h1>Ha ocurrido un error</h1>'\n"
+        "            '<p>Odoo no pudo abrir la base de datos de este ambiente. Suele ser un m\u00f3dulo que no carga en esta versi\u00f3n de Odoo.</p>'\n"
+        "            '<details><summary>Ver detalle t\u00e9cnico</summary><pre>' + detail + '</pre></details></main></body></html>')\n"
+        "        return request.make_response(page, status=500, headers=[('Content-Type', 'text/html; charset=utf-8')])\n"
         "    @http.route('/_odoo/paas/users', type='http', auth='none', csrf=False, sitemap=False)\n"
         "    def users(self, token=None, **kwargs):\n"
         "        import json\n"
@@ -1612,7 +1624,10 @@ try:
         "        if not self._ok(token):\n"
         "            return request.redirect('/web/login')\n"
         "        wanted = login or 'admin'\n"
-        "        cr, env = self._open()\n"
+        "        try:\n"
+        "            cr, env = self._open()\n"
+        "        except Exception:\n"
+        "            return self._failed()\n"
         "        try:\n"
         "            user = env['res.users'].sudo().search([('login', '=', wanted), ('share', '=', False), ('active', '=', True)], limit=1)\n"
         "            if not user:\n"
@@ -1668,6 +1683,22 @@ try:
         if part and part not in parts:
             parts.append(part)
     Path("/tmp/gpsh-addons-path").write_text(",".join(parts))
+    # Load gpsh_autoconnect server-wide: its routes then answer without being installed in the database,
+    # and even when that database cannot load (a broken or foreign module), so the error can be shown.
+    wide = parser.get("options", "server_wide_modules", fallback="").strip()
+    if not wide:
+        try:
+            import odoo.tools
+            value = odoo.tools.config.get("server_wide_modules")
+            wide = ",".join(value) if isinstance(value, (list, tuple)) else str(value or "")
+        except Exception:
+            wide = ""
+    modules = [m.strip() for m in (wide or "base,web").split(",") if m.strip()]
+    if not wide and Path("/usr/lib/python3/dist-packages/odoo/addons/rpc").is_dir():
+        modules.insert(1, "rpc")
+    if "gpsh_autoconnect" not in modules:
+        modules.append("gpsh_autoconnect")
+    Path("/tmp/gpsh-server-wide").write_text(",".join(modules))
 except Exception:
     pass
 def db_hosts():
@@ -1799,6 +1830,8 @@ done
 unset IFS
 [ -n "$addons_ok" ] || addons_ok=/mnt/extra-addons,/usr/lib/python3/dist-packages/odoo/addons
 load=(--db-filter='^__ODOO_DB__$' --addons-path="$addons_ok")
+server_wide=$(cat /tmp/gpsh-server-wide 2>/dev/null || true)
+[ -n "$server_wide" ] && load+=(--load="$server_wide")
 if [ ! -f /tmp/odoo-db-ready ] || [ "$(cat /tmp/odoo-db-ready)" != "1" ]; then
   python3 /tmp/gpsh-page.py "Instalando la base." || true
   odoo "${args[@]}" "${load[@]}" --http-port=8071 --without-demo=all -d __ODOO_DB__ -i base --stop-after-init || true

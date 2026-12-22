@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Filesystem\ResilientFilesystem;
 use App\Models\PersonalAccessToken;
+use App\Rules\SafeExternalUrl;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\DB;
@@ -29,7 +30,7 @@ class AppServiceProvider extends ServiceProvider
         $this->configurePasswords();
         $this->configureSanctumModel();
         $this->configureGitHubHttp();
-
+        $this->configureGitLabHttp();
     }
 
     private function configureCommands(): void
@@ -66,29 +67,37 @@ class AppServiceProvider extends ServiceProvider
 
     private function configureGitHubHttp(): void
     {
+        Http::macro('GitSource', function (string $url) {
+            // Private networks stay blocked: GetCloud clients share one instance (upstream e17b15f5f not applied).
+            return Http::withOptions([
+                ...SafeExternalUrl::httpClientOptions($url),
+                'allow_redirects' => SafeExternalUrl::sameOriginRedirectOptions(),
+            ]);
+        });
+
         Http::macro('GitHub', function (string $api_url, ?string $github_access_token = null) {
             if ($github_access_token) {
-                return Http::withHeaders([
+                return Http::GitSource($api_url)->withHeaders([
                     'X-GitHub-Api-Version' => '2022-11-28',
                     'Accept' => 'application/vnd.github.v3+json',
                     'Authorization' => "Bearer $github_access_token",
                 ])->baseUrl($api_url);
             } else {
-                return Http::withHeaders([
+                return Http::GitSource($api_url)->withHeaders([
                     'Accept' => 'application/vnd.github.v3+json',
                 ])->baseUrl($api_url);
             }
         });
+    }
 
+    private function configureGitLabHttp(): void
+    {
         Http::macro('GitLab', function (string $api_url, ?string $access_token = null) {
-            $client = Http::withHeaders([
+            $client = Http::GitSource($api_url)->withHeaders([
                 'Accept' => 'application/json',
             ])->baseUrl($api_url);
-            if ($access_token) {
-                $client = $client->withToken($access_token);
-            }
 
-            return $client;
+            return $access_token ? $client->withToken($access_token) : $client;
         });
     }
 }

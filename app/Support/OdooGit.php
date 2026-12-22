@@ -2233,7 +2233,7 @@ BASH;
         }
 
         $jwt = generateGithubJwt($githubApp);
-        $response = Http::withHeaders([
+        $response = Http::GitSource((string) $githubApp->api_url)->withHeaders([
             'Authorization' => "Bearer {$jwt}",
             'Accept' => 'application/vnd.github+json',
         ])->get("{$githubApp->api_url}/app/installations/{$githubApp->installation_id}");
@@ -3157,7 +3157,7 @@ BASH;
         }
 
         try {
-            $public = Http::accept('application/vnd.github+json')
+            $public = Http::GitSource((string) $app->api_url)->accept('application/vnd.github+json')
                 ->timeout(5)
                 ->connectTimeout(3)
                 ->get(rtrim((string) $app->api_url, '/').'/apps/'.rawurlencode(Str::kebab((string) $app->name)))

@@ -73,7 +73,10 @@ class Danger extends Component
             'standalone-keydb',
             'standalone-dragonfly',
             'standalone-clickhouse' => $this->resource->name ?? 'Database',
-            'service' => $this->resource->name ?? 'Service',
+            // Odoo services are titled with their environment name (contagp), not odoo-<uuid>.
+            'service' => $this->resource->supportsOdooJupyter() && filled($this->resource->environment?->name)
+                ? $this->resource->environment->name
+                : ($this->resource->name ?? 'Service'),
             'service-application' => $this->resource->name ?? 'Service Application',
             'service-database' => $this->resource->name ?? 'Service Database',
             default => 'Unknown Resource',

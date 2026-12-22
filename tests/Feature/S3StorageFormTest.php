@@ -3,9 +3,6 @@
 use App\Livewire\Storage\Form;
 use App\Models\S3Storage;
 use Illuminate\Support\Facades\Storage;
-use Tests\TestCase;
-
-uses(TestCase::class);
 
 it('tests the S3 connection with the values currently entered in the form', function () {
     if (! defined('CURLOPT_RESOLVE')) {
