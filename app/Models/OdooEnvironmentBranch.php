@@ -16,6 +16,7 @@ class OdooEnvironmentBranch extends Model
         'git_repository',
         'repository_id',
         'owner_package_branch',
+        'odoo_enterprise_release_id',
         'status',
         'domain',
         'subdomain',
@@ -51,5 +52,10 @@ class OdooEnvironmentBranch extends Model
     public function environment(): BelongsTo
     {
         return $this->belongsTo(Environment::class);
+    }
+
+    public function enterpriseRelease(): BelongsTo
+    {
+        return $this->belongsTo(OdooEnterpriseRelease::class, 'odoo_enterprise_release_id');
     }
 }

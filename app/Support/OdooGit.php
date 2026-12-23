@@ -2663,8 +2663,9 @@ BASH;
             $container = 'odoo-'.$service->uuid;
             $script = "env['ir.module.module'].update_list()\n";
             $encoded = base64_encode($script);
-            $inner = 'printf %s '.escapeshellarg($encoded).' | base64 -d | odoo shell --no-http --max-cron-threads=0 '
-                .'--addons-path=/mnt/extra-addons,/usr/lib/python3/dist-packages/odoo/addons '
+            $inner = 'addons=$(cat /tmp/gpsh-addons-path 2>/dev/null || printf %s /mnt/extra-addons,/usr/lib/python3/dist-packages/odoo/addons); '
+                .'printf %s '.escapeshellarg($encoded).' | base64 -d | odoo shell --no-http --max-cron-threads=0 '
+                .'--addons-path="$addons" '
                 .'-d '.escapeshellarg((string) $database);
 
             // Best-effort only: a hung odoo shell must not fail a sync that already cloned modules.

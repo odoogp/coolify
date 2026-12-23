@@ -12,6 +12,7 @@ use App\Models\Project;
 use App\Models\Service;
 use App\Models\User;
 use App\Support\GpshNotices;
+use App\Support\OdooEnterprise;
 use App\Support\OdooGit;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -94,6 +95,11 @@ class CloneOdooStagingJob implements ShouldQueue
 
             $this->progress(2);
             $copied = $this->copyProductionService($source, $target);
+            $enterprise = $source->odooBranch?->enterpriseRelease;
+            if ($copied instanceof Service && $enterprise !== null) {
+                // The copied database has Enterprise modules installed: same release, or it opens broken.
+                OdooEnterprise::pin($copied, $enterprise);
+            }
 
             $this->progress(3);
             if (filled($repository) && $app instanceof GithubApp) {

@@ -4,6 +4,7 @@ namespace App\Actions\Service;
 
 use App\Models\Service;
 use App\Notifications\Internal\GeneralNotification;
+use App\Support\OdooEnterprise;
 use App\Support\OdooGit;
 use App\Support\OdooJupyter;
 use App\Support\OdooOfflinePage;
@@ -23,6 +24,7 @@ class StartService
     public function handle(Service $service, bool $pullLatestImages = false, bool $stopBeforeStart = false)
     {
         OdooGit::ensureLaunchAllowed($service);
+        OdooEnterprise::ensureInstalledFor($service);
         OdooGit::cloneIntoService($service);
         OdooGit::reinstallOwnerPackageIntoService($service);
         OdooGit::prepareInstance($service);

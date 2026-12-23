@@ -180,6 +180,9 @@
                     @endforelse
                 </ul>
             </x-application.settings-section>
+            @if (isInstanceOwner())
+                <livewire:settings.odoo-enterprise />
+            @endif
             <x-application.settings-section title="{{ __('Leftover volumes') }}"
                 description="{{ __('These volumes are not used by a current environment. Deleting one removes its files.') }}">
                 <div class="mb-3 flex flex-wrap items-center gap-3">

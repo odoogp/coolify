@@ -482,6 +482,7 @@
                         </section>
                     @endif
                     @if ($odooIsOdoo && $odooPanel === 'owner-package' && isInstanceOwner())
+                        <livewire:project.service.odoo-enterprise :service="$service" :key="'odoo-enterprise-'.$service->uuid" />
                         <section class="application-settings-section mb-6">
                             <div class="application-settings-section-body flex flex-col gap-4">
                                 <div>

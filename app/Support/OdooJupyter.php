@@ -1678,7 +1678,9 @@ try:
     # Client modules live on the shared volume Jupyter mounts at /workspace/addons.
     # Always put /mnt/extra-addons first so a push/clone is visible to Odoo after restart.
     parts = []
-    for part in ("/mnt/extra-addons", "/tmp/gpsh_addons", *current.split(",")):
+    # Mounted read-only only when the owner enabled Enterprise for this environment.
+    enterprise = ["/mnt/odoo-enterprise"] if Path("/mnt/odoo-enterprise/web_enterprise").is_dir() else []
+    for part in ("/mnt/extra-addons", "/tmp/gpsh_addons", *enterprise, *current.split(",")):
         part = part.strip()
         if part and part not in parts:
             parts.append(part)
@@ -2137,7 +2139,7 @@ BASH));
      * @param  list<string>  $modules
      * @return array<string, mixed>
      */
-    public static function alignParsedServices(array $services, ?string $database = null, string $url = '', string $token = '', string $password = '', array $modules = [], int $workers = 0): array
+    public static function alignParsedServices(array $services, ?string $database = null, string $url = '', string $token = '', string $password = '', array $modules = [], int $workers = 0, ?string $enterpriseMount = null): array
     {
         foreach ($services as $name => &$service) {
             if (! is_array($service) || $name === self::STDLIB_SERVICE_NAME || $name === self::OWNER_SERVICE_NAME) {
@@ -2174,6 +2176,9 @@ BASH));
                 }
                 if (! in_array(self::OWNER_MODULES_MOUNT, $volumes, true)) {
                     $volumes[] = self::OWNER_MODULES_MOUNT;
+                }
+                if ($enterpriseMount !== null) {
+                    $volumes[] = $enterpriseMount;
                 }
                 $service['volumes'] = $volumes;
                 // The image healthcheck fails for the whole base install. Traefik then has no server and answers "no available server".

@@ -11,6 +11,7 @@ use App\Models\Server;
 use App\Models\Service;
 use App\Models\ServiceApplication;
 use App\Models\ServiceDatabase;
+use App\Support\OdooEnterprise;
 use App\Support\OdooGit;
 use App\Support\OdooJupyter;
 use App\Support\OdooMonitor;
@@ -2913,6 +2914,7 @@ function serviceParser(Service $resource): Collection
         OdooGit::runtimeValue($resource, 'ODOO_ADMIN_PASSWORD'),
         GpshOwnerModule::names(),
         OdooGit::workerCount($resource),
+        $resource instanceof Service ? OdooEnterprise::mountFor($resource) : null,
     )));
     $topLevel->put('services', $parsedServices);
 
