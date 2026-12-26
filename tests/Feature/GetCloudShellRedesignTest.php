@@ -8,6 +8,7 @@ use App\Models\InstanceSettings;
 use App\Models\Project;
 use App\Models\Server;
 use App\Models\Service;
+use App\Models\ServiceApplication;
 use App\Models\StandaloneDocker;
 use App\Models\Team;
 use App\Models\User;
@@ -201,3 +202,62 @@ it('keeps the active service tab readable on hover in night mode', function () {
 
     expect(substr_count($source, 'dark:bg-white dark:text-neutral-900 dark:hover:text-neutral-900'))->toBe(2);
 });
+
+/**
+ * A service whose only container reports the given status.
+ */
+function redesignServiceWithStatus(Team $team, string $status): Service
+{
+    $service = redesignStoppedService($team);
+    ServiceApplication::create(['service_id' => $service->id, 'name' => 'web', 'image' => 'nginx:alpine'])
+        ->forceFill(['status' => $status])
+        ->save();
+
+    return $service;
+}
+
+it('never says everything is running while a resource is failing or still starting', function (string $status, string $headline) {
+    redesignServiceWithStatus($this->team, $status);
+
+    Livewire::test(Dashboard::class)
+        ->assertDontSee('Everything is running.')
+        ->assertDontSee('Everything else is fine.')
+        ->assertSee($headline);
+})->with([
+    'failing' => ['running (unhealthy)', '1 resource needs attention.'],
+    'starting' => ['starting (unknown)', '1 resource is starting.'],
+    'stopped' => ['exited', '1 resource needs attention.'],
+]);
+
+it('says everything is running when every resource is healthy', function () {
+    redesignServiceWithStatus($this->team, 'running (healthy)');
+
+    Livewire::test(Dashboard::class)
+        ->assertSee('Everything is running.')
+        ->assertDontSeeHtml('data-needs-attention');
+});
+
+it('shows the state of each resource that needs attention on phones too', function () {
+    redesignServiceWithStatus($this->team, 'running (unhealthy)');
+
+    Livewire::test(Dashboard::class)
+        ->assertSeeHtmlInOrder(['data-needs-attention', 'data-mobile-state', 'Needs a look']);
+});
+
+it('keeps muted text readable on the light theme', function (string $token) {
+    $css = file_get_contents(resource_path('css/letify-light.css'));
+    expect(preg_match('/'.preg_quote($token, '/').':\s*(#[0-9a-f]{6});/i', $css, $match))->toBe(1);
+
+    $luminance = function (string $hex): float {
+        $channels = array_map(function (string $pair): float {
+            $value = hexdec($pair) / 255;
+
+            return $value <= 0.04045 ? $value / 12.92 : (($value + 0.055) / 1.055) ** 2.4;
+        }, str_split(ltrim($hex, '#'), 2));
+
+        return 0.2126 * $channels[0] + 0.7152 * $channels[1] + 0.0722 * $channels[2];
+    };
+
+    // #eef2f7 is the page canvas, the darkest light surface muted text sits on.
+    expect(($luminance('#eef2f7') + 0.05) / ($luminance($match[1]) + 0.05))->toBeGreaterThanOrEqual(4.5);
+})->with(['--color-neutral-400', '--color-neutral-500', '--color-nav-muted']);

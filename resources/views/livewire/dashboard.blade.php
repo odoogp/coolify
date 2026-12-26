@@ -16,7 +16,9 @@
     @php
         $runningRows = $resourceRows->where('state', \App\Support\ResourceOverview::RUNNING);
         $attentionRows = $resourceRows->whereIn('state', [\App\Support\ResourceOverview::STOPPED, \App\Support\ResourceOverview::ATTENTION, \App\Support\ResourceOverview::STARTING])->values();
-        $stoppedCount = $resourceRows->where('state', \App\Support\ResourceOverview::STOPPED)->count();
+        $needsLookCount = $resourceRows->whereIn('state', [\App\Support\ResourceOverview::STOPPED, \App\Support\ResourceOverview::ATTENTION])->count();
+        $startingCount = $resourceRows->where('state', \App\Support\ResourceOverview::STARTING)->count();
+        $startingMessage = trans_choice(':count resource is starting.|:count resources are starting.', $startingCount, ['count' => $startingCount]);
         $readyServers = $servers->filter(fn ($server) => (bool) data_get($server, 'settings.is_reachable') && (bool) data_get($server, 'settings.is_usable'))->count();
         $stateDot = [
             'running' => 'bg-emerald-500',
@@ -41,8 +43,12 @@
                     {{ $greeting }}, {{ str(auth()->user()?->name)->before(' ') }}
                 </h1>
                 <p class="mt-1 text-[13px] text-neutral-500 dark:text-fg-faint">
-                    @if ($stoppedCount > 0)
-                        {{ trans_choice(':count resource needs attention. Everything else is fine.|:count resources need attention. Everything else is fine.', $stoppedCount, ['count' => $stoppedCount]) }}
+                    @if ($needsLookCount > 0 && $needsLookCount === $resourceRows->count())
+                        {{ trans_choice(':count resource needs attention.|:count resources need attention.', $needsLookCount, ['count' => $needsLookCount]) }}
+                    @elseif ($needsLookCount > 0)
+                        {{ trans_choice(':count resource needs attention. Everything else is fine.|:count resources need attention. Everything else is fine.', $needsLookCount, ['count' => $needsLookCount]) }}
+                    @elseif ($startingCount > 0)
+                        {{ $startingMessage }}
                     @elseif ($resourceRows->isEmpty())
                         {{ __('Launch your first app to see it here.') }}
                     @else
@@ -64,8 +70,8 @@
                     ['label' => __('Projects'), 'value' => $projects->count(), 'suffix' => null, 'icon' => 'projects', 'tone' => 'blue', 'href' => route('project.index'), 'link' => __('View all projects')],
                     ['label' => __('Resources'), 'value' => $resourceRows->count(), 'suffix' => null, 'icon' => 'storages', 'tone' => 'sky', 'href' => route('project.index'), 'link' => __('View projects')],
                     ['label' => __('Servers'), 'value' => $readyServers, 'suffix' => '/ '.$servers->count().' '.__('ready'), 'icon' => 'servers', 'tone' => 'slate', 'href' => route('server.index'), 'link' => __('View all servers')],
-                    $stoppedCount > 0
-                        ? ['label' => __('Stopped'), 'value' => $stoppedCount, 'suffix' => null, 'icon' => 'alert-triangle', 'tone' => 'amber', 'href' => '#needs-attention', 'link' => __('See which ones')]
+                    $needsLookCount > 0
+                        ? ['label' => __('Needs attention'), 'value' => $needsLookCount, 'suffix' => null, 'icon' => 'alert-triangle', 'tone' => 'amber', 'href' => '#needs-attention', 'link' => __('See which ones')]
                         : ['label' => __('Running'), 'value' => $runningRows->count(), 'suffix' => __('of').' '.$resourceRows->count(), 'icon' => 'play-circle', 'tone' => 'emerald', 'href' => null, 'link' => null],
                 ];
                 $statTone = [
@@ -99,7 +105,7 @@
                                 <x-reicon name="arrow-right" class="size-3" />
                             </a>
                         @else
-                            <p class="text-[13px] text-neutral-500 dark:text-fg-faint">{{ __('Everything is running.') }}</p>
+                            <p class="text-[13px] text-neutral-500 dark:text-fg-faint">{{ $startingCount > 0 ? $startingMessage : __('Everything is running.') }}</p>
                         @endif
                     </div>
                 @endforeach
@@ -108,7 +114,7 @@
 
         @if ($attentionRows->isNotEmpty())
             <section class="mb-0! min-w-0 scroll-mt-24" id="needs-attention" data-needs-attention>
-                <h2 class="mb-3 text-[15px]! font-semibold! text-black dark:text-fg">{{ __('Needs attention') }}</h2>
+                <h2 class="mb-3 text-[15px]! font-semibold! text-black dark:text-fg">{{ $needsLookCount > 0 ? __('Needs attention') : __('Starting') }}</h2>
                 <div class="divide-y divide-neutral-200 overflow-hidden rounded-xl border border-neutral-200 bg-white dark:divide-white/[0.08] dark:border-white/[0.08] dark:bg-white/[0.025]">
                     @foreach ($attentionRows->take(6) as $row)
                         <div class="flex min-w-0 items-center gap-3 px-4 py-2.5" wire:key="attention-{{ $row['uuid'] }}">
@@ -118,6 +124,9 @@
                             <a href="{{ $row['url'] }}" {{ wireNavigate() }} class="min-w-0 flex-1 hover:no-underline">
                                 <span class="block truncate text-[13px] font-medium text-black dark:text-fg" title="{{ $row['raw_name'] }}">{{ $row['name'] }}</span>
                                 <span class="block truncate text-[12px] text-neutral-500 dark:text-fg-faint">{{ $row['project'] }}, {{ $row['environment'] }}</span>
+                                <span class="mt-0.5 flex items-center gap-1.5 text-[12px] text-neutral-600 sm:hidden dark:text-fg-dim" data-mobile-state>
+                                    <span class="size-1.5 shrink-0 rounded-full {{ $stateDot[$row['state']] }}"></span>{{ $stateLabel[$row['state']] }}
+                                </span>
                             </a>
                             <span class="hidden shrink-0 items-center gap-1.5 text-[12px] text-neutral-600 sm:inline-flex dark:text-fg-dim">
                                 <span class="size-1.5 rounded-full {{ $stateDot[$row['state']] }}"></span>{{ $stateLabel[$row['state']] }}

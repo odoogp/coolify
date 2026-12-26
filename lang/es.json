@@ -5230,6 +5230,8 @@
     "Good afternoon": "Buenas tardes",
     "Good evening": "Buenas noches",
     ":count resource needs attention. Everything else is fine.|:count resources need attention. Everything else is fine.": ":count recurso necesita atención. Lo demás va bien.|:count recursos necesitan atención. Lo demás va bien.",
+    ":count resource is starting.|:count resources are starting.": ":count recurso está arrancando.|:count recursos están arrancando.",
+    ":count resource needs attention.|:count resources need attention.": ":count recurso necesita atención.|:count recursos necesitan atención.",
     "Launch your first app to see it here.": "Lanza tu primera app para verla aquí.",
     "Everything is running.": "Todo está en marcha.",
     "ready": "listos",
