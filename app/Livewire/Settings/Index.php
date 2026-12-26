@@ -4,6 +4,7 @@ namespace App\Livewire\Settings;
 
 use App\Models\InstanceSettings;
 use App\Models\Server;
+use App\Support\PublicWebsite;
 use App\Support\SanitizeTermsHtml;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Livewire\Attributes\Computed;
@@ -34,6 +35,9 @@ class Index extends Component
 
     #[Validate('nullable|string|max:255')]
     public ?string $instance_name = null;
+
+    #[Validate('nullable|string|max:255|url:http,https')]
+    public ?string $public_website_url = null;
 
     #[Validate('nullable|image|mimes:jpg,jpeg,png,webp|max:2048')]
     public $platformLogo = null;
@@ -84,6 +88,7 @@ class Index extends Component
         $this->public_port_min = $this->settings->public_port_min;
         $this->public_port_max = $this->settings->public_port_max;
         $this->instance_name = $this->settings->instance_name;
+        $this->public_website_url = $this->settings->public_website_url;
         $this->public_ipv4 = $this->settings->public_ipv4;
         $this->public_ipv6 = $this->settings->public_ipv6;
         $this->instance_timezone = $this->settings->instance_timezone;
@@ -112,6 +117,7 @@ class Index extends Component
         if ($this->platformLogo) {
             $this->storePlatformLogo();
         }
+        $this->settings->public_website_url = $this->public_website_url;
         $this->settings->public_ipv4 = $this->public_ipv4;
         $this->settings->public_ipv6 = $this->public_ipv6;
         $this->settings->instance_timezone = $this->instance_timezone;
@@ -173,7 +179,15 @@ class Index extends Component
                 $this->fqdn = trim($this->fqdn);
             }
 
+            $this->public_website_url = rtrim(trim((string) $this->public_website_url), '/') ?: null;
+
             $this->validate();
+
+            if ($this->public_website_url && PublicWebsite::isPanelHost($this->public_website_url, (string) $this->fqdn)) {
+                $this->addError('public_website_url', __('Use a different address from the panel, for example with www.'));
+
+                return;
+            }
 
             if ($this->settings->is_dns_validation_enabled && $this->fqdn && $this->server) {
                 if (! validateDNSEntry($this->fqdn, $this->server)) {

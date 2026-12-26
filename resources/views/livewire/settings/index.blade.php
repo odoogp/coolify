@@ -8,7 +8,7 @@
             {{-- instance_timezone auto-saves via $wire.set + submit; exclude it so
                  the bar does not flash while the snapshot catches up. --}}
             <x-unsaved-bar action="submit"
-                targets="fqdn,instance_name,platformLogo,public_ipv4,public_ipv6,dev_helper_version,terms_and_conditions_html" />
+                targets="fqdn,instance_name,public_website_url,platformLogo,public_ipv4,public_ipv6,dev_helper_version,terms_and_conditions_html" />
             <x-application.settings-section title="{{ __('General') }}">
                 <div class="grid gap-4 lg:grid-cols-2">
                     <div @class([
@@ -35,6 +35,10 @@
                     <x-forms.input canGate="update" :canResource="$settings" id="instance_name" label="{{ __('Platform name') }}"
                         placeholder="getcloud.sh"
                         helper="{{ __('This name is what customers see on the welcome screen, login, and the rest of the platform. Leave it empty to use getcloud.sh.') }}" />
+
+                    <x-forms.input canGate="update" :canResource="$settings" id="public_website_url" label="{{ __('Public website') }}"
+                        placeholder="https://www.example.com"
+                        helper="{{ __('Visitors who open the panel address without signing in see this website. Leave it empty to show the login screen.') }}" />
 
                     <div class="lg:col-span-2">
                         <p class="mb-2 text-sm font-medium">{{ __('Logo') }}</p>

@@ -63,6 +63,7 @@ class InstanceSettings extends Model
         'github_app_name',
         'github_app_icon',
         'whatsapp_support_number',
+        'public_website_url',
         'odoo_base_domain',
         'odoo_owner_repository',
         'odoo_owner_branch',

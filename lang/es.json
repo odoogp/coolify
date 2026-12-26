@@ -5503,5 +5503,14 @@
     "Opening your site…": "Abriendo tu sitio…",
     "It is taking longer than usual. Open it anyway": "Está tardando más de lo normal. Abrir de todos modos",
     "Put index.html and the rest of your pages, images and videos at the root of the repository (or inside public/ or dist/). Each push replaces the whole site.": "Pon index.html y el resto de tus páginas, imágenes y videos en la raíz del repositorio (o dentro de public/ o dist/). Cada push reemplaza el sitio completo.",
-    "Your own website from a GitHub repository. Every change you push goes live on its own.": "Tu propia página web desde un repositorio de GitHub. Cada cambio que subes se publica solo."
+    "Your own website from a GitHub repository. Every change you push goes live on its own.": "Tu propia página web desde un repositorio de GitHub. Cada cambio que subes se publica solo.",
+    "Public website": "Página web pública",
+    "Visitors who open the panel address without signing in see this website. Leave it empty to show the login screen.": "Quien abre la dirección del panel sin haber entrado ve esta página web. Déjalo vacío para mostrar el inicio de sesión.",
+    "Use a different address from the panel, for example with www.": "Usa una dirección distinta a la del panel, por ejemplo con www.",
+    "New here?": "¿Eres nuevo?",
+    "See the plans": "Ver los planes",
+    "Install the app": "Instalar la app",
+    "Not now": "Ahora no",
+    "Tap Share, then Add to Home Screen.": "Toca Compartir y luego Agregar a inicio.",
+    "Open your browser menu and choose Install or Add to Home Screen.": "Abre el menú de tu navegador y elige Instalar o Agregar a pantalla de inicio."
 }

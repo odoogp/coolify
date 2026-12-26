@@ -96,6 +96,10 @@
                 <span>{{ __('New to Coolify?') }}</span>
                 <a href="/register" class="auth-text-link">{{ __('auth.register_now') }}</a>
                 <span aria-hidden="true">·</span>
+            @elseif ($plans_url)
+                <span>{{ __('New here?') }}</span>
+                <a href="{{ $plans_url }}" class="auth-text-link">{{ __('See the plans') }}</a>
+                <span aria-hidden="true">·</span>
             @endif
             <a href="{{ route('getodoo.terms') }}" class="auth-text-link underline">{{ __('Terms and conditions') }}</a>
         </x-slot:footer>

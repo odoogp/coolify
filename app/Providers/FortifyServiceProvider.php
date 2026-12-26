@@ -8,8 +8,9 @@ use App\Actions\Fortify\UpdateUserPassword;
 use App\Actions\Fortify\UpdateUserProfileInformation;
 use App\Models\OauthSetting;
 use App\Models\TeamInvitation;
-use App\Services\AdminCreationQuota;
 use App\Models\User;
+use App\Services\AdminCreationQuota;
+use App\Support\PublicWebsite;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -51,7 +52,9 @@ class FortifyServiceProvider extends ServiceProvider
 
             $settings = instanceSettings();
             if (! $settings->is_registration_enabled) {
-                return redirect()->route('login');
+                $plansUrl = $isFirstUser ? null : PublicWebsite::plansUrl();
+
+                return $plansUrl === null ? redirect()->route('login') : redirect()->away($plansUrl);
             }
 
             return view('auth.register', [
@@ -70,6 +73,7 @@ class FortifyServiceProvider extends ServiceProvider
 
             return view('auth.login', [
                 'is_registration_enabled' => $settings->is_registration_enabled,
+                'plans_url' => PublicWebsite::plansUrl(),
                 'enabled_oauth_providers' => $enabled_oauth_providers,
             ]);
         });

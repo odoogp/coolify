@@ -143,7 +143,7 @@
     <link rel="apple-touch-icon" href="{{ asset('pwa/icon-180-v2.png') }}">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-title" content="GetOdoo">
+    <meta name="apple-mobile-web-app-title" content="GetCloud">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     @vite(['resources/js/app.js', 'resources/css/app.css', 'resources/css/letify-light.css', 'resources/css/theme-accent.css', 'resources/css/auth-mission.css'])
     <script data-navigate-once>
@@ -189,6 +189,7 @@
 <body class="overflow-y-scroll dark:text-inherit text-black">
     <x-toast />
     <x-icon-tooltip />
+    <x-install-app />
     @php
         $gpshStringsUrl = \App\Http\Controllers\LocaleStringsController::urlFor(app()->getLocale());
     @endphp
