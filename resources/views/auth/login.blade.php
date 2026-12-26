@@ -73,6 +73,8 @@
                     @endif
                 </div>
 
+                <x-auth.captcha />
+
                 <x-forms.button class="w-full justify-center" type="submit" isHighlighted>
                     {{ __('auth.login') }}
                 </x-forms.button>

@@ -5,6 +5,7 @@ namespace App\Actions\Fortify;
 use App\Models\Team;
 use App\Models\User;
 use App\Rules\AdultBirthDate;
+use App\Services\Turnstile;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
@@ -56,6 +57,7 @@ class CreateNewUser implements CreatesNewUsers
             // The instance root sets up GetCloud itself; everyone else must be an adult.
             'birth_date' => $isFirstUser ? ['nullable', new AdultBirthDate] : ['required', new AdultBirthDate],
         ])->validate();
+        app(Turnstile::class)->ensureHuman($input[Turnstile::FIELD] ?? null);
         $birthDate = filled($input['birth_date'] ?? null) ? AdultBirthDate::parse($input['birth_date'])?->toDateString() : null;
 
         if ($isFirstUser) {

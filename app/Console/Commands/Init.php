@@ -6,6 +6,7 @@ use App\Enums\ActivityTypes;
 use App\Enums\ApplicationDeploymentStatus;
 use App\Jobs\CheckHelperImageJob;
 use App\Jobs\PullChangelog;
+use App\Jobs\SecureRealtimeTerminalJob;
 use App\Jobs\UpgradeOdooMonitorJob;
 use App\Models\ApplicationDeploymentQueue;
 use App\Models\Environment;
@@ -76,6 +77,12 @@ class Init extends Command
         //
         $this->updateTraefikLabels();
         $this->cleanupUnusedNetworkFromCoolifyProxy();
+
+        try {
+            SecureRealtimeTerminalJob::dispatch();
+        } catch (\Throwable $e) {
+            echo "Could not queue the terminal check: {$e->getMessage()}\n";
+        }
 
         try {
             $queued = UpgradeOdooMonitorJob::dispatchForOutdated();

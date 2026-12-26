@@ -51,6 +51,8 @@ $email = getOldOrLocal('email', 'test3@example.com');
                     <p>{{ __('Use at least 8 characters with uppercase, lowercase, number, and symbol.') }}</p>
                 </div>
 
+                <x-auth.captcha />
+
                 <x-forms.button class="w-full justify-center" type="submit" isHighlighted>
                     {{ __('Create account') }}
                 </x-forms.button>

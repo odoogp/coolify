@@ -16,6 +16,7 @@ use App\Jobs\PullTemplatesFromCDN;
 use App\Jobs\ReconcileOdooRepositoryAccessJob;
 use App\Jobs\RegenerateSslCertJob;
 use App\Jobs\ScheduledJobManager;
+use App\Jobs\SecureRealtimeTerminalJob;
 use App\Jobs\ServerManagerJob;
 use App\Jobs\SettlePendingNoticesJob;
 use App\Jobs\UpdateCoolifyJob;
@@ -102,6 +103,9 @@ class Kernel extends ConsoleKernel
 
             // Cleanup orphaned PR preview containers daily
             $this->scheduleInstance->job(new CleanupOrphanedPreviewContainersJob)->daily()->onOneServer();
+
+            // The realtime container goes back to its public program whenever it is recreated.
+            $this->scheduleInstance->job(new SecureRealtimeTerminalJob)->hourly()->onOneServer();
 
             // Nightly: orphaned volumes (resource gone 7+ days), GetCloud temp files and abandoned migration uploads
             $this->scheduleInstance->job(new CleanupOrphanedVolumesJob)->dailyAt('03:30')->timezone($this->instanceTimezone)->onOneServer();

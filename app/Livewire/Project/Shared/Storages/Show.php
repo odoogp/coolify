@@ -5,6 +5,7 @@ namespace App\Livewire\Project\Shared\Storages;
 use App\Models\Application;
 use App\Models\LocalPersistentVolume;
 use App\Models\ScheduledVolumeBackup;
+use App\Support\HostGuard;
 use App\Support\ValidationPatterns;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Livewire\Attributes\On;
@@ -84,6 +85,13 @@ class Show extends Component
     private function syncData(bool $toModel = false): void
     {
         if ($toModel) {
+            if ($this->storage->name !== $this->name) {
+                HostGuard::ensureOwnVolumeName($this->resource, (string) $this->name);
+            }
+            if (filled($this->hostPath) && $this->storage->host_path !== $this->hostPath) {
+                HostGuard::ensureMayTouchHost($this->resource);
+            }
+
             // Sync TO model (before save)
             $this->storage->name = $this->name;
             $this->storage->mount_path = $this->mountPath;

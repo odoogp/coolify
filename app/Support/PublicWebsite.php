@@ -43,7 +43,7 @@ class PublicWebsite
             return 'https://coolify.io/docs';
         }
 
-        return $url.'/guia'.($section === null ? '' : '#'.$section);
+        return $url.'/guia/'.($section === null ? '' : '#'.$section);
     }
 
     /**

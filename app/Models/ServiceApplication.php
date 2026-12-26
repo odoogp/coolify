@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\DomainGuard;
 use App\Traits\HasNoindexDomains;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -70,6 +71,7 @@ class ServiceApplication extends BaseModel
                 $service->last_online_at = now();
             }
             if ($service->isDirty('fqdn')) {
+                DomainGuard::ensureFree($service);
                 $service->syncNoindexDomains();
             }
         });

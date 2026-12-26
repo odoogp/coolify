@@ -10,6 +10,7 @@ use App\Models\OauthSetting;
 use App\Models\TeamInvitation;
 use App\Models\User;
 use App\Services\AdminCreationQuota;
+use App\Services\Turnstile;
 use App\Support\PublicWebsite;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -79,6 +80,8 @@ class FortifyServiceProvider extends ServiceProvider
         });
 
         Fortify::authenticateUsing(function (Request $request) {
+            app(Turnstile::class)->ensureHuman($request->input(Turnstile::FIELD));
+
             $email = strtolower($request->email);
             $user = User::where('email', $email)->with('teams')->first();
             if (

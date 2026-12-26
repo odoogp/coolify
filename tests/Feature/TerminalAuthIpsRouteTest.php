@@ -41,7 +41,7 @@ it('includes development terminal host aliases for authenticated users', functio
         'private_key_id' => $this->privateKey->id,
     ]);
 
-    $response = $this->postJson('/terminal/auth/ips');
+    $response = $this->postJson('/terminal/auth/ips', [], ['X-Terminal-Guard' => '1']);
 
     $response->assertSuccessful();
     $response->assertJsonPath('ipAddresses.0', 'coolify-testing-host');
@@ -64,7 +64,7 @@ it('authorizes a host the team does not own when one of its services runs there'
         'private_key_id' => $this->privateKey->id,
     ]);
 
-    expect($this->postJson('/terminal/auth/ips')->assertSuccessful()->json('ipAddresses'))
+    expect($this->postJson('/terminal/auth/ips', [], ['X-Terminal-Guard' => '1'])->assertSuccessful()->json('ipAddresses'))
         ->not->toContain('host.docker.internal');
 
     $project = Project::factory()->create(['team_id' => $this->team->id]);
@@ -77,6 +77,25 @@ it('authorizes a host the team does not own when one of its services runs there'
         'destination_type' => $destination->getMorphClass(),
     ]);
 
-    expect($this->postJson('/terminal/auth/ips')->json('ipAddresses'))
+    expect($this->postJson('/terminal/auth/ips', [], ['X-Terminal-Guard' => '1'])->json('ipAddresses'))
         ->toContain('host.docker.internal');
+});
+
+it('gives no hosts to a realtime container that does not check signatures, except for the instance owner', function () {
+    Server::factory()->create([
+        'ip' => 'coolify-testing-host',
+        'team_id' => $this->team->id,
+        'private_key_id' => $this->privateKey->id,
+    ]);
+
+    $this->postJson('/terminal/auth/ips')
+        ->assertSuccessful()
+        ->assertExactJson(['ipAddresses' => [], 'userId' => $this->user->id]);
+
+    $rootTeam = Team::find(0) ?? Team::factory()->create(['id' => 0]);
+    $this->user->teams()->attach($rootTeam, ['role' => 'owner']);
+    $this->actingAs($this->user->fresh());
+
+    expect($this->postJson('/terminal/auth/ips')->assertSuccessful()->json('ipAddresses'))
+        ->toContain('coolify-testing-host');
 });

@@ -2,8 +2,9 @@
 
 namespace App\Livewire\Project\Service;
 
-use App\Models\Service;
 use App\Domain\Odoo\OdooVersion;
+use App\Models\Service;
+use App\Support\HostGuard;
 use App\Support\ValidationPatterns;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Support\Collection;
@@ -83,8 +84,10 @@ class StackForm extends Component
             // Sync TO model (before save)
             $this->service->name = $this->name;
             $this->service->description = $this->description;
-            $this->service->docker_compose_raw = $this->dockerComposeRaw;
-            $this->service->docker_compose = $this->dockerCompose;
+            if (HostGuard::mayTouchHost($this->service)) {
+                $this->service->docker_compose_raw = $this->dockerComposeRaw;
+                $this->service->docker_compose = $this->dockerCompose;
+            }
             $this->service->connect_to_docker_network = $this->connectToDockerNetwork;
             $this->service->jupyter_enabled = $this->jupyterEnabled;
         } else {
@@ -155,6 +158,12 @@ class StackForm extends Component
 
     public function saveCompose($raw)
     {
+        if (! HostGuard::mayTouchHost($this->service)) {
+            $this->dispatch('error', HostGuard::message());
+
+            return;
+        }
+
         $this->dockerComposeRaw = $raw;
         $this->submit(notify: true);
         $this->dispatch('compose-save-finished');

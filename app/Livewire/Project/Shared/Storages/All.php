@@ -8,6 +8,7 @@ use App\Models\LocalPersistentVolume;
 use App\Models\ScheduledVolumeBackup;
 use App\Models\ServiceApplication;
 use App\Models\ServiceDatabase;
+use App\Support\HostGuard;
 use App\Support\ValidationPatterns;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Livewire\Component;
@@ -93,6 +94,18 @@ class All extends Component
         }
 
         $form = $this->forms[$storageId];
+        try {
+            if ($storage->name !== $form['name']) {
+                HostGuard::ensureOwnVolumeName($this->resource, (string) $form['name']);
+            }
+            if (filled($form['hostPath']) && $storage->host_path !== $form['hostPath']) {
+                HostGuard::ensureMayTouchHost($this->resource);
+            }
+        } catch (\RuntimeException $e) {
+            $this->dispatch('error', $e->getMessage());
+
+            return;
+        }
         $storage->name = $form['name'];
         $storage->mount_path = $form['mountPath'];
         $storage->host_path = $form['hostPath'] ?: null;

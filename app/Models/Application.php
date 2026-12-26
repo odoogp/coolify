@@ -8,6 +8,7 @@ use App\Services\ConfigurationGenerator;
 use App\Services\DeploymentConfiguration\ApplicationConfigurationSnapshot;
 use App\Services\DeploymentConfiguration\ConfigurationDiff;
 use App\Services\DeploymentConfiguration\ConfigurationDiffer;
+use App\Support\DomainGuard;
 use App\Traits\ClearsGlobalSearchCache;
 use App\Traits\HasConfiguration;
 use App\Traits\HasMetrics;
@@ -283,6 +284,9 @@ class Application extends BaseModel
         });
         static::saving(function ($application) {
             $payload = [];
+            if ($application->isDirty(['fqdn', 'docker_compose_domains'])) {
+                DomainGuard::ensureFree($application);
+            }
             if ($application->isDirty('fqdn')) {
                 if ($application->fqdn === '') {
                     $application->fqdn = null;

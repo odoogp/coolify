@@ -8,6 +8,7 @@ use App\Notifications\Channels\SendsEmail;
 use App\Notifications\TransactionalEmails\EmailChangeVerification;
 use App\Notifications\TransactionalEmails\ResetPassword as TransactionalEmailsResetPassword;
 use App\Services\ChangelogService;
+use App\Support\TerminalGuard;
 use App\Traits\DeletesUserSessions;
 use DateTimeInterface;
 use Illuminate\Contracts\Translation\HasLocalePreference;
@@ -615,7 +616,7 @@ class User extends Authenticatable implements HasLocalePreference, SendsEmail
             return $this->isOwner();
         }
 
-        $teamId = TerminalAccess::teamId($resource);
+        $teamId = TerminalGuard::teamId($resource);
         if ($teamId === null) {
             return false;
         }

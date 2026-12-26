@@ -16,6 +16,7 @@ use App\Models\Server;
 use App\Models\Service;
 use App\Models\StandaloneDocker;
 use App\Models\SwarmDocker;
+use App\Support\HostGuard;
 use App\Support\ValidationPatterns;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
@@ -1207,6 +1208,9 @@ class ServicesController extends Controller
                 'message' => 'Validation failed.',
                 'errors' => $errors,
             ], 422);
+        }
+        if ($request->has('docker_compose_raw') && ! HostGuard::mayTouchHost($service)) {
+            return response()->json(['message' => HostGuard::message()], 403);
         }
         if ($request->has('docker_compose_raw')) {
             if (! isBase64Encoded($request->docker_compose_raw)) {
@@ -2497,6 +2501,10 @@ class ServicesController extends Controller
             return response()->json(['message' => 'Service resource not found.'], 404);
         }
 
+        if ((filled($request->host_path) || filled($request->fs_path)) && ! HostGuard::mayTouchHost($service)) {
+            return response()->json(['message' => HostGuard::message()], 403);
+        }
+
         if ($request->type === 'persistent') {
             if (! $request->name) {
                 return response()->json([
@@ -2801,6 +2809,10 @@ class ServicesController extends Controller
             return response()->json([
                 'message' => 'Storage not found.',
             ], 404);
+        }
+
+        if (($request->has('name') || filled($request->host_path)) && ! HostGuard::mayTouchHost($service)) {
+            return response()->json(['message' => HostGuard::message()], 403);
         }
 
         $isReadOnly = $storage->shouldBeReadOnlyInUI();

@@ -41,6 +41,11 @@
             'icon' => 'code',
         ];
         $settingsMenuSections['Configuration'][] = [
+            'label' => __('Robot check'),
+            'route' => 'settings.captcha',
+            'icon' => 'keys',
+        ];
+        $settingsMenuSections['Configuration'][] = [
             'label' => __('WhatsApp'),
             'route' => 'settings.whatsapp',
             'icon' => 'mail',

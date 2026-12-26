@@ -111,9 +111,9 @@ it('sends the documentation link to the guide on the website', function () {
     $this->actingAs($this->owner);
     session(['currentTeam' => $this->root]);
 
-    $this->get('/')->assertOk()->assertSee('href="https://www.example.com/guia"', false);
+    $this->get('/')->assertOk()->assertSee('href="https://www.example.com/guia/"', false);
 
-    expect(PublicWebsite::guideUrl('servidor'))->toBe('https://www.example.com/guia#servidor');
+    expect(PublicWebsite::guideUrl('servidor'))->toBe('https://www.example.com/guia/#servidor');
 });
 
 it('keeps the upstream documentation when there is no website', function () {
@@ -128,5 +128,5 @@ it('warns that the server must be empty before connecting it', function () {
 
     Livewire::test(ByIp::class, ['private_keys' => collect(), 'limit_reached' => false])
         ->assertSee(__('The server must be new and empty.'))
-        ->assertSee('https://www.example.com/guia#servidor', false);
+        ->assertSee('https://www.example.com/guia/#servidor', false);
 });

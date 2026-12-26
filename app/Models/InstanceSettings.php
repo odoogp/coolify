@@ -63,6 +63,8 @@ class InstanceSettings extends Model
         'github_app_name',
         'github_app_icon',
         'whatsapp_support_number',
+        'turnstile_site_key',
+        'turnstile_secret_key',
         'public_website_url',
         'odoo_base_domain',
         'odoo_owner_repository',
@@ -132,6 +134,7 @@ class InstanceSettings extends Model
         'n1co_client_secret' => 'encrypted',
         'clients_can_connect_servers' => 'boolean',
         'cloudflare_api_token' => 'encrypted',
+        'turnstile_secret_key' => 'encrypted',
 
         'allowed_ip_ranges' => 'array',
         'is_auto_update_enabled' => 'boolean',

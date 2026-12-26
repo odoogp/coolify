@@ -3,6 +3,7 @@
 namespace App\Livewire\Project\Service;
 
 use App\Models\Service;
+use App\Support\HostGuard;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Livewire\Component;
 
@@ -53,8 +54,10 @@ class EditCompose extends Component
     private function syncData(bool $toModel = false): void
     {
         if ($toModel) {
-            $this->service->docker_compose_raw = $this->dockerComposeRaw;
-            $this->service->docker_compose = $this->dockerCompose;
+            if (HostGuard::mayTouchHost($this->service)) {
+                $this->service->docker_compose_raw = $this->dockerComposeRaw;
+                $this->service->docker_compose = $this->dockerCompose;
+            }
             $this->service->is_container_label_escape_enabled = $this->isContainerLabelEscapeEnabled;
         } else {
             $this->dockerComposeRaw = $this->service->docker_compose_raw;
@@ -77,6 +80,7 @@ class EditCompose extends Component
     {
         try {
             $this->authorize('update', $this->service);
+            HostGuard::ensureMayTouchHost($this->service);
             $this->dispatch('saveCompose', $this->dockerComposeRaw);
             $this->dispatch('refreshStorages');
         } catch (\Throwable $e) {

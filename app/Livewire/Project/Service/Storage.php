@@ -5,6 +5,7 @@ namespace App\Livewire\Project\Service;
 use App\Models\Application;
 use App\Models\LocalFileVolume;
 use App\Models\LocalPersistentVolume;
+use App\Support\HostGuard;
 use App\Support\ValidationPatterns;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Livewire\Component;
@@ -208,6 +209,10 @@ class Storage extends Component
                 'host_path.regex' => 'Host path must start with / and only contain safe path characters.',
             ]));
 
+            if (filled($this->host_path)) {
+                HostGuard::ensureMayTouchHost($this->resource);
+            }
+
             $name = $this->resource->uuid.'-'.$this->name;
 
             LocalPersistentVolume::create([
@@ -268,6 +273,7 @@ class Storage extends Component
     {
         try {
             $this->authorize('update', $this->resource);
+            HostGuard::ensureMayTouchHost($this->resource);
 
             $this->validate([
                 'host_file_storage_source' => 'required|string',
@@ -303,6 +309,7 @@ class Storage extends Component
     {
         try {
             $this->authorize('update', $this->resource);
+            HostGuard::ensureMayTouchHost($this->resource);
 
             $this->validate([
                 'file_storage_directory_source' => 'required|string',

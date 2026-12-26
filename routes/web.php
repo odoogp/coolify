@@ -100,6 +100,7 @@ use App\Livewire\Server\Swarm as ServerSwarm;
 use App\Livewire\Server\Transfer as ServerTransfer;
 use App\Livewire\Server\TransferImport as ServerTransferImport;
 use App\Livewire\Settings\Advanced as SettingsAdvanced;
+use App\Livewire\Settings\Captcha as SettingsCaptcha;
 use App\Livewire\Settings\GetOdooPlans as SettingsGetOdooPlans;
 use App\Livewire\Settings\GetOdooPurchases as SettingsGetOdooPurchases;
 use App\Livewire\Settings\GetOdooRegions as SettingsGetOdooRegions;
@@ -146,6 +147,7 @@ use App\Models\ServiceDatabase;
 use App\Models\StandaloneDocker;
 use App\Providers\RouteServiceProvider;
 use App\Services\Cloud\AdditionalCloudCatalog;
+use App\Support\TerminalGuard;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Livewire\Livewire;
@@ -242,6 +244,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/settings/getodoo-plans', SettingsGetOdooPlans::class)->name('settings.getodoo-plans');
     Route::get('/settings/getodoo-regions', SettingsGetOdooRegions::class)->name('settings.getodoo-regions');
     Route::get('/settings/github', SettingsGithub::class)->name('settings.github');
+    Route::get('/settings/robot-check', SettingsCaptcha::class)->name('settings.captcha');
     Route::get('/settings/whatsapp', SettingsWhatsapp::class)->name('settings.whatsapp');
 
     Route::get('/settings/backup', SettingsBackup::class)->name('settings.backup');
@@ -309,7 +312,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         $user = auth()->user();
 
         // A realtime container without the signature check would run whatever the browser sends.
-        if (! request()->hasHeader(TerminalAccess::GUARD_HEADER) && ! $user->isInstanceOwner()) {
+        if (! request()->hasHeader(TerminalGuard::GUARD_HEADER) && ! $user->isInstanceOwner()) {
             return response()->json(['ipAddresses' => [], 'userId' => $user->id], 200);
         }
 

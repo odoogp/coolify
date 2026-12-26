@@ -2,6 +2,9 @@
 
 namespace App\Support;
 
+use App\Models\Environment;
+use App\Models\Project;
+use App\Models\Server;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use RuntimeException;
@@ -10,7 +13,7 @@ use RuntimeException;
  * Decides which containers a person may open and signs the command the browser carries
  * to the realtime container, so nobody can send a command GetCloud did not write.
  */
-class TerminalAccess
+class TerminalGuard
 {
     /** The browser replays the last command when the connection drops, so it stays valid for a session. */
     public const SIGNATURE_TTL_SECONDS = 8 * 60 * 60;
@@ -50,10 +53,12 @@ class TerminalAccess
 
     public static function teamId(mixed $resource): ?int
     {
-        $teamId = data_get($resource, 'team_id')
-            ?? data_get($resource, 'project.team_id')
-            ?? data_get($resource, 'environment.project.team_id')
-            ?? data_get($resource, 'service.environment.project.team_id');
+        $teamId = match (true) {
+            $resource instanceof Server, $resource instanceof Project => $resource->team_id,
+            $resource instanceof Environment => $resource->project?->team_id,
+            default => data_get($resource, 'environment.project.team_id')
+                ?? data_get($resource, 'service.environment.project.team_id'),
+        };
 
         return $teamId === null ? null : (int) $teamId;
     }

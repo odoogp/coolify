@@ -11,6 +11,7 @@ use App\Services\GetOdoo\GetOdooCheckout;
 use App\Services\GetOdoo\GetOdooPlanPricing;
 use App\Services\GetOdoo\OpenGetOdooPlanAccount;
 use App\Services\GetOdoo\ResolveGetOdooPlansForCountry;
+use App\Services\Turnstile;
 use App\Support\DetectRequestCountry;
 use App\Support\GetOdooPlanBilling;
 use Illuminate\Contracts\View\View;
@@ -45,6 +46,8 @@ class PlanSignup extends Component
     public bool $acceptedTerms = false;
 
     public string $gateway = 'wompi';
+
+    public string $captchaToken = '';
 
     public function mount(string $plan): void
     {
@@ -130,6 +133,11 @@ class PlanSignup extends Component
 
         RateLimiter::hit($key, 600);
         RateLimiter::hit($ipKey, 600);
+
+        // The token works once: whatever happens next, the form needs a new one.
+        $this->dispatch('captcha-reset');
+        app(Turnstile::class)->ensureHuman($this->captchaToken);
+
         $birthDate = AdultBirthDate::parse($this->birthDate)?->toDateString();
 
         $quote = GetOdooPlanPricing::quote($plan, $country);
@@ -203,6 +211,12 @@ class PlanSignup extends Component
             ->latest('id')
             ->first();
 
+        // Only the browser that started an order may continue it. Otherwise anybody who knows the email
+        // could change the password of an account somebody else is about to pay for.
+        if ($signup instanceof GetOdooPlanSignup && session(PlanReturn::sessionKey($signup)) !== true) {
+            $signup = null;
+        }
+
         if (! $signup instanceof GetOdooPlanSignup) {
             $signup = $plan->signups()->create([
                 'pricing_area_id' => $country?->id,
@@ -243,6 +257,8 @@ class PlanSignup extends Component
 
             $signup->save();
         }
+
+        session([PlanReturn::sessionKey($signup) => true]);
 
         if (filled($signup->wompi_link_url) && $signup->payment_gateway === $provider) {
             return $this->redirectAfterPaymentLink($signup, (string) $signup->wompi_link_url);

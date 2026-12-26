@@ -164,6 +164,8 @@
                         </fieldset>
                     @endif
 
+                    <x-auth.captcha model="captchaToken" />
+
                     <x-forms.button class="w-full justify-center" type="submit" isHighlighted
                         wire:target="register" wire:loading.attr="disabled">
                         {{ $quote['amount'] <= 0 ? __('Create account') : __('Continue to payment') }}

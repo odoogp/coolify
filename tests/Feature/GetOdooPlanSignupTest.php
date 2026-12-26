@@ -1,6 +1,7 @@
 <?php
 
 use App\Livewire\Boarding\Index as BoardingIndex;
+use App\Livewire\GetOdoo\PlanReturn;
 use App\Livewire\GetOdoo\PlanSignup;
 use App\Livewire\Settings\GetOdooPlans;
 use App\Livewire\Settings\GetOdooRegions;
@@ -408,7 +409,7 @@ it('opens the account when n1co already shows the order as paid', function () {
         return Http::response(['error' => 'unexpected '.$request->url()], 500);
     });
 
-    $this->get(route('getodoo.plan.return', [
+    $this->withSession([PlanReturn::sessionKey($signup) => true])->get(route('getodoo.plan.return', [
         'plan' => $plan->uuid,
         'signup' => $signup->uuid,
         'order_code' => 'RJZjSmO',

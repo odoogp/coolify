@@ -212,14 +212,37 @@ class PlanReturn extends Component
         return __('n1co has not confirmed this payment yet.');
     }
 
+    /**
+     * The return address travels by email, history and payment pages, so it never opens an account by itself:
+     * only the browser that bought the plan goes in directly, once. Anyone else signs in with the password.
+     */
     private function enter(User $user): void
     {
+        $signup = GetOdooPlanSignup::query()->find($this->signupId);
+        if (Auth::id() === $user->id) {
+            $this->redirectRoute('dashboard');
+
+            return;
+        }
+
+        if ($signup === null || session()->pull(self::sessionKey($signup)) !== true) {
+            session()->flash('status', __('Your account is ready. Sign in with your email and password.'));
+            $this->redirectRoute('login');
+
+            return;
+        }
+
         Auth::login($user);
         $planId = GetOdooPlanSignup::query()->whereKey($this->signupId)->value('plan_id');
         $team = $user->teams()->where('getodoo_plan_id', $planId)->first()
             ?? $user->teams()->first();
         session(['currentTeam' => $team]);
         $this->redirectRoute('dashboard');
+    }
+
+    public static function sessionKey(GetOdooPlanSignup $signup): string
+    {
+        return 'plan-signup-buyer-'.$signup->id;
     }
 
     private function safeReport(Throwable $exception): void
