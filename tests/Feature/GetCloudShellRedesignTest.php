@@ -4,6 +4,7 @@ use App\Actions\Service\StartService;
 use App\Livewire\Dashboard;
 use App\Livewire\Project\Index as ProjectIndex;
 use App\Livewire\Project\Show;
+use App\Models\Application;
 use App\Models\Environment;
 use App\Models\InstanceSettings;
 use App\Models\Project;
@@ -13,6 +14,7 @@ use App\Models\ServiceApplication;
 use App\Models\StandaloneDocker;
 use App\Models\Team;
 use App\Models\User;
+use App\Support\ResourceOverview;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\File;
@@ -305,4 +307,45 @@ it('does not leave an English "of" in any table footer', function () {
         ->all();
 
     expect($offenders)->toBe([]);
+});
+
+it('leaves the internal GitHub modules record out of resource lists and counts', function () {
+    $service = redesignServiceWithStatus($this->team, 'running (healthy)');
+    $environment = $service->environment;
+    $addons = Application::factory()->create([
+        'name' => 'odoo-addons-production',
+        'environment_id' => $environment->id,
+        'destination_id' => $service->destination_id,
+        'destination_type' => $service->destination_type,
+        'status' => 'exited:unhealthy',
+        'is_odoo_addons' => true,
+    ]);
+    $parameters = ['project_uuid' => $environment->project->uuid];
+
+    Livewire::test(Dashboard::class)
+        ->assertSee('Everything is running.')
+        ->assertDontSee('odoo-addons-production')
+        ->assertDontSeeHtml('data-needs-attention');
+
+    expect(ResourceOverview::rows($environment->project->fresh())->pluck('uuid')->all())->toBe([$service->uuid])
+        ->and(Livewire::test(ProjectIndex::class)->viewData('projectsJs')[0]['resourceCount'])->toBe(1)
+        ->and(Livewire::test(Show::class, $parameters)->get('environmentPayload')[0]['resourceCount'])->toBe(1);
+
+    // Hidden, never removed: the webhook and the Deployments tab still need it.
+    expect(Application::query()->whereKey($addons->id)->exists())->toBeTrue()
+        ->and($environment->applications()->count())->toBe(1);
+});
+
+it('still lists ordinary applications', function () {
+    $service = redesignServiceWithStatus($this->team, 'running (healthy)');
+    $application = Application::factory()->create([
+        'name' => 'my-app',
+        'environment_id' => $service->environment_id,
+        'destination_id' => $service->destination_id,
+        'destination_type' => $service->destination_type,
+        'status' => 'exited',
+    ]);
+
+    Livewire::test(Dashboard::class)->assertSee('my-app')->assertSeeHtml('data-needs-attention');
+    expect(Application::query()->withoutOdooAddons()->pluck('id')->all())->toBe([$application->id]);
 });

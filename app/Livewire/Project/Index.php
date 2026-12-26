@@ -20,7 +20,7 @@ class Index extends Component
                 'odooProfile:id,project_id,odoo_version,git_repository',
             ])
             ->withCount([
-                'applications',
+                'applications' => fn ($query) => $query->withoutOdooAddons(),
                 'services',
                 'postgresqls',
                 'redis',

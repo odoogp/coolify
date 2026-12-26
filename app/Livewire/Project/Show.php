@@ -133,7 +133,7 @@ class Show extends Component
                 ->with([
                     'environments' => fn ($query) => $query
                         ->withCount([
-                            'applications',
+                            'applications' => fn ($query) => $query->withoutOdooAddons(),
                             'services',
                             'postgresqls',
                             'redis',
@@ -524,7 +524,7 @@ class Show extends Component
             $this->project->load([
                 'environments' => fn ($query) => $query
                     ->withCount([
-                        'applications',
+                        'applications' => fn ($query) => $query->withoutOdooAddons(),
                         'services',
                         'postgresqls',
                         'redis',

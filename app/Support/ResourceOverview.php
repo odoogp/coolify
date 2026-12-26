@@ -47,7 +47,9 @@ class ResourceOverview
         Service::primeStartingState($project->environments->flatMap->services);
 
         return $project->environments->flatMap(function (Environment $environment) use ($project) {
-            $applications = $environment->applications->map(fn (Application $application): array => [
+            // The GitHub modules record of an Odoo has no container, so it would always read "stopped".
+            $visibleApplications = $environment->applications->reject(fn (Application $application): bool => (bool) $application->is_odoo_addons);
+            $applications = $visibleApplications->map(fn (Application $application): array => [
                 'kind' => 'application',
                 'uuid' => $application->uuid,
                 'name' => self::readableName((string) $application->name, (string) $application->uuid),

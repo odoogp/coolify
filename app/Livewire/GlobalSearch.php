@@ -8,7 +8,6 @@ use App\Models\Project;
 use App\Models\S3Storage;
 use App\Models\Server;
 use App\Models\Service;
-use App\Models\Team;
 use App\Models\StandaloneClickhouse;
 use App\Models\StandaloneDragonfly;
 use App\Models\StandaloneKeydb;
@@ -17,6 +16,7 @@ use App\Models\StandaloneMongodb;
 use App\Models\StandaloneMysql;
 use App\Models\StandalonePostgresql;
 use App\Models\StandaloneRedis;
+use App\Models\Team;
 use Illuminate\Support\Facades\Cache;
 use Livewire\Component;
 
@@ -537,7 +537,7 @@ class GlobalSearch extends Component
                 });
             // Get all projects
             $projects = Project::ownedByCurrentTeam()
-                ->withCount(['environments', 'applications', 'services'])
+                ->withCount(['environments', 'applications' => fn ($query) => $query->withoutOdooAddons(), 'services'])
                 ->get()
                 ->map(function ($project) {
                     $resourceCount = $project->applications_count + $project->services_count;
@@ -563,7 +563,7 @@ class GlobalSearch extends Component
             // Get all environments
             $environments = Environment::ownedByCurrentTeam()
                 ->with('project')
-                ->withCount(['applications', 'services'])
+                ->withCount(['applications' => fn ($query) => $query->withoutOdooAddons(), 'services'])
                 ->get()
                 ->map(function ($environment) {
                     $resourceCount = $environment->applications_count + $environment->services_count;

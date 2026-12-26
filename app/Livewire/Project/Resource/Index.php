@@ -9,6 +9,7 @@ use App\Models\Server;
 use App\Models\Service;
 use App\Support\OdooGit;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Collection;
 use Livewire\Component;
 
@@ -50,7 +51,7 @@ class Index extends Component
     public function mount(): mixed
     {
         $missingEnvironment = $this->loadResources();
-        if ($missingEnvironment instanceof \Illuminate\Http\RedirectResponse) {
+        if ($missingEnvironment instanceof RedirectResponse) {
             return $missingEnvironment;
         }
         $this->defaultCatalogServerId($this->project, $this->environment);
@@ -167,7 +168,7 @@ class Index extends Component
                 ->get();
 
             $this->environment = $environment->loadCount([
-                'applications',
+                'applications' => fn ($query) => $query->withoutOdooAddons(),
                 'redis',
                 'postgresqls',
                 'mysqls',
@@ -181,7 +182,7 @@ class Index extends Component
         }
 
         // Eager load relationships for applications
-        $this->applications = $this->environment->applications()->with([
+        $this->applications = $this->environment->applications()->withoutOdooAddons()->with([
             'tags',
             'destination.server.settings',
             'settings',

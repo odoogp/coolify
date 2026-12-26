@@ -81,7 +81,7 @@ class Dashboard extends Component
         $this->projects = Project::ownedByCurrentTeam()
             ->with(ResourceOverview::eagerLoads())
             ->withCount([
-                'applications',
+                'applications' => fn ($query) => $query->withoutOdooAddons(),
                 'services',
                 'postgresqls',
                 'redis',

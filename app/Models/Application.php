@@ -14,6 +14,7 @@ use App\Traits\HasMetrics;
 use App\Traits\HasNoindexDomains;
 use App\Traits\HasSafeStringAttribute;
 use Database\Factories\ApplicationFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -479,6 +480,15 @@ class Application extends BaseModel
         json_decode($string);
 
         return json_last_error() === JSON_ERROR_NONE;
+    }
+
+    /**
+     * Leaves out the internal record that links an Odoo environment to its GitHub modules
+     * (odoo-addons-<environment>). It never runs a container, so it is not a resource people manage.
+     */
+    public function scopeWithoutOdooAddons(Builder $query): Builder
+    {
+        return $query->where(fn (Builder $query) => $query->where('is_odoo_addons', false)->orWhereNull('is_odoo_addons'));
     }
 
     public static function ownedByCurrentTeamAPI(int $teamId)
