@@ -98,5 +98,7 @@ it('offers to install the app from the user menu, never on the login', function 
     $this->get('/')
         ->assertOk()
         ->assertSeeInOrder(['data-install-app', __('Install the app'), __('Documentation')], false)
-        ->assertSee('beforeinstallprompt', false);
+        ->assertSee('beforeinstallprompt', false)
+        ->assertSee('data-install-app-steps', false)
+        ->assertSee(__('Choose Add to Home Screen'));
 });
