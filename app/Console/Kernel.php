@@ -17,8 +17,10 @@ use App\Jobs\ReconcileOdooRepositoryAccessJob;
 use App\Jobs\RegenerateSslCertJob;
 use App\Jobs\ScheduledJobManager;
 use App\Jobs\ServerManagerJob;
+use App\Jobs\SettlePendingNoticesJob;
 use App\Jobs\UpdateCoolifyJob;
 use App\Models\InstanceSettings;
+use App\Support\GpshNotices;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Console\Kernel as ConsoleKernel;
 
@@ -52,6 +54,10 @@ class Kernel extends ConsoleKernel
         $this->scheduleInstance->command('sanctum:prune-expired --hours=1')->hourly()->onOneServer();
         $this->scheduleInstance->job(new ApiTokenExpirationWarningJob)->hourly()->onOneServer();
         $this->scheduleInstance->job(new ReconcileOdooRepositoryAccessJob)->everyTenMinutes()->onOneServer();
+        $this->scheduleInstance->job(new SettlePendingNoticesJob)
+            ->everyMinute()
+            ->onOneServer()
+            ->when(fn (): bool => GpshNotices::hasPending());
         $this->scheduleInstance->job(new NotifyGetOdooServerInvoicesJob)->dailyAt('09:00')->timezone($this->instanceTimezone)->onOneServer();
 
         if (isDev()) {

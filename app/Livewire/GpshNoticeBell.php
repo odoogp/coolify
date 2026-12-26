@@ -101,6 +101,7 @@ class GpshNoticeBell extends Component
         return view('livewire.gpsh-notice-bell', [
             'notices' => $notices,
             'unread' => $unread,
+            'waiting' => $notices->contains(fn (GpshNotice $notice): bool => $notice->progress !== null),
         ]);
     }
 }

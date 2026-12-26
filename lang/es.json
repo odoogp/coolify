@@ -5484,5 +5484,18 @@
     "Opens in another tab": "Se abre en otra pestaña",
     "Sign in as another user": "Entrar como otro usuario",
     "You set this up once and rarely touch it again.": "Se configura una vez y casi no se vuelve a tocar.",
-    "Only the people who run :product see this.": "Solo lo ve quien administra :product."
+    "Only the people who run :product see this.": "Solo lo ve quien administra :product.",
+    "Odoo did not come back": "Odoo no volvió a responder",
+    ":name finished restarting and is answering.": ":name terminó de reiniciarse y ya responde.",
+    ":name restarted but answers with an error. It is usually a module in the last change. Check the logs.": ":name se reinició, pero responde con un error. Suele ser un módulo del último cambio. Revise los registros.",
+    ":name is not answering after the restart. Check the logs.": ":name no responde después del reinicio. Revise los registros.",
+    "The last change was not applied to :name. Open Deployments to see why.": "El último cambio no se aplicó en :name. Abra Despliegues para ver por qué.",
+    "See logs": "Ver registros",
+    "See deployments": "Ver despliegues",
+    "Update completed": "Actualización completada",
+    ":product was updated and is running.": ":product se actualizó y ya está funcionando.",
+    "Restart not confirmed": "Reinicio sin confirmar",
+    "Update not confirmed": "Actualización sin confirmar",
+    "We could not confirm that Odoo came back. Open it to check.": "No pudimos confirmar que Odoo volviera. Ábralo para comprobarlo.",
+    "We could not confirm how the update ended. Check the version in Platform settings.": "No pudimos confirmar cómo terminó la actualización. Revise la versión en Ajustes de la plataforma."
 }

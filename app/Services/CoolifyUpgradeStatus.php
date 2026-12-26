@@ -77,6 +77,36 @@ class CoolifyUpgradeStatus
         ];
     }
 
+    /**
+     * How the update started at $since ended, or null while it has not ended yet.
+     *
+     * @return array{status: 'complete'|'error', message: string}|null
+     */
+    public static function outcome(string $content, DateTimeInterface $since): ?array
+    {
+        $parts = explode('|', trim($content));
+        if (count($parts) !== 3) {
+            return null;
+        }
+
+        [$step, $message, $timestamp] = $parts;
+        try {
+            $writtenAt = new \DateTimeImmutable($timestamp);
+        } catch (\Throwable) {
+            return null;
+        }
+
+        if ($writtenAt->getTimestamp() < $since->getTimestamp()) {
+            return null;
+        }
+
+        return match (true) {
+            $step === 'error' => ['status' => 'error', 'message' => $message],
+            (int) $step >= 6 => ['status' => 'complete', 'message' => $message],
+            default => null,
+        };
+    }
+
     public static function hasReachedTargetVersion(string $runningVersion, string $targetVersion): bool
     {
         if ($runningVersion === '' || $targetVersion === '') {

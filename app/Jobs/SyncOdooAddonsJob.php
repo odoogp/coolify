@@ -13,6 +13,7 @@ use App\Support\GitSync\GitCheckout;
 use App\Support\GitSync\GitCommit;
 use App\Support\GitSync\GithubCommitStatus;
 use App\Support\GitSync\GitSyncRunner;
+use App\Support\GpshNotices;
 use App\Support\OdooAddons;
 use App\Support\OdooGit;
 use Illuminate\Bus\Queueable;
@@ -290,12 +291,29 @@ class SyncOdooAddonsJob implements ShouldQueue
         if ($branch !== null) {
             $this->reportToGithub($environment, $branch, null, GithubCommitStatus::FAILURE, mb_substr($reason, 0, 140));
         }
+        $this->announceFailure($environment, $branch);
         $this->record(
             $environment,
             'odoo.addons.synced',
             'failed',
             ['message' => $reason, 'exception' => $exception ? $exception::class : null],
         );
+    }
+
+    private function announceFailure(?Environment $environment, ?OdooEnvironmentBranch $branch): void
+    {
+        if ($environment === null || $branch === null) {
+            return;
+        }
+
+        try {
+            $service = $this->service($environment->loadMissing('services'), $branch) ?? $environment->services->first();
+            if ($service instanceof Service) {
+                GpshNotices::updateFailed($service);
+            }
+        } catch (Throwable) {
+            // The deployment row already holds the failure.
+        }
     }
 
     private function failureReason(Throwable $exception): string

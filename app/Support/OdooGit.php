@@ -1979,6 +1979,62 @@ BASH;
     }
 
     /**
+     * Ask Odoo from inside its own container, so domains and certificates do not count.
+     *
+     * @return 'ready'|'error'|'down'
+     */
+    public static function answers(Service $service, int $attempts = 40): string
+    {
+        $server = $service->destination?->server;
+        if ($server === null) {
+            return 'down';
+        }
+
+        // Each attempt takes at most 8s of request plus 4s of pause.
+        $output = (string) instant_remote_process([self::answersCommand($service, $attempts)], $server, false, timeout: $attempts * 12 + 30);
+
+        return match (true) {
+            str_contains($output, 'GPSH_ODOO:ready') => 'ready',
+            str_contains($output, 'GPSH_ODOO:error') => 'error',
+            default => 'down',
+        };
+    }
+
+    public static function answersCommand(Service $service, int $attempts): string
+    {
+        $uuid = (string) $service->uuid;
+        if (preg_match('/^[A-Za-z0-9-]+$/', $uuid) !== 1) {
+            throw new RuntimeException('Invalid service identifier.');
+        }
+
+        // No pipes, && or ||: the parser for non-root servers rewrites them.
+        $script = <<<'BASH'
+answer=down
+for i in $(seq 1 __ATTEMPTS__); do
+  answer=$(docker exec odoo-__UUID__ python3 -c '
+import urllib.error, urllib.request
+try:
+    urllib.request.urlopen("http://127.0.0.1:8069/web/login", timeout=8)
+    print("ready")
+except urllib.error.HTTPError as error:
+    print("error" if error.code >= 500 else "ready")
+except Exception:
+    print("down")
+' 2>/dev/null)
+  if [ "$answer" = ready ]; then break; fi
+  sleep 4
+done
+echo "GPSH_ODOO:$answer"
+BASH;
+
+        return 'bash -c '.escapeshellarg(str_replace(
+            ['__UUID__', '__ATTEMPTS__'],
+            [$uuid, (string) max(1, $attempts)],
+            $script,
+        ));
+    }
+
+    /**
      * One remote command. The deploy stays running until this host has a real certificate and Odoo answers.
      */
     public static function httpsReadyCommand(string $host): ?string

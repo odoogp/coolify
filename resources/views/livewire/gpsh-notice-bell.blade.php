@@ -1,7 +1,7 @@
 {{-- Alpine must not sit on the Livewire root: wire:poll morphs that node and
      leaves x-show/x-text resolving against the layout sidebar scope (open/collapsed),
      which throws "show/title/body is not defined" and breaks the rest of the page. --}}
-<div wire:poll.15s>
+<div @if ($waiting) wire:poll.5s @else wire:poll.15s @endif>
     <div class="relative"
         x-data="{
             open: false,
@@ -60,7 +60,15 @@
                             <span>{{ $notice->kindLabel() }}</span>
                             <span>{{ $notice->audienceLabel() }}</span>
                         </span>
-                        <span class="mt-0.5 block break-words text-[13px] font-medium text-black dark:text-white">{{ $notice->title }}</span>
+                        <span class="mt-0.5 flex items-center gap-1.5 text-[13px] font-medium text-black dark:text-white">
+                            @if ($notice->progress !== null)
+                                <svg data-notice-pending class="size-3 shrink-0 animate-spin text-blue-600 motion-reduce:animate-none dark:text-sky-300" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
+                                    <path d="M22 12a10 10 0 0 0-10-10" stroke="currentColor" stroke-width="4" stroke-linecap="round" />
+                                </svg>
+                            @endif
+                            <span class="min-w-0 break-words">{{ $notice->title }}</span>
+                        </span>
                         <span class="mt-0.5 block break-words text-[12px] leading-5 text-neutral-600 dark:text-fg-dim">{{ str($notice->body)->limit(140) }}</span>
                         @if (filled($notice->actionLabel()))
                             <span class="mt-1 block text-[12px] font-medium text-coollabs dark:text-warning">{{ $notice->actionLabel() }}</span>

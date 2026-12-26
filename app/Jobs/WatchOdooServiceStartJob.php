@@ -2,8 +2,6 @@
 
 namespace App\Jobs;
 
-use App\Actions\CoolifyTask\RunRemoteProcess;
-use App\Enums\ProcessStatus;
 use App\Models\Service;
 use App\Support\GpshNotices;
 use Illuminate\Bus\Queueable;
@@ -12,6 +10,7 @@ use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Spatie\Activitylog\Models\Activity;
+use Throwable;
 
 /**
  * Watches a StartService / restart activity and publishes mounted + accessible notices.
@@ -38,5 +37,13 @@ class WatchOdooServiceStartJob implements ShouldQueue
         }
 
         GpshNotices::watchActivity($service, $activity);
+    }
+
+    public function failed(?Throwable $exception = null): void
+    {
+        $service = Service::query()->find($this->serviceId);
+        if ($service instanceof Service) {
+            GpshNotices::restartFailed($service);
+        }
     }
 }

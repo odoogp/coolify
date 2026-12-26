@@ -19,6 +19,7 @@ class GpshNotice extends Model
         'created_by',
         'action_url',
         'action_label',
+        'progress',
     ];
 
     public function reads(): HasMany

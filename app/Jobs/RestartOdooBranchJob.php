@@ -44,8 +44,14 @@ class RestartOdooBranchJob implements ShouldQueue
                 }
                 // Always restart Odoo after a modules sync so the new addons load.
                 GpshNotices::announceRestarting($service);
-                RestartServiceApplication::run($odoo);
+                try {
+                    RestartServiceApplication::run($odoo);
+                } catch (Throwable $e) {
+                    GpshNotices::restartFailed($service);
+                    throw $e;
+                }
                 $restarted = true;
+                WatchOdooRestartJob::dispatch((int) $service->id);
                 // Give the container a moment, then refresh Apps (same as Update Apps List).
                 // Refresh is best-effort: never undo a successful restart/module sync.
                 try {

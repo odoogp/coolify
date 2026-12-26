@@ -9,6 +9,7 @@ use App\Models\GpshNoticeSetting;
 use App\Models\Server;
 use App\Models\Service;
 use App\Models\User;
+use App\Services\CoolifyUpgradeStatus;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
@@ -16,6 +17,16 @@ use Spatie\Activitylog\Models\Activity;
 
 class GpshNotices
 {
+    /** Values of the "progress" column: what a notice is still waiting for. */
+    public const RESTARTING = 'odoo_restart';
+
+    public const UPDATING_PANEL = 'panel_update';
+
+    /** Longer than the slowest watcher, so only an orphan notice gets here. */
+    private const STALE_AFTER_MINUTES = 60;
+
+    private const UPGRADE_COMPLETED_MARKER = 'GPSH_UPGRADE_COMPLETED';
+
     /**
      * @return list<string>
      */
@@ -34,6 +45,7 @@ class GpshNotices
         ?int $userId = null,
         ?string $actionUrl = null,
         ?string $actionLabel = null,
+        ?string $progress = null,
     ): ?GpshNotice {
         if (! GpshNoticeSetting::current()->allows($kind)) {
             return null;
@@ -52,6 +64,7 @@ class GpshNotices
             'created_by' => $userId,
             'action_url' => $actionUrl,
             'action_label' => $actionLabel,
+            'progress' => $progress,
         ]);
     }
 
@@ -138,7 +151,69 @@ class GpshNotices
             'owner',
             null,
             Auth::id(),
+            progress: self::UPDATING_PANEL,
         );
+    }
+
+    /**
+     * Read on the host how the update started at $since went. The script removes its
+     * status file ten seconds after finishing, so the log is what proves it completed.
+     */
+    public static function upgradeOutcomeCommand(int $since): string
+    {
+        $script = <<<'BASH'
+cd /data/coolify/source
+if [ -f .upgrade-status ]; then cat .upgrade-status; fi
+for log in $(find . -maxdepth 1 -name "upgrade-2*.log" -newermt "@__SINCE__"); do
+  if grep -qE "Local upgrade completed|Coolify upgrade completed successfully" "$log"; then
+    echo
+    echo __MARKER__
+  fi
+done
+BASH;
+
+        return 'bash -c '.escapeshellarg(str_replace(
+            ['__SINCE__', '__MARKER__'],
+            [(string) $since, self::UPGRADE_COMPLETED_MARKER],
+            $script,
+        ));
+    }
+
+    public static function settleUpgrade(string $output): void
+    {
+        $pending = GpshNotice::query()->where('progress', self::UPDATING_PANEL)->latest('id')->first();
+        if (! $pending instanceof GpshNotice) {
+            return;
+        }
+
+        $outcome = CoolifyUpgradeStatus::outcome(strtok($output, "\n") ?: '', $pending->created_at);
+        if (($outcome['status'] ?? null) === 'error') {
+            self::rememberUpgradeFailure($outcome['message']);
+
+            return;
+        }
+        if ($outcome === null && ! str_contains($output, self::UPGRADE_COMPLETED_MARKER)) {
+            return;
+        }
+
+        self::closeUpgrade();
+        self::publish(
+            null,
+            'custom',
+            __('Update completed'),
+            __(':product was updated and is running.', ['product' => product_name()]),
+            'owner',
+        );
+    }
+
+    /**
+     * @return bool whether an update was being announced
+     */
+    private static function closeUpgrade(): bool
+    {
+        Cache::forget('gpsh:upgrade-started');
+
+        return GpshNotice::query()->where('progress', self::UPDATING_PANEL)->delete() > 0;
     }
 
     public static function rememberUpgradeFailure(string $message): ?GpshNotice
@@ -152,7 +227,9 @@ class GpshNotices
             $message = __('The update stopped before it finished.');
         }
 
-        if (! Cache::add('gpsh:upgrade-failure:'.sha1($message), true, now()->addHours(6))) {
+        // A new attempt always gets its result, even if it fails the same way as the last one.
+        $wasPending = self::closeUpgrade();
+        if (! Cache::add('gpsh:upgrade-failure:'.sha1($message), true, now()->addHours(6)) && ! $wasPending) {
             return null;
         }
 
@@ -167,12 +244,12 @@ class GpshNotices
         );
     }
 
-    public static function announce(Service $service, string $kind): ?GpshNotice
+    public static function announce(Service $service, string $kind, ?string $body = null): ?GpshNotice
     {
         $service->loadMissing('environment.project', 'environment.odooBranch');
         $name = self::serviceLabel($service);
         $title = $kind === 'mounted' ? __('Odoo is up') : __('Odoo is accessible');
-        $body = $kind === 'mounted'
+        $body ??= $kind === 'mounted'
             ? __('The containers for :name are running.', ['name' => $name])
             : __('You can open :name.', ['name' => $name]);
 
@@ -182,6 +259,9 @@ class GpshNotices
             if ($branch !== null && $branch->status === 'failed') {
                 $branch->update(['status' => 'idle']);
             }
+        }
+        if ($kind === 'accessible') {
+            self::closeRestart($service);
         }
 
         return self::publish(
@@ -210,7 +290,108 @@ class GpshNotices
             'clients',
             $service->environment?->project?->team_id,
             Auth::id(),
+            progress: self::RESTARTING,
         );
+    }
+
+    /**
+     * Ask Odoo itself whether it came back and publish the answer.
+     */
+    public static function confirmRestart(Service $service, int $attempts = 40): ?GpshNotice
+    {
+        $service->loadMissing('environment.project');
+        $name = self::serviceLabel($service);
+        $answer = OdooGit::answers($service, $attempts);
+
+        if ($answer === 'ready') {
+            return self::announce($service, 'accessible', __(':name finished restarting and is answering.', ['name' => $name]));
+        }
+
+        return self::restartFailed($service, $answer === 'error'
+            ? __(':name restarted but answers with an error. It is usually a module in the last change. Check the logs.', ['name' => $name])
+            : null);
+    }
+
+    public static function restartFailed(Service $service, ?string $body = null): ?GpshNotice
+    {
+        self::closeRestart($service);
+
+        return self::publishServiceProblem(
+            $service,
+            __('Odoo did not come back'),
+            $body ?? __(':name is not answering after the restart. Check the logs.', ['name' => self::serviceLabel($service)]),
+            'project.service.logs',
+            __('See logs'),
+        );
+    }
+
+    /**
+     * A push or manual module update that never reached the instance.
+     */
+    public static function updateFailed(Service $service): ?GpshNotice
+    {
+        return self::publishServiceProblem(
+            $service,
+            __('Update did not finish'),
+            __('The last change was not applied to :name. Open Deployments to see why.', ['name' => self::serviceLabel($service)]),
+            'project.service.deployments',
+            __('See deployments'),
+        );
+    }
+
+    private static function publishServiceProblem(Service $service, string $title, string $body, string $route, string $actionLabel): ?GpshNotice
+    {
+        $environment = $service->environment;
+        $project = $environment?->project;
+
+        return self::publish(
+            $service,
+            'custom',
+            $title,
+            $body,
+            'clients',
+            $project?->team_id,
+            null,
+            $project === null ? null : route($route, [
+                'project_uuid' => $project->uuid,
+                'environment_uuid' => $environment->uuid,
+                'service_uuid' => $service->uuid,
+            ]),
+            $actionLabel,
+        );
+    }
+
+    private static function closeRestart(Service $service): void
+    {
+        GpshNotice::query()->where('progress', self::RESTARTING)->where('service_id', $service->id)->delete();
+    }
+
+    /**
+     * Last resort when whoever had to report the result died: stop saying "in progress".
+     */
+    public static function closeStale(): void
+    {
+        GpshNotice::query()
+            ->whereNotNull('progress')
+            ->where('created_at', '<', now()->subMinutes(self::STALE_AFTER_MINUTES))
+            ->each(function (GpshNotice $notice): void {
+                $isRestart = $notice->progress === self::RESTARTING;
+                $notice->update([
+                    'progress' => null,
+                    'title' => $isRestart ? __('Restart not confirmed') : __('Update not confirmed'),
+                    'body' => $isRestart
+                        ? __('We could not confirm that Odoo came back. Open it to check.')
+                        : __('We could not confirm how the update ended. Check the version in Platform settings.'),
+                ]);
+                if (! $isRestart) {
+                    Cache::forget('gpsh:upgrade-started');
+                }
+            });
+    }
+
+    public static function hasPending(): bool
+    {
+        return GpshNotice::query()->whereNotNull('progress')->exists();
     }
 
     public static function watch(Service $service, string $output, string $status, bool &$mounted, bool &$accessible): void
@@ -247,10 +428,14 @@ class GpshNotices
                 ProcessStatus::KILLED->value,
                 ProcessStatus::CANCELLED->value,
             ], true)) {
-                return;
+                break;
             }
             sleep(3);
         }
+
+        // The start script also fails for reasons that leave Odoo running (a certificate
+        // that is still pending, for example), so Odoo has the last word.
+        self::confirmRestart($service, 3);
     }
 
     private static function serviceLabel(Service $service): string
