@@ -36,6 +36,9 @@
             <div id="gpsh-activity-stack"
                 class="pointer-events-none fixed inset-x-3 bottom-20 z-[100] mx-auto flex w-[min(22rem,calc(100%-2rem))] flex-col-reverse gap-2 sm:inset-x-auto sm:right-4 sm:left-auto sm:mx-0">
                 <livewire:deployments-indicator />
+                @if ($supportNumber = instanceSettings()->whatsappSupportNumber())
+                    <x-whatsapp-support :number="$supportNumber" />
+                @endif
             </div>
 
             {{-- ============ DESKTOP TOP BAR ============ --}}
@@ -221,12 +224,6 @@
                     @endif
                 </div>
             </main>
-            @php
-                $supportNumber = preg_replace('/\D+/', '', (string) (instanceSettings()->whatsapp_support_number ?? ''));
-            @endphp
-            @if ($supportNumber !== '')
-                <x-whatsapp-support :number="$supportNumber" />
-            @endif
         </div>
     @endauth
 @endsection

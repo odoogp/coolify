@@ -247,4 +247,10 @@ class InstanceSettings extends Model
     //         }
     //     );
     // }
+
+    /** Digits only, ready for a wa.me link; null when no number is set. */
+    public function whatsappSupportNumber(): ?string
+    {
+        return preg_replace('/\D+/', '', (string) $this->whatsapp_support_number) ?: null;
+    }
 }

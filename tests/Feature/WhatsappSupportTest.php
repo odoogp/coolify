@@ -2,6 +2,7 @@
 
 use App\Livewire\Settings\Whatsapp;
 use App\Models\InstanceSettings;
+use App\Models\Server;
 use App\Models\Team;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -44,4 +45,27 @@ it('puts github and whatsapp in the settings menu and channels the chat', functi
         ->and(file_get_contents(resource_path('views/components/whatsapp-support.blade.php')))->toContain('wa.me')
         ->and(file_get_contents(resource_path('views/components/whatsapp-support.blade.php')))->toContain('Which area do you want to talk about?')
         ->and(file_get_contents(resource_path('views/layouts/app.blade.php')))->toContain('whatsapp-support');
+});
+
+it('offers WhatsApp help from the user menu instead of a permanent button', function () {
+    Server::factory()->create(['id' => 0, 'team_id' => 0]);
+    Team::find(0)->update(['show_boarding' => false]);
+    $owner = User::factory()->create();
+    $owner->teams()->attach(0, ['role' => 'owner']);
+    $this->actingAs($owner);
+    session(['currentTeam' => Team::find(0)]);
+
+    $this->get('/')
+        ->assertOk()
+        ->assertSee(__('Feedback'))
+        ->assertDontSee('data-open-support', false);
+
+    InstanceSettings::query()->whereKey(0)->update(['whatsapp_support_number' => '+503 7000-0000']);
+    Once::flush();
+
+    $this->get('/')
+        ->assertOk()
+        ->assertSeeInOrder(['data-support-nudge hidden', __('Do you need help?'), 'https://wa.me/50370000000'], false)
+        ->assertSee(__('Request help'))
+        ->assertDontSee(__('Feedback'));
 });

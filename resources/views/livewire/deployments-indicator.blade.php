@@ -1,6 +1,6 @@
 {{-- Poll fast only while something is deploying; otherwise a slow heartbeat.
      The dashboard check runs in the browser, so navigating costs no request. --}}
-<div @if ($this->deploymentCount > 0) wire:poll.3000ms @else wire:poll.30s @endif
+<div @if ($this->deploymentCount > 0) wire:poll.3000ms data-deploying @else wire:poll.30s @endif
     x-on:livewire:navigated.window="onDashboard = ['', '/'].includes(window.location.pathname.replace(/\/+$/, ''))"
     x-data="{
     expanded: @entangle('expanded'),

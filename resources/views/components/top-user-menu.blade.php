@@ -212,17 +212,26 @@
                 {{ __('Documentation') }}
             </span>
         </a>
-        <x-modal-input title="{{ __('How can we help?') }}">
-            <x-slot:content>
-                <div class="listbox-option cursor-pointer" @click="closePanel()">
-                    <span class="flex items-center gap-2">
-                        <x-reicon name="feedback" class="size-4 opacity-80" />
-                        {{ __('Feedback') }}
-                    </span>
-                </div>
-            </x-slot:content>
-            <livewire:help lazy />
-        </x-modal-input>
+        @if (instanceSettings()->whatsappSupportNumber())
+            <button type="button" data-open-support class="listbox-option w-full" @click="closePanel()">
+                <span class="flex items-center gap-2">
+                    <x-reicon name="feedback" class="size-4 opacity-80" />
+                    {{ __('Request help') }}
+                </span>
+            </button>
+        @else
+            <x-modal-input title="{{ __('How can we help?') }}">
+                <x-slot:content>
+                    <div class="listbox-option cursor-pointer" @click="closePanel()">
+                        <span class="flex items-center gap-2">
+                            <x-reicon name="feedback" class="size-4 opacity-80" />
+                            {{ __('Feedback') }}
+                        </span>
+                    </div>
+                </x-slot:content>
+                <livewire:help lazy />
+            </x-modal-input>
+        @endif
         <div class="my-1 h-px bg-neutral-200 dark:bg-white/[0.07]"></div>
 
         {{-- data-logout: resources/js/auth-mission.js plays the exit and posts with the current token. --}}
