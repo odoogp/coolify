@@ -40,8 +40,7 @@ it('uses shared sidebar navigation for every team settings page', function () {
         ->not->toContain('currentTeam()->isEmpty()');
     expect(file_get_contents(resource_path('views/livewire/switch-team.blade.php')))
         ->toContain('New team')
-        ->toContain('team-switcher-create-expanded')
-        ->toContain('team-switcher-create-collapsed');
+        ->toContain('team-switcher-create');
     expect($navbar)
         ->toContain("request()->routeIs('team.index', 'team.member.index', 'team.admin-view', 'team.danger-zone')")
         ->not->toContain("['label' => 'Members', 'route' => 'team.member.index'");

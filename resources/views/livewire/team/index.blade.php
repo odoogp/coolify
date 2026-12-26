@@ -11,7 +11,7 @@
                 description="{{ __('Manage this team\'s identity and shared API access.') }}">
                 <x-slot:actions>
                     @can('create', \App\Models\Team::class)
-                        <x-modal-input buttonTitle="New team" title="{{ __('New Team') }}">
+                        <x-modal-input buttonTitle="{{ __('New team') }}" title="{{ __('New Team') }}">
                             <livewire:team.create />
                         </x-modal-input>
                     @endcan

@@ -71,168 +71,19 @@
     @endif
 
     <ul role="list" class="-mx-1 flex min-h-0 flex-1 flex-col gap-y-0.5 overflow-y-auto px-1 pb-2 scrollbar">
-        @if (isSubscribed() || !isCloud())
-            {{-- Workspace --}}
-            <li>
-                <a title="{{ __('Dashboard') }}" href="/" {{ wireNavigate() }}
-                    class="{{ request()->is('/') ? 'menu-item-active menu-item' : 'menu-item' }}"
-                    :class="collapsed && 'lg:justify-center lg:px-0'">
-                    <x-reicon name="dashboard" class="menu-item-icon" />
-                    <span class="menu-item-label" :class="collapsed && 'lg:hidden'">{{ __('Dashboard') }}</span>
-                </a>
-            </li>
-            <li>
-                <a title="{{ __('Projects') }}" {{ wireNavigate() }}
-                    class="{{ request()->is('project/*') || request()->is('projects') ? 'menu-item menu-item-active' : 'menu-item' }}"
-                    :class="collapsed && 'lg:justify-center lg:px-0'" href="/projects">
-                    <x-reicon name="projects" class="menu-item-icon" />
-                    <span class="menu-item-label" :class="collapsed && 'lg:hidden'">{{ __('Projects') }}</span>
-                </a>
-            </li>
-            @if (auth()->user()?->isInstanceOwner() || auth()->user()?->isOwner())
-                <li>
-                    <a title="{{ __('Terminal') }}"
-                        class="{{ request()->is('terminal*') ? 'menu-item-active menu-item' : 'menu-item' }}"
-                        :class="collapsed && 'lg:justify-center lg:px-0'" href="{{ route('terminal') }}">
-                        <x-reicon name="browser-terminal" class="menu-item-icon" />
-                        <span class="menu-item-label" :class="collapsed && 'lg:hidden'">{{ __('Terminal') }}</span>
+        @if (isSubscribed() || ! isCloud())
+            {{-- Everything else lives in Settings and Platform; see App\Support\WorkspaceNavigation. --}}
+            @foreach (\App\Support\WorkspaceNavigation::sidebar() as $entry)
+                <li @class(['mt-auto' => $entry['pushed']])>
+                    <a title="{{ $entry['label'] }}" href="{{ $entry['href'] }}" {{ wireNavigate() }}
+                        data-nav-item="{{ $entry['key'] }}" @if ($entry['active']) aria-current="page" @endif
+                        @class(['menu-item', 'menu-item-active' => $entry['active']])
+                        :class="collapsed && 'lg:justify-center lg:px-0'">
+                        <x-reicon name="{{ $entry['icon'] }}" class="menu-item-icon" />
+                        <span class="menu-item-label" :class="collapsed && 'lg:hidden'">{{ $entry['label'] }}</span>
                     </a>
                 </li>
-            @endif
-            <li>
-                <a title="{{ __('Servers') }}" {{ wireNavigate() }}
-                    class="{{ request()->is('server/*') || request()->is('servers') ? 'menu-item menu-item-active' : 'menu-item' }}"
-                    :class="collapsed && 'lg:justify-center lg:px-0'" href="/servers">
-                    <x-reicon name="servers" class="menu-item-icon" />
-                    <span class="menu-item-label" :class="collapsed && 'lg:hidden'">{{ __('Servers') }}</span>
-                </a>
-            </li>
-            @if (isInstanceOwner() || auth()->user()?->canAddServers() || (currentTeam()?->isGetOdooPlanTeam() && auth()->user()?->isAdmin()))
-                <li>
-                    @php
-                        $ownerBillingHref = isInstanceOwner() && (int) currentTeam()?->id === 0
-                            ? route('settings.getodoo-purchases')
-                            : route('server.billing');
-                        $billingActive = request()->routeIs('server.billing')
-                            || (isInstanceOwner() && request()->routeIs('settings.getodoo-purchases'));
-                    @endphp
-                    <a title="{{ __('Billing') }}" {{ wireNavigate() }}
-                        class="{{ $billingActive ? 'menu-item menu-item-active' : 'menu-item' }}"
-                        :class="collapsed && 'lg:justify-center lg:px-0'" href="{{ $ownerBillingHref }}">
-                        <x-reicon name="calendar" class="menu-item-icon" />
-                        <span class="menu-item-label" :class="collapsed && 'lg:hidden'">{{ __('Billing') }}</span>
-                    </a>
-                </li>
-            @endif
-            @if (isInstanceOwner())
-                <li>
-                    <a title="{{ __('Sources') }}" {{ wireNavigate() }}
-                        class="{{ request()->is('source*') ? 'menu-item-active menu-item' : 'menu-item' }}"
-                        :class="collapsed && 'lg:justify-center lg:px-0'" href="{{ route('source.all') }}">
-                        <x-reicon name="sources" class="menu-item-icon" />
-                        <span class="menu-item-label" :class="collapsed && 'lg:hidden'">{{ __('Sources') }}</span>
-                    </a>
-                </li>
-            @endif
-            <li>
-                <a title="{{ __('Destinations') }}" {{ wireNavigate() }}
-                    class="{{ request()->is('destination*') ? 'menu-item-active menu-item' : 'menu-item' }}"
-                    :class="collapsed && 'lg:justify-center lg:px-0'" href="{{ route('destination.index') }}">
-                    <x-reicon name="destinations" class="menu-item-icon" />
-                    <span class="menu-item-label" :class="collapsed && 'lg:hidden'">{{ __('Destinations') }}</span>
-                </a>
-            </li>
-            <li>
-                <a title="{{ __('S3 Storage') }}" {{ wireNavigate() }}
-                    class="{{ request()->is('storages*') ? 'menu-item-active menu-item' : 'menu-item' }}"
-                    :class="collapsed && 'lg:justify-center lg:px-0'" href="{{ route('storage.index') }}">
-                    <x-reicon name="storages" class="menu-item-icon" />
-                    <span class="menu-item-label" :class="collapsed && 'lg:hidden'">{{ __('S3 Storage') }}</span>
-                </a>
-            </li>
-            <li>
-                <a title="{{ __('Shared Variables') }}" {{ wireNavigate() }}
-                    class="{{ request()->is('shared-variables*') ? 'menu-item-active menu-item' : 'menu-item' }}"
-                    :class="collapsed && 'lg:justify-center lg:px-0'" href="{{ route('shared-variables.index') }}">
-                    <x-reicon name="variables" class="menu-item-icon" />
-                    <span class="menu-item-label" :class="collapsed && 'lg:hidden'">{{ __('Shared Variables') }}</span>
-                </a>
-            </li>
-
-            <li>
-                <a title="{{ __('Team') }}" {{ wireNavigate() }}
-                    class="{{ request()->is('team*') ? 'menu-item-active menu-item' : 'menu-item' }}"
-                    :class="collapsed && 'lg:justify-center lg:px-0'" href="{{ route('team.index') }}">
-                    <x-reicon name="teams" class="menu-item-icon" />
-                    <span class="menu-item-label" :class="collapsed && 'lg:hidden'">{{ __('Team') }}</span>
-                </a>
-            </li>
-            <li>
-                <a title="{{ __('Notifications') }}" {{ wireNavigate() }}
-                    class="{{ request()->is('notifications*') ? 'menu-item-active menu-item' : 'menu-item' }}"
-                    :class="collapsed && 'lg:justify-center lg:px-0'" href="{{ route('notifications.email') }}">
-                    <x-reicon name="notifications" class="menu-item-icon" />
-                    <span class="menu-item-label" :class="collapsed && 'lg:hidden'">{{ __('Notifications') }}</span>
-                </a>
-            </li>
-
-            <li>
-                <a title="{{ __('Keys & Tokens') }}" {{ wireNavigate() }}
-                    class="{{ request()->is('security*') ? 'menu-item-active menu-item' : 'menu-item' }}"
-                    :class="collapsed && 'lg:justify-center lg:px-0'" href="{{ route('security.private-key.index') }}">
-                    <x-reicon name="keys" class="menu-item-icon" />
-                    <span class="menu-item-label" :class="collapsed && 'lg:hidden'">{{ __('Keys & Tokens') }}</span>
-                </a>
-            </li>
-            @if (isCloud() && auth()->user()->isAdmin())
-                <li>
-                    <a title="{{ __('Subscription') }}" {{ wireNavigate() }}
-                        class="{{ request()->is('subscription*') ? 'menu-item-active menu-item' : 'menu-item' }}"
-                        :class="collapsed && 'lg:justify-center lg:px-0'" href="{{ route('subscription.show') }}">
-                        <x-reicon name="subscription" class="menu-item-icon" />
-                        <span class="menu-item-label" :class="collapsed && 'lg:hidden'">{{ __('Subscription') }}</span>
-                    </a>
-                </li>
-            @endif
-            <li>
-                <a title="{{ __('Tags') }}" {{ wireNavigate() }}
-                    class="{{ request()->is('tags*') ? 'menu-item-active menu-item' : 'menu-item' }}"
-                    :class="collapsed && 'lg:justify-center lg:px-0'" href="{{ route('tags.show') }}">
-                    <x-reicon name="tags" class="menu-item-icon" />
-                    <span class="menu-item-label" :class="collapsed && 'lg:hidden'">{{ __('Tags') }}</span>
-                </a>
-            </li>
-            @if (isInstanceOwner())
-                <li>
-                    <a title="{{ __('Owner Jupyter') }}" target="_blank" rel="noopener noreferrer"
-                        class="menu-item"
-                        :class="collapsed && 'lg:justify-center lg:px-0'" href="{{ route('gpsh.owner-jupyter') }}">
-                        <x-reicon name="external-link" class="menu-item-icon" />
-                        <span class="menu-item-label" :class="collapsed && 'lg:hidden'">{{ __('Owner Jupyter') }}</span>
-                    </a>
-                </li>
-            @endif
-            @if (isInstanceAdmin())
-                <li>
-                    <a title="{{ __('Settings') }}" {{ wireNavigate() }}
-                        class="{{ request()->is('settings*') ? 'menu-item-active menu-item' : 'menu-item' }}"
-                        :class="collapsed && 'lg:justify-center lg:px-0'" href="{{ route('settings.index') }}">
-                        <x-reicon name="settings" class="menu-item-icon" />
-                        <span class="menu-item-label" :class="collapsed && 'lg:hidden'">{{ __('Settings') }}</span>
-                    </a>
-                </li>
-            @endif
-            <li class="flex-1" aria-hidden="true"></li>
-        @endif
-        @if (auth()->id() === 0 && (isCloud() || isDev()))
-            <li>
-                <a title="{{ __('Admin') }}" {{ wireNavigate() }}
-                    class="{{ request()->is('admin') ? 'menu-item-active menu-item' : 'menu-item' }}"
-                    :class="collapsed && 'lg:justify-center lg:px-0'" href="{{ route('admin.index') }}">
-                    <x-reicon name="fire" class="menu-item-icon text-pink-500" />
-                    <span class="menu-item-label" :class="collapsed && 'lg:hidden'">{{ __('Admin') }}</span>
-                </a>
-            </li>
+            @endforeach
         @endif
         @if (isCloud() && ! isSubscribed())
             {{-- Unsubscribed cloud has no workspace items — keep these at the top of the list. --}}
@@ -246,6 +97,16 @@
                     <span class="menu-item-label" :class="collapsed && 'lg:hidden'">{{ __('Subscription') }}</span>
                 </a>
             </li>
+            @if (auth()->id() === 0)
+                <li>
+                    <a title="{{ __('Admin') }}" {{ wireNavigate() }}
+                        class="{{ request()->is('admin') ? 'menu-item-active menu-item' : 'menu-item' }}"
+                        :class="collapsed && 'lg:justify-center lg:px-0'" href="{{ route('admin.index') }}">
+                        <x-reicon name="fire" class="menu-item-icon text-pink-500" />
+                        <span class="menu-item-label" :class="collapsed && 'lg:hidden'">{{ __('Admin') }}</span>
+                    </a>
+                </li>
+            @endif
             @if (auth()->user()->teams()->get()->count() > 1)
                 <li class="mt-2">
                     <livewire:navbar-delete-team />

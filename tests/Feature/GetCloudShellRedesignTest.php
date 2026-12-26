@@ -65,8 +65,7 @@ it('shows the sidebar as one flat list with a day and night switch', function ()
         ->not->toContain("{{ __('Infrastructure') }}")
         ->toContain('data-theme-toggle')
         ->toContain('window.applyStoredTheme')
-        ->and(strpos($navbar, "__('Projects')"))->toBeLessThan(strpos($navbar, "__('Servers')"))
-        ->and(strpos($navbar, "__('Servers')"))->toBeLessThan(strpos($navbar, "__('Sources')"));
+        ->toContain('WorkspaceNavigation::sidebar()');
 });
 
 it('marks the shell so the light glass and night styles apply', function () {
@@ -177,7 +176,8 @@ it('gives phones a bottom bar instead of the hamburger', function () {
 
     expect($layout)
         ->toContain('data-mobile-tabbar')
-        ->toContain("{{ __('Home') }}")
+        ->toContain('data-tab-item=')
+        ->toContain('data-mobile-search')
         ->toContain("{{ __('Menu') }}")
         ->toContain('x-on:click="open = true"')
         ->not->toContain('d="M4 6h16M4 12h16M4 18h16"');

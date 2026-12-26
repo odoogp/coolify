@@ -7,6 +7,7 @@
     $userName = $user?->name ?? __('Account');
     $userEmail = $user?->email ?? '';
     $userInitial = strtoupper(mb_substr($user?->name ?: ($user?->email ?: 'A'), 0, 1));
+    $hasSeveralTeams = ($user?->teams->count() ?? 0) > 1;
 @endphp
 <div @class(['relative', 'min-w-0' => $sidebar]) x-data="{
     open: false,
@@ -63,7 +64,7 @@
         @if ($sidebar) :class="collapsed && 'w-8 justify-center px-0'" @endif
         @class([
             'flex h-8 items-center gap-1.5 rounded-full border border-neutral-200 bg-neutral-100 px-2 shadow-sm transition-colors hover:bg-neutral-200 dark:border-white/[0.08] dark:bg-white/[0.06] dark:hover:bg-white/[0.1]',
-            'max-w-36' => $sidebar,
+            'max-w-full' => $sidebar,
         ])>
         <img x-cloak x-show="avatarUrl" :src="avatarUrl" alt="{{ $userName }}"
             class="size-5 shrink-0 rounded-full object-cover">
@@ -86,7 +87,7 @@
             'z-[90]!' => ! $sidebar,
             'z-[120]!' => $sidebar,
             'is-viewport-panel' => ! $sidebar,
-            'bottom-full! left-0! right-auto! top-auto! mb-1! w-60! max-h-[min(70dvh,28rem)]! min-w-0! overflow-x-hidden! overflow-y-auto! scrollbar' => $sidebar,
+            'bottom-full! left-0! right-auto! top-auto! mb-1! w-60! max-h-[min(80dvh,34rem)]! min-w-0! overflow-x-hidden! overflow-y-auto! scrollbar' => $sidebar,
             'origin-bottom-left' => $sidebar,
             'origin-top-right' => ! $sidebar,
         ])>
@@ -95,6 +96,13 @@
             <div class="truncate text-[11px] text-neutral-500 dark:text-fg-faint">{{ $userEmail }}</div>
         </div>
         <div class="my-1 h-px bg-neutral-200 dark:bg-white/[0.07]"></div>
+
+        @if ($hasSeveralTeams)
+            <div data-team-switcher>
+                <livewire:switch-team lazy />
+            </div>
+            <div class="my-1 h-px bg-neutral-200 dark:bg-white/[0.07]"></div>
+        @endif
 
         <a href="{{ route('profile') }}" {{ wireNavigate() }} class="listbox-option">
             <span class="flex items-center gap-2">

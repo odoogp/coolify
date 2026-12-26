@@ -2,14 +2,13 @@
     $team = auth()->user()?->currentTeam();
     $projectUuid = request()->route('project_uuid');
     $environmentUuid = request()->route('environment_uuid');
-    $projects = $projectUuid && $team ? $team->projects()->get() : collect();
-    $currentProject = $projectUuid ? $projects->firstWhere('uuid', $projectUuid) : null;
+    $currentProject = $projectUuid && $team ? $team->projects()->where('uuid', $projectUuid)->first() : null;
     $environments = $currentProject ? $currentProject->environments()->get() : collect();
     $currentEnvironment = $environmentUuid ? $environments->firstWhere('uuid', $environmentUuid) : null;
     $odooProject = (bool) $currentProject?->odooProfile()->exists();
-    $projectDestinationRoute = request()->routeIs('shared-variables.project.*')
-        ? 'shared-variables.project.show'
-        : 'project.show';
+    // Shared variables also carry a project in the URL, but belong to Settings.
+    $inSharedVariables = request()->routeIs('shared-variables.*');
+    $trail = \App\Support\WorkspaceNavigation::trail();
     $applicationUuid = request()->route('application_uuid');
     $currentApplication = $currentEnvironment && $applicationUuid
         ? $currentEnvironment->applications()->where('uuid', $applicationUuid)->first()
@@ -23,12 +22,14 @@
         ? $currentEnvironment->services()->where('uuid', $serviceUuid)->first()
         : null;
     $currentResource = $currentApplication ?? $currentDatabase ?? $currentService;
-    $projectHref = $currentProject ? route($projectDestinationRoute, ['project_uuid' => $currentProject->uuid]) : null;
-    $environmentHref = $currentProject && $currentEnvironment
-        ? ($odooProject
-            ? route('project.show', ['project_uuid' => $currentProject->uuid, 'environment' => $currentEnvironment->uuid])
-            : route('project.resource.index', ['project_uuid' => $currentProject->uuid, 'environment_uuid' => $currentEnvironment->uuid]))
+    $projectHref = $currentProject
+        ? route($inSharedVariables ? 'shared-variables.project.show' : 'project.show', ['project_uuid' => $currentProject->uuid])
         : null;
+    $environmentLink = fn ($environment): string => match (true) {
+        $inSharedVariables => route('shared-variables.environment.show', ['project_uuid' => $currentProject->uuid, 'environment_uuid' => $environment->uuid]),
+        $odooProject => route('project.show', ['project_uuid' => $currentProject->uuid, 'environment' => $environment->uuid]),
+        default => route('project.resource.index', ['project_uuid' => $currentProject->uuid, 'environment_uuid' => $environment->uuid]),
+    };
     $routeName = (string) request()->route()?->getName();
     $currentSection = $odooProject && $currentEnvironment
         ? match (true) {
@@ -51,7 +52,7 @@
             default => null,
         }
         : null;
-    $resourceItems = $currentEnvironment
+    $resourceItems = $currentResource && ! $odooProject
         ? collect()
             ->concat($currentEnvironment->applications->map(fn ($application) => [
                 'type' => 'application',
@@ -112,87 +113,32 @@
         ? \App\Models\Tag::ownedByCurrentTeam()->orderBy('name')->get()->unique('name')->values()
         : collect();
     $currentTag = $tags->firstWhere('name', $tagName);
-    $dashboardContext = match (true) {
-        request()->routeIs('dashboard') => 'Dashboard',
-        request()->routeIs('project.index') => 'Projects',
-        request()->routeIs('terminal') => 'Terminal',
-        request()->routeIs('server.*') => 'Servers',
-        request()->routeIs('source.*') => 'Sources',
-        request()->routeIs('destination.*') => 'Destinations',
-        request()->routeIs('storage.*') => 'S3 Storage',
-        request()->routeIs('shared-variables.*') => 'Shared Variables',
-        request()->routeIs('team.*') => 'Team',
-        request()->routeIs('notifications.*') => 'Notifications',
-        request()->routeIs('security.*') => 'Keys & Tokens',
-        request()->routeIs('tags.*') => 'Tags',
-        request()->routeIs('settings.*') => 'Settings',
-        request()->routeIs('profile*') => 'Profile',
-        request()->routeIs('admin.*') => 'Admin',
-        default => null,
-    };
-    // Workspace destinations require an active plan on cloud; unsubscribed users
-    // only keep profile/appearance and must not see this switcher.
-    $canUseWorkspaceNav = isSubscribed() || ! isCloud();
-    $pageDestinations = $canUseWorkspaceNav
-        ? collect([
-            ['label' => __('Dashboard'), 'href' => url('/')],
-            ['label' => __('Projects'), 'href' => url('/projects')],
-            (auth()->user()?->isInstanceOwner() || auth()->user()?->isOwner())
-                ? ['label' => __('Terminal'), 'href' => route('terminal')]
-                : null,
-            ['label' => __('Servers'), 'href' => url('/servers')],
-            isInstanceOwner()
-                ? ['label' => __('Sources'), 'href' => route('source.all')]
-                : null,
-            ['label' => __('Destinations'), 'href' => route('destination.index')],
-            ['label' => __('S3 Storage'), 'href' => route('storage.index')],
-            ['label' => __('Shared Variables'), 'href' => route('shared-variables.index')],
-            ['label' => __('Team'), 'href' => route('team.index')],
-            ['label' => __('Notifications'), 'href' => route('notifications.email')],
-            ['label' => __('Keys & Tokens'), 'href' => route('security.private-key.index')],
-            ['label' => __('Tags'), 'href' => route('tags.show')],
-            isInstanceAdmin()
-                ? ['label' => __('Settings'), 'href' => route('settings.index')]
-                : null,
-        ])->filter()
-        : collect();
+    $linkClass = 'inline-flex h-8 min-w-0 items-center rounded-md px-2 opacity-70 transition-[background-color,opacity] hover:bg-neutral-100 hover:opacity-100 hover:no-underline dark:hover:bg-white/[0.05]';
+    $hasDetail = $currentProject || $currentStorage || $currentDestination || $currentSource || $currentTag;
 @endphp
 <div class="flex min-w-0 items-center gap-0.5 text-[13px]">
-    {{-- Team --}}
-    <div class="shrink-0" x-data="{ collapsed: false }">
-        <livewire:switch-team />
-    </div>
-
-    @if (!$currentProject && $dashboardContext && $canUseWorkspaceNav)
+    {{-- Main pages show nothing here: the sidebar already says where you are. --}}
+    @if ($trail)
+        <a href="{{ $trail['href'] }}" {{ wireNavigate() }} data-breadcrumb-link="area" class="{{ $linkClass }}">
+            <span class="min-w-0 truncate font-semibold text-black dark:text-fg">{{ $trail['label'] }}</span>
+        </a>
         <span class="shrink-0 px-0.5 text-neutral-300 dark:text-fg-faint">/</span>
-        <div class="relative min-w-0 shrink" x-data="{ open: false }" @keydown.escape.window="open = false">
-            <button type="button" @click="open = !open" @click.outside="open = false" title="{{ __('Switch page') }}"
-                class="flex h-8 min-w-0 items-center gap-1.5 rounded-md px-2 opacity-70 transition-[background-color,opacity] hover:bg-neutral-100 hover:opacity-100 dark:hover:bg-white/[0.05]">
-                <span class="min-w-0 truncate font-semibold text-black dark:text-fg">{{ $dashboardContext }}</span>
-                <svg class="size-4 shrink-0 text-neutral-400 dark:text-fg-faint" viewBox="0 0 24 24"
-                    fill="none">
-                    <path d="M8 9l4-4 4 4M8 15l4 4 4-4" stroke="currentColor" stroke-width="1.6"
-                        stroke-linecap="round" stroke-linejoin="round" />
-                </svg>
-            </button>
-            <div x-show="open" x-cloak x-transition.opacity.duration.120ms
-                class="listbox-panel scrollbar left-0! z-[90]! max-h-80! min-w-52">
-                <div class="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-neutral-400 dark:text-fg-faint">
-                    {{ __('Pages') }}
-                </div>
-                @foreach ($pageDestinations as $destination)
-                    <a href="{{ $destination['href'] }}" {{ wireNavigate() }} @click="open = false"
-                        class="listbox-option {{ $destination['label'] === $dashboardContext ? 'bg-neutral-100 font-medium text-black dark:bg-white/[0.07] dark:text-fg' : '' }}">
-                        <span class="min-w-0 flex-1 truncate">{{ $destination['label'] }}</span>
-                    </a>
-                @endforeach
-            </div>
-        </div>
-    @elseif (!$currentProject && $dashboardContext)
-        {{-- Static context label only — no links to paid workspace pages. --}}
-        <span class="shrink-0 px-0.5 text-neutral-300 dark:text-fg-faint">/</span>
-        <span
-            class="flex h-8 min-w-0 items-center truncate px-2 font-semibold text-black opacity-70 dark:text-fg">{{ $dashboardContext }}</span>
+        @if ($hasDetail)
+            <a href="{{ $trail['item']['href'] }}" {{ wireNavigate() }} data-breadcrumb-link="list" class="{{ $linkClass }}">
+                <span class="min-w-0 truncate font-semibold text-black dark:text-fg">{{ $trail['item']['label'] }}</span>
+            </a>
+        @else
+            <span data-breadcrumb-current aria-current="page" class="min-w-0 truncate px-2 font-semibold text-black dark:text-fg">{{ $trail['item']['label'] }}</span>
+        @endif
+    @elseif ($currentProject)
+        <a href="{{ route('project.index') }}" {{ wireNavigate() }} data-breadcrumb-link="area" class="{{ $linkClass }}">
+            <span class="min-w-0 truncate font-semibold text-black dark:text-fg">{{ __('Projects') }}</span>
+        </a>
+    @elseif (request()->route('server_uuid'))
+        {{-- The server name docks right after this from livewire/server/navbar. --}}
+        <a href="{{ route('server.index') }}" {{ wireNavigate() }} data-breadcrumb-link="area" class="{{ $linkClass }}">
+            <span class="min-w-0 truncate font-semibold text-black dark:text-fg">{{ __('Servers') }}</span>
+        </a>
     @endif
 
     @if ($currentStorage)
@@ -270,64 +216,39 @@
     @endif
 
     @if ($currentProject)
-        <span class="shrink-0 text-neutral-300 dark:text-fg-faint px-0.5">/</span>
-        {{-- Project switcher --}}
-        <div class="relative min-w-0 shrink" x-data="{ open: false }" @keydown.escape.window="open = false">
-            <div class="flex min-w-0 items-center" @click.outside="open = false">
-                <a href="{{ $projectHref }}" {{ wireNavigate() }} data-breadcrumb-link="project"
-                    class="min-w-0 h-8 inline-flex items-center rounded-md pl-2 pr-1 opacity-70 transition-[background-color,opacity] hover:opacity-100 hover:bg-neutral-100 hover:no-underline dark:hover:bg-white/[0.05]">
-                    <span class="min-w-0 truncate font-semibold text-black dark:text-fg">{{ $currentProject->name }}</span>
-                </a>
-                <button type="button" @click="open = !open" title="{{ __('Switch project') }}" aria-label="{{ __('Switch project') }}"
-                    class="flex h-8 shrink-0 items-center rounded-md px-1 opacity-70 transition-[background-color,opacity] hover:opacity-100 hover:bg-neutral-100 dark:hover:bg-white/[0.05]">
-                <svg class="size-4 shrink-0 text-neutral-400 dark:text-fg-faint" viewBox="0 0 24 24" fill="none">
-                    <path d="M8 9l4-4 4 4M8 15l4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
-                </svg>
-            </button>
-            </div>
-            <div x-show="open" x-cloak x-transition.opacity.duration.120ms
-                class="listbox-panel scrollbar left-0! z-[90]! max-h-80! min-w-56 max-w-72">
-                <div class="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-neutral-400 dark:text-fg-faint">
-                    {{ __('Projects') }}
-                </div>
-                @foreach ($projects as $p)
-                    <a href="{{ route($projectDestinationRoute, ['project_uuid' => $p->uuid]) }}" {{ wireNavigate() }} @click="open = false"
-                        class="listbox-option {{ $p->uuid === $currentProject->uuid ? 'bg-neutral-100 font-medium text-black dark:bg-white/[0.07] dark:text-fg' : '' }}">
-                        <span class="min-w-0 flex-1 truncate">{{ $p->name }}</span>
-                    </a>
-                @endforeach
-            </div>
-        </div>
+        <span class="shrink-0 px-0.5 text-neutral-300 dark:text-fg-faint">/</span>
+        <a href="{{ $projectHref }}" {{ wireNavigate() }} data-breadcrumb-link="project" class="{{ $linkClass }}">
+            <span class="min-w-0 truncate font-semibold text-black dark:text-fg">{{ $currentProject->name }}</span>
+        </a>
     @endif
 
     @if ($currentProject && $currentEnvironment)
-        <span class="shrink-0 text-neutral-300 dark:text-fg-faint px-0.5">/</span>
-        {{-- Environment switcher --}}
+        <span class="shrink-0 px-0.5 text-neutral-300 dark:text-fg-faint">/</span>
+        {{-- The environment is the only step that can be switched in place. --}}
         <div class="relative min-w-0 shrink" x-data="{ open: false }" @keydown.escape.window="open = false">
             <div class="flex min-w-0 items-center" @click.outside="open = false">
-                <a href="{{ $environmentHref }}" {{ wireNavigate() }} data-breadcrumb-link="environment"
-                    class="min-w-0 h-8 inline-flex items-center rounded-md pl-2 pr-1 opacity-70 transition-[background-color,opacity] hover:opacity-100 hover:bg-neutral-100 hover:no-underline dark:hover:bg-white/[0.05]">
+                <a href="{{ $environmentLink($currentEnvironment) }}" {{ wireNavigate() }} data-breadcrumb-link="environment" class="{{ $linkClass }}">
                     <span class="min-w-0 truncate font-semibold text-black dark:text-fg">{{ $currentEnvironment->name }}</span>
                 </a>
-                <button type="button" @click="open = !open" title="{{ __('Switch environment') }}" aria-label="{{ __('Switch environment') }}"
-                    class="flex h-8 shrink-0 items-center rounded-md px-1 opacity-70 transition-[background-color,opacity] hover:opacity-100 hover:bg-neutral-100 dark:hover:bg-white/[0.05]">
-                <svg class="size-4 shrink-0 text-neutral-400 dark:text-fg-faint" viewBox="0 0 24 24" fill="none">
-                    <path d="M8 9l4-4 4 4M8 15l4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
-                </svg>
-            </button>
+                @if ($environments->count() > 1)
+                    <button type="button" @click="open = !open" :aria-expanded="open" data-switch-environment
+                        title="{{ __('Switch environment') }}" aria-label="{{ __('Switch environment') }}"
+                        class="flex h-8 shrink-0 items-center rounded-md px-1 opacity-70 transition-[background-color,opacity] hover:bg-neutral-100 hover:opacity-100 dark:hover:bg-white/[0.05]">
+                        <x-reicon name="chevron-down" class="size-3 text-neutral-500 dark:text-fg-dim" />
+                    </button>
+                @endif
             </div>
-            <div x-show="open" x-cloak x-transition.opacity.duration.120ms
-                class="listbox-panel scrollbar left-0! z-[90]! max-h-80! min-w-52 max-w-72">
-                <div class="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-neutral-400 dark:text-fg-faint">
-                    {{ __('Environments') }}
+            @if ($environments->count() > 1)
+                <div x-show="open" x-cloak x-transition.opacity.duration.120ms
+                    class="listbox-panel scrollbar left-0! z-[90]! max-h-80! min-w-52 max-w-72">
+                    @foreach ($environments as $environment)
+                        <a href="{{ $environmentLink($environment) }}" {{ wireNavigate() }} @click="open = false"
+                            class="listbox-option {{ $environment->uuid === $currentEnvironment->uuid ? 'bg-neutral-100 font-medium text-black dark:bg-white/[0.07] dark:text-fg' : '' }}">
+                            <span class="min-w-0 flex-1 truncate">{{ $environment->name }}</span>
+                        </a>
+                    @endforeach
                 </div>
-                @foreach ($environments as $env)
-                    <a href="{{ $odooProject ? route('project.show', ['project_uuid' => $currentProject->uuid]) : route('project.resource.index', ['project_uuid' => $currentProject->uuid, 'environment_uuid' => $env->uuid]) }}" {{ wireNavigate() }} @click="open = false"
-                        class="listbox-option {{ $env->uuid === $currentEnvironment->uuid ? 'bg-neutral-100 font-medium text-black dark:bg-white/[0.07] dark:text-fg' : '' }}">
-                        <span class="min-w-0 flex-1 truncate">{{ $env->name }}</span>
-                    </a>
-                @endforeach
-            </div>
+            @endif
         </div>
     @endif
 

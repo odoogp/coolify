@@ -20,11 +20,12 @@ it('lazy loads hidden menus and mobile-only shell copies', function () {
     $switcher = file_get_contents(resource_path('views/livewire/switch-team.blade.php'));
 
     expect($layout)
-        ->toContain('<livewire:switch-team lazy />')
+        ->not->toContain('<livewire:switch-team')
         ->toContain('<livewire:upgrade key="mobile-upgrade" lazy />')
         ->toContain('<livewire:gpsh-notice-bell key="notice-bell-mobile" lazy />')
         ->and($menu)
         ->not->toContain('<livewire:settings-dropdown')
+        ->toContain('<livewire:switch-team lazy />')
         ->toContain('<livewire:help lazy />')
         ->and(substr_count($switcher, '<livewire:team.create'))->toBe(substr_count($switcher, 'lazy />'));
 });

@@ -135,6 +135,21 @@ opacity rather than a fully saturated fill.
 - The update badge sits on the version row and uses a tiny fully rounded
   primary-action pill.
 
+- The sidebar stays short: Home, Projects, Servers and Billing at the top, then
+  Platform (only for whoever runs the instance) and Settings at the bottom. A new
+  page does not get its own row; list it in Settings or Platform.
+- `App\Support\WorkspaceNavigation` is the only place that decides who sees each
+  entry. The sidebar, the phone bar, both list pages and the top bar read from it.
+- Settings (`/workspace`) and Platform (`/platform`) use `x-navigation-list`:
+  icon, name and one line in plain words saying what the page is for.
+- The top bar is empty on pages the sidebar opens directly. Inner pages show the
+  path back as links (`Projects / name / environment / section`,
+  `Settings / Team`). In that path only the environment, and the item open inside
+  a list, can be switched in place.
+- The team list lives in the account menu and only appears with several teams.
+- Phones show the same places in the bottom bar, without Billing (it is inside
+  Settings). Search is an icon in the top bar.
+
 ### Layer-2 navigation
 
 Application and server pages use the same fixed second navigation layer

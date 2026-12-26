@@ -108,12 +108,11 @@ it('keeps pre-connection and connected terminal canvases in distinct Livewire DO
 });
 
 it('opens the global terminal outside Livewire navigation like resource terminals', function () {
-    $navbar = file_get_contents(resource_path('views/components/navbar.blade.php'));
+    $navigation = file_get_contents(app_path('Support/WorkspaceNavigation.php'));
+    $list = file_get_contents(resource_path('views/components/navigation-list.blade.php'));
 
-    expect($navbar)
-        ->toContain('<a title="{{ __(\'Terminal\') }}"')
-        ->toContain('href="{{ route(\'terminal\') }}"')
-        ->not->toMatch('/<a title="Terminal"[^>]*wireNavigate\(\)/s');
+    expect($navigation)->toContain("'fullLoad' => true")
+        ->and($list)->toContain("@elseif (! (\$item['fullLoad'] ?? false)) {{ wireNavigate() }}");
 });
 
 it('keeps the server terminal navigation active during Livewire requests', function () {

@@ -64,7 +64,7 @@ test('breadcrumb switchers let users search their items', function () {
     expect($switcher)
         ->toContain('x-model.debounce.150ms="search"')
         ->toContain('type="search"')
-        ->toContain('placeholder="Search {{ strtolower($title) }}"')
+        ->toContain('placeholder="{{ __(\'Search\') }} {{ mb_strtolower($title) }}"')
         ->toContain('class="searchable-listbox-search"')
         ->toContain('class="searchable-listbox-search-input"')
         ->toContain('<x-reicon name="search"')

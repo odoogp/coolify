@@ -367,6 +367,11 @@ html[data-theme="light"] .top-user-menu-panel {
     box-shadow: var(--letify-glass-shadow);
 }
 
+/* Opens over the sidebar rows; the sidebar's own blur stops this one from hiding them. */
+html[data-theme="light"] .top-user-menu-panel {
+    background: #ffffff;
+}
+
 html[data-theme="light"] .modal-box {
     background: rgb(255 255 255 / 0.96);
     border: 1px solid var(--letify-glass-edge);

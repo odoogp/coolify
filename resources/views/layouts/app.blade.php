@@ -71,7 +71,7 @@
                         </div>
                     @endif
                 </div>
-                {{-- Collapse toggle + team switcher --}}
+                {{-- Path back on inner pages; empty on the main ones --}}
                 <div
                     class="flex h-full items-center gap-0.5 min-w-0 flex-1 border-b border-neutral-200 pl-3 pr-4 dark:border-white/[0.06]">
                     <div class="relative flex min-w-0 flex-1 items-center">
@@ -154,9 +154,7 @@
                         class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-neutral-100 transition-opacity hover:opacity-80 dark:bg-white/[0.06]">
                         <img src="{{ product_mark_url() }}" alt="{{ product_name() }}" class="h-[18px] w-[18px] object-contain" />
                     </a>
-                    <div class="min-w-0" x-data="{ collapsed: false }">
-                        <livewire:switch-team lazy />
-                    </div>
+                    <span class="min-w-0 truncate text-[15px] font-semibold tracking-tight text-black dark:text-white">{{ product_name() }}</span>
                 </div>
                 <div class="flex shrink-0 items-center gap-1">
                     {{-- Dev Server-Timing HUD docks here on <lg (desktop uses #server-timing-hud-slot) --}}
@@ -166,39 +164,46 @@
                     @if (isInstanceAdmin() && !isCloud())
                         <livewire:upgrade key="mobile-upgrade" lazy />
                     @endif
+                    @if (isSubscribed() || ! isCloud())
+                        <button type="button" @click="$dispatch('open-global-search')" data-mobile-search
+                            title="{{ __('Search') }}" aria-label="{{ __('Search') }}"
+                            class="flex size-9 items-center justify-center rounded-lg text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-black dark:text-fg-dim dark:hover:bg-white/[0.06] dark:hover:text-fg">
+                            <x-reicon name="search" class="size-4" />
+                        </button>
+                    @endif
                     <livewire:gpsh-notice-bell key="notice-bell-mobile" lazy />
                     <x-top-user-menu />
                 </div>
             </div>
 
             {{-- ============ MOBILE BOTTOM BAR ============ --}}
-            {{-- Thumb-reach navigation on phones; "Menu" opens the full list. --}}
+            {{-- Same places as the sidebar. Billing sits inside Settings here to keep the bar short. --}}
             <nav aria-label="{{ __('Main') }}" data-mobile-tabbar
                 class="gc-tabbar fixed inset-x-3 bottom-3 z-40 flex rounded-[1.35rem] border border-neutral-200 bg-white/80 p-1 shadow-lg backdrop-blur-xl lg:hidden dark:border-white/[0.1] dark:bg-panel/85"
                 style="padding-bottom: max(0.25rem, env(safe-area-inset-bottom));">
                 @php
-                    $tabbarClass = 'flex h-14 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl text-[11px] font-medium transition-colors hover:no-underline';
+                    $tabbarClass = 'flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl text-[11px] font-medium transition-colors hover:no-underline';
                     $tabbarIdle = 'text-neutral-500 dark:text-fg-dim';
                     $tabbarActive = 'bg-white text-blue-600 shadow-sm dark:bg-white/[0.08] dark:text-sky-300';
                 @endphp
-                <a href="/" {{ wireNavigate() }} @class([$tabbarClass, request()->is('/') ? $tabbarActive : $tabbarIdle])>
-                    <x-reicon name="dashboard" class="size-5" />{{ __('Home') }}
-                </a>
-                <a href="/projects" {{ wireNavigate() }} @class([$tabbarClass, request()->is('project*') ? $tabbarActive : $tabbarIdle])>
-                    <x-reicon name="projects" class="size-5" />{{ __('Projects') }}
-                </a>
                 @if (isSubscribed() || ! isCloud())
-                    <button type="button" @click="$dispatch('open-global-search')" class="{{ $tabbarClass }} {{ $tabbarIdle }}">
-                        <x-reicon name="search" class="size-5" />{{ __('Search') }}
+                    @foreach (\App\Support\WorkspaceNavigation::sidebar()->reject(fn ($entry) => $entry['key'] === 'billing') as $entry)
+                        <a href="{{ $entry['href'] }}" {{ wireNavigate() }} data-tab-item="{{ $entry['key'] }}"
+                            @if ($entry['active']) aria-current="page" @endif
+                            @class([$tabbarClass, $entry['active'] ? $tabbarActive : $tabbarIdle])>
+                            <x-reicon name="{{ $entry['icon'] }}" class="size-5" />
+                            <span class="max-w-full truncate">{{ $entry['label'] }}</span>
+                        </a>
+                    @endforeach
+                @else
+                    <button type="button" x-on:click="open = true" class="{{ $tabbarClass }} {{ $tabbarIdle }}">
+                        <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+                            <path d="M4 7h16M4 12h16M4 17h16" />
+                        </svg>
+                        <span class="sr-only">{{ __('Open sidebar') }}</span>
+                        <span aria-hidden="true">{{ __('Menu') }}</span>
                     </button>
                 @endif
-                <button type="button" x-on:click="open = true" class="{{ $tabbarClass }} {{ $tabbarIdle }}">
-                    <span class="sr-only">{{ __('Open sidebar') }}</span>
-                    <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
-                        <path d="M4 7h16M4 12h16M4 17h16" />
-                    </svg>
-                    <span aria-hidden="true">{{ __('Menu') }}</span>
-                </button>
             </nav>
 
             {{-- ============ MAIN ============ --}}

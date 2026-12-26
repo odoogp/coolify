@@ -133,6 +133,8 @@ use App\Livewire\Team\DangerZone as TeamDangerZone;
 use App\Livewire\Team\Index as TeamIndex;
 use App\Livewire\Team\Member\Index as TeamMemberIndex;
 use App\Livewire\Terminal\Index as TerminalIndex;
+use App\Livewire\Workspace\Platform as WorkspacePlatform;
+use App\Livewire\Workspace\Settings as WorkspaceSettings;
 use App\Models\OdooBackup;
 use App\Models\Project;
 use App\Models\ScheduledDatabaseBackupExecution;
@@ -220,6 +222,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/', Dashboard::class)->name('dashboard');
     Route::get('/admin', AdminIndex::class)->name('admin.index');
     Route::get('/onboarding', BoardingIndex::class)->name('onboarding');
+
+    Route::get('/workspace', WorkspaceSettings::class)->name('workspace.settings');
+    Route::get('/platform', WorkspacePlatform::class)->name('platform.index');
 
     Route::get('/subscription', SubscriptionShow::class)->name('subscription.show');
     Route::get('/subscription/new', SubscriptionIndex::class)->name('subscription.index');

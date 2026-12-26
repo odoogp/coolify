@@ -115,7 +115,7 @@ it('places the account menu beside the desktop sidebar toggle while retaining it
     expect($accountMenu)
         ->toContain("'sidebar' => false")
         ->toContain("'z-[120]!' => \$sidebar")
-        ->toContain('max-h-[min(70dvh,28rem)]! min-w-0! overflow-x-hidden! overflow-y-auto! scrollbar');
+        ->toContain('max-h-[min(80dvh,34rem)]! min-w-0! overflow-x-hidden! overflow-y-auto! scrollbar');
 });
 
 it('keeps advanced operations in a dedicated Advanced dropdown', function () {

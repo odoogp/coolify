@@ -129,31 +129,20 @@ it('provides configuration warning slots in both desktop and mobile navbars', fu
         ->toContain('id="configuration-warning-hud-slot-mobile"');
 });
 
-it('shows the full team name in the header', function () {
+it('keeps the mobile header compact and moves the team list to the account menu', function () {
     $layout = file_get_contents(resource_path('views/layouts/app.blade.php'));
-    $switcher = file_get_contents(resource_path('views/livewire/switch-team.blade.php'));
+    $breadcrumb = file_get_contents(resource_path('views/components/top-breadcrumb.blade.php'));
+    $menu = file_get_contents(resource_path('views/components/top-user-menu.blade.php'));
 
     expect($layout)
         ->toContain('flex min-w-0 flex-1 items-center gap-2.5')
         ->toContain('size-8 shrink-0 items-center justify-center rounded-lg')
         ->toContain('flex shrink-0 items-center gap-1')
-        ->and($switcher)
-        ->toContain('group/team flex h-8 items-center')
-        ->toContain('whitespace-nowrap text-[13px]')
-        ->not->toContain('max-w-56 truncate text-[13px]');
-});
-
-it('allows more of the team name to display in the desktop breadcrumb', function () {
-    $breadcrumb = file_get_contents(resource_path('views/components/top-breadcrumb.blade.php'));
-
-    expect($breadcrumb)
-        ->toContain('class="shrink-0" x-data="{ collapsed: false }"')
+        ->not->toContain('<livewire:switch-team')
+        ->and($breadcrumb)
         ->toContain('<div class="flex min-w-0 items-center gap-0.5 text-[13px]">')
-        ->not->toContain('<div class="flex w-full min-w-0 items-center gap-0.5 text-[13px]">');
-
-    $switcher = file_get_contents(resource_path('views/livewire/switch-team.blade.php'));
-
-    expect($switcher)->toContain('whitespace-nowrap text-[13px]');
+        ->not->toContain('<livewire:switch-team')
+        ->and($menu)->toContain('<livewire:switch-team lazy />');
 });
 
 it('shows section titles and descriptions above settings navigation on smaller screens', function (string $view, string $title, string $description) {
