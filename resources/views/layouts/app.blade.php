@@ -25,6 +25,11 @@
             }
         }" @open-global-search.window="open = false" @page-width-changed.window="pageWidth = $event.detail"
             class="gc-shell dark:text-inherit text-black">
+            {{-- First stop for the Tab key: jumps over the top bar and the menu. --}}
+            <a href="#main-content" data-skip-link
+                class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[1100] focus:rounded-lg focus:bg-blue-600 focus:px-4 focus:py-2 focus:text-[13px] focus:font-medium focus:text-white focus:shadow-lg">
+                {{ __('Skip to content') }}
+            </a>
             {{-- No x-cloak on this shell: Livewire morph / Alpine toast errors used to leave
                  [x-cloak]{display:none} on the whole app (blank black Keys & Tokens page). --}}
             {{-- Bottom-right activity stack: updates pill at the corner; notice toasts stack above it. --}}
@@ -198,8 +203,8 @@
 
             {{-- ============ MAIN ============ --}}
             {{-- Body scrolls (not main): sticky settings nav top offsets stay viewport-relative. --}}
-            <main
-                class="gc-main min-h-screen bg-white dark:bg-panel px-5 py-6 pb-28 sm:px-8 lg:px-10 lg:pt-[calc(3rem+1.75rem)] lg:pb-10"
+            <main id="main-content" tabindex="-1"
+                class="gc-main outline-none scroll-mt-20 min-h-screen bg-white dark:bg-panel px-5 py-6 pb-28 sm:px-8 lg:px-10 lg:pt-[calc(3rem+1.75rem)] lg:pb-10"
                 :class="[collapsed ? 'lg:ml-16' : 'lg:ml-56', sidebarReady ? 'transition-[margin] duration-200' : '']">
                 <div class="w-full" :class="pageWidth === 'centered' ? 'mx-auto max-w-[1400px]' : 'max-w-none'">
                     {{-- components.layout forwards Livewire/<x-layout> via @section('page');

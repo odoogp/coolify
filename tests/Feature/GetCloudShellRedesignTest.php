@@ -261,3 +261,22 @@ it('keeps muted text readable on the light theme', function (string $token) {
     // #eef2f7 is the page canvas, the darkest light surface muted text sits on.
     expect(($luminance('#eef2f7') + 0.05) / ($luminance($match[1]) + 0.05))->toBeGreaterThanOrEqual(4.5);
 })->with(['--color-neutral-400', '--color-neutral-500', '--color-nav-muted']);
+
+it('routes every small text size through the type scale', function () {
+    $css = file_get_contents(resource_path('css/app.css'));
+
+    expect($css)
+        ->toContain('--type-fine: calc(11px + (var(--font-delta) * 1px))')
+        ->toContain('.text-\[9px\],')
+        ->toContain('.text-\[11px\]\!,');
+});
+
+it('lets keyboard users skip the menu and land on the page content', function () {
+    $layout = file_get_contents(resource_path('views/layouts/app.blade.php'));
+
+    expect($layout)
+        ->toContain('<a href="#main-content" data-skip-link')
+        ->toContain("{{ __('Skip to content') }}")
+        ->toContain('<main id="main-content" tabindex="-1"')
+        ->and(strpos($layout, 'data-skip-link'))->toBeLessThan(strpos($layout, '<header'));
+});

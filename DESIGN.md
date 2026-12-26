@@ -34,6 +34,8 @@ The interface is compact and product-focused:
 
 - near-neutral layered surfaces instead of large bordered boxes;
 - 13–14px UI typography and 32px controls;
+- reading text never below 12px; 11px only for short labels and badges, always
+  through the `--type-*` scale in `resources/css/app.css`;
 - hairline rings instead of heavy borders;
 - full-width data tables for dense collections;
 - outline Reicon glyphs through `<x-reicon>`;
@@ -234,7 +236,7 @@ shell:
 - `x-status-badge` for state and `x-reicon` for all interface icons.
 
 Collection cards are `min-h-28` or `min-h-32`, use a 32px icon tile, and keep
-secondary metadata at 11px. They must not grow into dashboard-sized summary
+secondary metadata at 12px. They must not grow into dashboard-sized summary
 cards. Sources, destinations, S3 storage, private keys, and shared-variable
 scopes use this pattern.
 

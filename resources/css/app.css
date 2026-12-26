@@ -6678,7 +6678,8 @@ a.command-palette-item:focus-visible {
     box-shadow: 0 0 0 3px rgba(47, 196, 122, 0.35);
 }
 
-/* Type scale. Zero is the current size. Each step adds one point to every role. */
+/* Type scale. Zero is the current size. Each step adds one point to every role.
+   Reading text never goes below 12px; 11px is only for short labels and badges. */
 html {
     --font-delta: 0;
     --type-display: calc(28px + (var(--font-delta) * 1px));
@@ -6690,9 +6691,9 @@ html {
     --type-body: calc(13px + (var(--font-delta) * 1px));
     --type-body-leading: calc(20px + (var(--font-delta) * 1px));
     --type-ui: calc(12px + (var(--font-delta) * 1px));
-    --type-meta: calc(11px + (var(--font-delta) * 1px));
-    --type-kicker: calc(10px + (var(--font-delta) * 1px));
-    --type-fine: calc(10.5px + (var(--font-delta) * 1px));
+    --type-meta: calc(12px + (var(--font-delta) * 1px));
+    --type-kicker: calc(11px + (var(--font-delta) * 1px));
+    --type-fine: calc(11px + (var(--font-delta) * 1px));
 }
 
 h1.text-\[24px\]\!,
@@ -6734,10 +6735,12 @@ h1.text-\[24px\]\!,
 }
 
 .text-\[11px\],
+.text-\[11px\]\!,
 .nav-section {
     font-size: var(--type-meta);
 }
 
+.text-\[9px\],
 .text-\[10px\] {
     font-size: var(--type-kicker);
 }
