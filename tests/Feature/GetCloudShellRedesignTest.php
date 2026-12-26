@@ -2,6 +2,7 @@
 
 use App\Actions\Service\StartService;
 use App\Livewire\Dashboard;
+use App\Livewire\Project\Index as ProjectIndex;
 use App\Livewire\Project\Show;
 use App\Models\Environment;
 use App\Models\InstanceSettings;
@@ -14,6 +15,7 @@ use App\Models\Team;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
@@ -279,4 +281,28 @@ it('lets keyboard users skip the menu and land on the page content', function ()
         ->toContain("{{ __('Skip to content') }}")
         ->toContain('<main id="main-content" tabindex="-1"')
         ->and(strpos($layout, 'data-skip-link'))->toBeLessThan(strpos($layout, '<header'));
+});
+
+it('shows counts, pages and sorting of the projects list in Spanish', function () {
+    app()->setLocale('es');
+    Project::factory()->create(['team_id' => $this->team->id]);
+
+    Livewire::test(ProjectIndex::class)
+        ->assertSeeHtml(':n entornos')
+        ->assertSeeHtml('1 recurso')
+        ->assertSeeHtml('${rangeEnd} de ${filteredProjects.length}')
+        ->assertDontSeeHtml("'envs'")
+        ->assertDontSeeHtml('Most resources')
+        ->assertDontSeeHtml('Add resource to');
+});
+
+it('does not leave an English "of" in any table footer', function () {
+    $offenders = collect(File::allFiles(resource_path('views')))
+        ->reject(fn ($file) => str_contains($file->getPathname(), '/emails/'))
+        ->filter(fn ($file) => preg_match('/(\}|\}\}) of (\$\{|\{\{)/', $file->getContents()) === 1)
+        ->map->getRelativePathname()
+        ->values()
+        ->all();
+
+    expect($offenders)->toBe([]);
 });

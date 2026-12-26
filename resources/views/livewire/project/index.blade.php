@@ -138,22 +138,22 @@
                             <div class="mt-auto flex items-center justify-between gap-3 pt-4">
                                 <p class="min-w-0 break-words text-[11px] text-neutral-500 dark:text-fg-dim">
                                     <span
-                                        x-text="`${project.environmentCount} ${project.environmentCount === 1 ? 'env' : 'envs'}`"></span>
+                                        x-text="(project.environmentCount === 1 ? @js(trans_choice(':count environment|:count environments', 1)) : @js(trans_choice(':count environment|:count environments', 2, ['count' => ':n']))).replace(':n', project.environmentCount)"></span>
                                     <span class="px-1 text-neutral-300 dark:text-white/15">·</span>
                                     <span
-                                        x-text="`${project.resourceCount} ${project.resourceCount === 1 ? 'resource' : 'resources'}`"></span>
+                                        x-text="(project.resourceCount === 1 ? @js(trans_choice(':count resource|:count resources', 1)) : @js(trans_choice(':count resource|:count resources', 2, ['count' => ':n']))).replace(':n', project.resourceCount)"></span>
                                 </p>
 
                                 <div class="relative z-10 flex shrink-0 items-center gap-0.5">
                                     <a x-show="project.addResourceHref" :href="project.addResourceHref"
                                         {{ wireNavigate() }}
                                         class="flex size-7.5 items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-black dark:text-fg-faint dark:hover:bg-white/[0.06] dark:hover:text-fg"
-                                        title="{{ __('Add resource') }}" :aria-label="`Add resource to ${project.name}`">
+                                        title="{{ __('Add resource') }}" :aria-label="@js(__('Add resource')) + ': ' + project.name">
                                         <x-reicon name="plus" class="size-3" />
                                     </a>
                                     <a x-show="project.settingsHref" :href="project.settingsHref" {{ wireNavigate() }}
                                         class="flex size-7.5 items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-black dark:text-fg-faint dark:hover:bg-white/[0.06] dark:hover:text-fg"
-                                        title="{{ __('Project settings') }}" :aria-label="`Open settings for ${project.name}`">
+                                        title="{{ __('Project settings') }}" :aria-label="@js(__('Project settings')) + ': ' + project.name">
                                         <x-reicon name="settings" class="size-3" />
                                     </a>
                                 </div>
@@ -162,7 +162,7 @@
                     </template>
                 </div>
                 <x-client-pagination x-show="filteredProjects.length > 0" class="mt-3 rounded-xl border border-neutral-200 bg-white shadow-sm dark:border-white/[0.08] dark:bg-white/[0.025]"
-                    summary="`${rangeStart}-${rangeEnd} of ${filteredProjects.length}`" page-size-model="pageSize"
+                    summary="`${rangeStart}-${rangeEnd} {{ __('of') }} ${filteredProjects.length}`" page-size-model="pageSize"
                     storage-key="coolify.page-size.projects" :options="[12, 24, 48, 96]" />
             </div>
 
@@ -205,19 +205,19 @@
                         <div class="flex items-center justify-end gap-0.5">
                             <a x-show="project.addResourceHref" :href="project.addResourceHref" {{ wireNavigate() }}
                                 class="flex size-7 items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-black dark:text-fg-faint dark:hover:bg-white/[0.06] dark:hover:text-fg"
-                                title="{{ __('Add resource') }}" :aria-label="`Add resource to ${project.name}`">
+                                title="{{ __('Add resource') }}" :aria-label="@js(__('Add resource')) + ': ' + project.name">
                                 <x-reicon name="plus" class="size-3.5" />
                             </a>
                             <a x-show="project.settingsHref" :href="project.settingsHref" {{ wireNavigate() }}
                                 class="flex size-7 items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-black dark:text-fg-faint dark:hover:bg-white/[0.06] dark:hover:text-fg"
-                                title="{{ __('Project settings') }}" :aria-label="`Open settings for ${project.name}`">
+                                title="{{ __('Project settings') }}" :aria-label="@js(__('Project settings')) + ': ' + project.name">
                                 <x-reicon name="settings" class="size-3.5" />
                             </a>
                         </div>
                     </div>
                 </template>
                 <x-client-pagination x-show="filteredProjects.length > 0"
-                    summary="`${rangeStart}-${rangeEnd} of ${filteredProjects.length}`" page-size-model="pageSize"
+                    summary="`${rangeStart}-${rangeEnd} {{ __('of') }} ${filteredProjects.length}`" page-size-model="pageSize"
                     storage-key="coolify.page-size.projects" :options="[12, 24, 48, 96]" />
             </div>
 
@@ -245,19 +245,19 @@
             projects: @js($projectsJs),
             sortOptions: [{
                     value: 'name-asc',
-                    label: 'Name A–Z'
+                    label: @js(__('Name A–Z'))
                 },
                 {
                     value: 'name-desc',
-                    label: 'Name Z–A'
+                    label: @js(__('Name Z–A'))
                 },
                 {
                     value: 'resources',
-                    label: 'Most resources'
+                    label: @js(__('Most resources'))
                 },
                 {
                     value: 'environments',
-                    label: 'Most environments'
+                    label: @js(__('Most environments'))
                 },
             ],
             get filteredProjects() {

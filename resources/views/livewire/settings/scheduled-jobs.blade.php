@@ -184,7 +184,7 @@
                             @endforeach
                         </div>
                         <x-client-pagination
-                            summary="`${firstVisibleRow}-${lastVisibleRow} of ${total}`"
+                            summary="`${firstVisibleRow}-${lastVisibleRow} {{ __('of') }} ${total}`"
                             page-size-model="perPage" storage-key="coolify.page-size.scheduled-jobs"
                             previous-action="goToPage(page - 1)" next-action="goToPage(page + 1)"
                             next-disabled="page >= lastPage" />
@@ -238,7 +238,7 @@
                             @endforeach
                         </div>
                         <x-client-pagination
-                            summary="`${firstVisibleRow}-${lastVisibleRow} of ${total}`"
+                            summary="`${firstVisibleRow}-${lastVisibleRow} {{ __('of') }} ${total}`"
                             page-size-model="perPage" storage-key="coolify.page-size.scheduled-jobs"
                             previous-action="goToPage(page - 1)" next-action="goToPage(page + 1)"
                             next-disabled="page >= lastPage" />

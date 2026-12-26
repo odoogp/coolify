@@ -332,7 +332,7 @@
                     </p>
                 </div>
                 <x-client-pagination x-show="filteredResources.length > 0"
-                    summary="filteredResources.length === 0 ? '0 resources' : `${rangeStart}-${rangeEnd} of ${filteredResources.length}`"
+                    summary="filteredResources.length === 0 ? '{{ trans_choice(':count resource|:count resources', 0) }}' : `${rangeStart}-${rangeEnd} {{ __('of') }} ${filteredResources.length}`"
                     page-size-model="pageSize" storage-key="coolify.page-size.environment-resources" />
             </div>
 
@@ -400,7 +400,7 @@
                 </div>
                 <x-client-pagination x-show="filteredResources.length > 0"
                     class="mt-3 rounded-xl border border-neutral-200 bg-white shadow-sm dark:border-white/[0.08] dark:bg-white/[0.025]"
-                    summary="filteredResources.length === 0 ? '0 resources' : `${rangeStart}-${rangeEnd} of ${filteredResources.length}`"
+                    summary="filteredResources.length === 0 ? '{{ trans_choice(':count resource|:count resources', 0) }}' : `${rangeStart}-${rangeEnd} {{ __('of') }} ${filteredResources.length}`"
                     page-size-model="pageSize" storage-key="coolify.page-size.environment-resources" />
             </div>
         @endif

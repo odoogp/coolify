@@ -457,7 +457,7 @@
                     </template>
                 </div>
                 <x-client-pagination x-show="filteredEnvironments.length > 0" class="mt-3 rounded-xl border border-neutral-200 bg-white shadow-sm dark:border-white/[0.08] dark:bg-white/[0.025]"
-                    summary="`${rangeStart}-${rangeEnd} of ${filteredEnvironments.length}`" page-size-model="pageSize"
+                    summary="`${rangeStart}-${rangeEnd} {{ __('of') }} ${filteredEnvironments.length}`" page-size-model="pageSize"
                     storage-key="coolify.page-size.project-environments" :options="[12, 24, 48, 96]" />
             </div>
 
@@ -585,7 +585,7 @@
                     </div>
                 </template>
                 <x-client-pagination x-show="filteredEnvironments.length > 0"
-                    summary="`${rangeStart}-${rangeEnd} of ${filteredEnvironments.length}`" page-size-model="pageSize"
+                    summary="`${rangeStart}-${rangeEnd} {{ __('of') }} ${filteredEnvironments.length}`" page-size-model="pageSize"
                     storage-key="coolify.page-size.project-environments" :options="[12, 24, 48, 96]" />
             </div>
 
