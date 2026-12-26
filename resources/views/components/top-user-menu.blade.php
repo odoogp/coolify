@@ -204,6 +204,7 @@
 
         <div class="my-1 h-px bg-neutral-200 dark:bg-white/[0.07]"></div>
 
+        <x-install-app />
         {{-- "What's new" is hidden until GetCloud publishes its own release notes (it showed Coolify's). --}}
         <a href="https://coolify.io/docs" target="_blank" rel="noopener noreferrer" class="listbox-option">
             <span class="flex items-center gap-2">

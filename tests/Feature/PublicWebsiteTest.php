@@ -87,10 +87,16 @@ it('saves the website and refuses the panel address', function () {
     expect(InstanceSettings::find(0)->public_website_url)->toBe('https://site.example.com');
 });
 
-it('offers the app only where it can be installed', function () {
-    $this->get('/login')
+it('offers to install the app from the user menu, never on the login', function () {
+    $this->get('/login')->assertOk()->assertDontSee('data-install-app', false);
+
+    Server::factory()->create(['id' => 0, 'team_id' => 0]);
+    $this->root->update(['show_boarding' => false]);
+    $this->actingAs($this->owner);
+    session(['currentTeam' => $this->root]);
+
+    $this->get('/')
         ->assertOk()
-        ->assertSee('data-install-app hidden', false)
-        ->assertSee('beforeinstallprompt', false)
-        ->assertSee('display-mode: standalone', false);
+        ->assertSeeInOrder(['data-install-app', __('Install the app'), __('Documentation')], false)
+        ->assertSee('beforeinstallprompt', false);
 });

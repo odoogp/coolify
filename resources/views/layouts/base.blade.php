@@ -189,7 +189,6 @@
 <body class="overflow-y-scroll dark:text-inherit text-black">
     <x-toast />
     <x-icon-tooltip />
-    <x-install-app />
     @php
         $gpshStringsUrl = \App\Http\Controllers\LocaleStringsController::urlFor(app()->getLocale());
     @endphp
