@@ -14,6 +14,7 @@ use App\Http\Controllers\PrivateKeyDownloadController;
 use App\Http\Controllers\ProfileAvatarController;
 use App\Http\Controllers\ProjectIconController;
 use App\Http\Controllers\ServerAgentController;
+use App\Http\Controllers\ServiceOpenController;
 use App\Http\Controllers\ServiceResourcesController;
 use App\Http\Controllers\UpgradeWatchController;
 use App\Http\Controllers\UploadController;
@@ -464,6 +465,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/danger', ServiceConfiguration::class)->name('project.service.danger');
         Route::get('/terminal', ExecuteContainerCommand::class)->name('project.service.command')->middleware('can.access.terminal');
         Route::get('/enter', OdooEnterController::class)->name('project.service.odoo.enter');
+        Route::get('/open', [ServiceOpenController::class, 'show'])->name('project.service.open');
+        Route::get('/open/status', [ServiceOpenController::class, 'status'])->name('project.service.open.status');
         Route::get('/resources', [ServiceResourcesController::class, 'show'])->name('project.service.resources');
         Route::get('/resources/data', [ServiceResourcesController::class, 'data'])->name('project.service.resources.data');
         Route::get('/{stack_service_uuid}/backups', ServiceDatabaseBackups::class)->name('project.service.database.backups');

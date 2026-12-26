@@ -6,6 +6,7 @@ use App\Actions\CoolifyTask\RunRemoteProcess;
 use App\Actions\Docker\GetContainersStatus;
 use App\Models\Server;
 use App\Models\Service;
+use App\Support\ServiceOpenGate;
 use App\Support\ServiceStartupStages;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Locked;
@@ -41,8 +42,15 @@ class ServiceStartupMonitor extends Component
     public function mount(Service $service): void
     {
         $this->service = $service;
-        $this->openUrl = $service->publicHttpsUrl() ?: null;
+        $this->openUrl = $this->openLink();
         $this->stages = ServiceStartupStages::fromOutput('');
+    }
+
+    private function openLink(): ?string
+    {
+        $url = $this->service->publicHttpsUrl();
+
+        return $url === '' ? null : ServiceOpenGate::href($this->service, $url);
     }
 
     public function getListeners()
@@ -88,7 +96,7 @@ class ServiceStartupMonitor extends Component
     {
         $this->service->refresh();
         $this->service->load(['applications', 'databases']);
-        $this->openUrl = $this->service->publicHttpsUrl() ?: null;
+        $this->openUrl = $this->openLink();
         $this->refreshStages();
         $this->maybeFinish();
     }
@@ -98,7 +106,7 @@ class ServiceStartupMonitor extends Component
         $this->hydrateActivity();
         $this->service->refresh();
         $this->service->load(['applications', 'databases']);
-        $this->openUrl = $this->service->publicHttpsUrl() ?: null;
+        $this->openUrl = $this->openLink();
         $this->refreshStages();
         $this->maybeFinish();
     }

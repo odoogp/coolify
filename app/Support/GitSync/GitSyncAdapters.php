@@ -7,7 +7,7 @@ use App\Models\Service;
 /**
  * Which GitHub interaction fits each catalog service.
  *
- * - Code or config that belongs in Git gets an adapter (WordPress themes/plugins, n8n workflows).
+ * - Code or config that belongs in Git gets an adapter (WordPress themes/plugins, n8n workflows, website pages).
  *   Odoo keeps its own branch-per-environment flow but shares GitCheckout, GitCommit and GithubCommitStatus.
  * - Services whose state is data or secrets get a reason instead, so the UI explains it.
  */
@@ -19,6 +19,7 @@ class GitSyncAdapters
     private const ADAPTERS = [
         'wordpress' => WordPressGitSync::class,
         'n8n' => N8nGitSync::class,
+        'website' => WebsiteGitSync::class,
     ];
 
     /**

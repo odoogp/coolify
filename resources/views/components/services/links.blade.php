@@ -38,7 +38,7 @@
             </a>
         @endif
         @forelse ($links as $link)
-            <a class="{{ $linkItemClasses }}" target="_blank" rel="noopener noreferrer" href="{{ $link }}">
+            <a class="{{ $linkItemClasses }}" target="_blank" rel="noopener noreferrer" href="{{ \App\Support\ServiceOpenGate::href($service, $link) }}">
                 <x-reicon name="external-link" class="size-3.5 shrink-0 opacity-70" />
                 <span class="min-w-0 truncate">{{ $jupyterUrl && $loop->count === 1 ? __('Open Odoo') : $link }}</span>
             </a>

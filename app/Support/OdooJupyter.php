@@ -1108,7 +1108,7 @@ BASH], $local, false);
      * @param  string|null  $message  Headline; null keeps the placeholder the container fills in.
      * @param  string|null  $sub  Line under the headline.
      */
-    public static function waitingPageMarkup(array $tips = [], ?string $message = null, ?string $sub = null): string
+    public static function waitingPageMarkup(array $tips = [], ?string $message = null, ?string $sub = null, ?string $readySub = null, ?string $pollUrl = null, ?string $skipUrl = null): string
     {
         $tips = array_values(array_map(
             fn (string $tip): string => (string) __($tip),
@@ -1117,7 +1117,14 @@ BASH], $local, false);
         $product = htmlspecialchars(product_name(), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         $tipLabel = htmlspecialchars((string) __('Tip'), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         $readyText = (string) __('Everything is ready.');
-        $readySub = (string) __('Opening Odoo…');
+        $readySub ??= (string) __('Opening Odoo…');
+        $pollTarget = $pollUrl === null
+            ? 'location.href'
+            : json_encode($pollUrl, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS);
+        $skipLink = $skipUrl === null
+            ? ''
+            : '<p class="skip" id="gpsh-skip" hidden><a href="'.htmlspecialchars($skipUrl, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').'">'
+                .htmlspecialchars((string) __('It is taking longer than usual. Open it anyway'), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').'</a></p>';
         $tipsJson = json_encode($tips, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS);
         if (! is_string($tipsJson)) {
             $tipsJson = '[]';
@@ -1161,14 +1168,14 @@ BASH], $local, false);
             .'if(subEl){subEl.classList.add("is-swap");window.setTimeout(function(){subEl.textContent=readySub;subEl.classList.remove("is-swap");},fadeMs);}'
             .'if(shell){shell.setAttribute("data-gpsh-ready","1");}'
             .'window.setTimeout(function(){location.reload();},reduce?900:2600);}'
-            .'function poll(){if(done)return;fetch(location.href,{cache:"no-store",credentials:"same-origin",headers:{"Accept":"text/html"}})'
+            .'function poll(){if(done)return;fetch('.$pollTarget.',{cache:"no-store",credentials:"same-origin",headers:{"Accept":"text/html"}})'
             .'.then(function(r){return r.text();}).then(function(t){if(done)return;if(t.indexOf("data-gpsh-waiting")===-1){finish();}}).catch(function(){});}'
             .'function bootTunnel(){if(!video||!tunnel||reduce)return;'
             .'var markReady=function(){tunnel.classList.add("is-ready");};'
             .'video.addEventListener("playing",markReady);'
             .'video.addEventListener("error",function(){tunnel.classList.remove("is-ready");});'
             .'var attempt=video.play();if(attempt&&attempt.catch){attempt.catch(function(){});}}'
-            .'startTips();bootTunnel();window.setInterval(poll,3500);window.setTimeout(poll,1200);'
+            .'startTips();bootTunnel();'.($skipUrl === null ? '' : 'window.setTimeout(function(){if(!done)document.getElementById("gpsh-skip").hidden=false;},120000);').'window.setInterval(poll,3500);window.setTimeout(poll,1200);'
             .'})();</script>';
 
         return '<!doctype html><html lang="es"><head><meta charset="utf-8"><noscript><meta http-equiv="refresh" content="20"></noscript><meta name="viewport" content="width=device-width,initial-scale=1"><title>'.$product.'</title><style>'
@@ -1193,6 +1200,7 @@ BASH], $local, false);
             .'.msg.is-swap,.sub.is-swap{opacity:0;transform:translateY(8px)}'
             .'.msg.is-ready{color:#0f7a4a}'
             .'.sub{margin:.7rem 0 0;opacity:.72;font-size:.92rem;transition:opacity .75s ease,transform .75s ease}'
+            .($skipUrl === null ? '' : '.skip{margin:1rem 0 0;font-size:.92rem}.skip a{color:inherit}')
             .'.tip-wrap{margin-top:1.15rem;min-height:5.25rem;padding:1rem 1.05rem;border:1px solid rgb(40 24 80 / .1);border-radius:1rem;'
             .'background:rgb(255 255 255 / .42);text-align:left;transition:opacity .75s ease,transform .75s ease}'
             .'.tip-wrap.is-gone{opacity:0;transform:translateY(10px);pointer-events:none}'
@@ -1210,6 +1218,7 @@ BASH], $local, false);
             .'<div class="panel">'.$logoHtml
             .'<div class="card"><p class="msg" id="gpsh-msg">'.($message === null ? '__GPSH_WAITING_MESSAGE__' : htmlspecialchars($message, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')).'</p>'
             .'<p class="sub" id="gpsh-sub">'.htmlspecialchars($sub ?? 'Esta página se actualiza sola.', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').'</p>'
+            .$skipLink
             .$tipBlock
             .'</div></div></div>'.$script.'</body></html>';
     }

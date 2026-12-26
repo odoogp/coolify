@@ -20,6 +20,7 @@ use App\Support\OdooGit;
 use App\Support\OdooJupyter;
 use App\Support\OdooMonitor;
 use App\Support\ResourceOverview;
+use App\Support\ServiceOpenGate;
 use App\Support\ValidationPatterns;
 use Illuminate\Contracts\View\View;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -1090,7 +1091,7 @@ class Show extends Component
                     ]);
                     $enterLabel = (string) __('Open Odoo');
                 } else {
-                    $enterHref = $service->publicHttpsUrl();
+                    $enterHref = ServiceOpenGate::href($service, $service->publicHttpsUrl());
                     $enterLabel = (string) __('Open');
                 }
             }

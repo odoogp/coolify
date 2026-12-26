@@ -963,11 +963,15 @@ class OdooGit
         return $chosen instanceof ServiceApplication ? $chosen : null;
     }
 
-    public static function isCoolifyGeneratedServiceFqdn(Service $service, string $fqdn): bool
+    public static function isCoolifyGeneratedServiceFqdn(Service $service, string $fqdn, string $app = ''): bool
     {
         $host = parse_url(self::httpsUrl($fqdn), PHP_URL_HOST);
         if (! is_string($host) || $host === '') {
             return false;
+        }
+
+        if ($app !== '' && PlatformDomain::isGenerated($service, $app, $host)) {
+            return true;
         }
 
         $uuid = (string) $service->uuid;
@@ -1680,7 +1684,7 @@ BASH;
                 ! $isOdoo
                 && $hasPrimaryCandidate
                 && self::isLikelySidecarApplication($application)
-                && self::isCoolifyGeneratedServiceFqdn($service, (string) $application->fqdn)
+                && self::isCoolifyGeneratedServiceFqdn($service, (string) $application->fqdn, (string) $application->name)
             ) {
                 $application->fqdn = null;
                 $application->is_force_https_enabled = false;

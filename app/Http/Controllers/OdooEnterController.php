@@ -4,11 +4,13 @@ namespace App\Http\Controllers;
 
 use App\Models\Service;
 use App\Support\OdooGit;
+use App\Support\ServiceOpenGate;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Response;
 
 class OdooEnterController extends Controller
 {
-    public function __invoke(string $project_uuid, string $environment_uuid, string $service_uuid): RedirectResponse
+    public function __invoke(string $project_uuid, string $environment_uuid, string $service_uuid): RedirectResponse|Response
     {
         $service = Service::query()->where('uuid', $service_uuid)->firstOrFail();
         $environment = $service->environment;
@@ -19,6 +21,11 @@ class OdooEnterController extends Controller
             404,
         );
         $this->authorize('view', $service);
+
+        $public = OdooGit::publicHttpsUrl($service);
+        if ($public !== '' && ServiceOpenGate::isWaiting($public)) {
+            return response(ServiceOpenGate::waitingPage($service, $public))->header('Cache-Control', 'no-store');
+        }
 
         $login = request()->query('login');
         $login = is_string($login) && preg_match('/^[A-Za-z0-9.@+_-]{1,128}$/', $login) === 1 ? $login : null;

@@ -526,7 +526,11 @@ it('exposes open logs and terminal shortcuts for non-odoo catalog environments',
 
     expect($row)->not->toBeNull()
         ->and($row['isOdooService'])->toBeFalse()
-        ->and($row['enterHref'])->toBe('https://obsidian.example.test')
+        ->and($row['enterHref'])->toBe(route('project.service.open', [
+            'project_uuid' => $this->project->uuid,
+            'environment_uuid' => $this->environment->uuid,
+            'service_uuid' => $service->uuid,
+        ]))
         ->and($row['enterLabel'])->toBe(__('Open'))
         ->and($row['logsHref'])->toContain('/logs')
         ->and($row['logsHref'])->not->toContain('only=odoo')

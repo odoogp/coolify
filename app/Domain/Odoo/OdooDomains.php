@@ -42,6 +42,11 @@ class OdooDomains
         return null;
     }
 
+    public static function isReserved(string $label): bool
+    {
+        return in_array($label, self::RESERVED_LABELS, true);
+    }
+
     public static function normalizedBaseDomain(string $domain): string
     {
         $base = strtolower(trim($domain));

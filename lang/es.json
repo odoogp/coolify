@@ -5497,5 +5497,11 @@
     "Restart not confirmed": "Reinicio sin confirmar",
     "Update not confirmed": "Actualización sin confirmar",
     "We could not confirm that Odoo came back. Open it to check.": "No pudimos confirmar que Odoo volviera. Ábralo para comprobarlo.",
-    "We could not confirm how the update ended. Check the version in Platform settings.": "No pudimos confirmar cómo terminó la actualización. Revise la versión en Ajustes de la plataforma."
+    "We could not confirm how the update ended. Check the version in Platform settings.": "No pudimos confirmar cómo terminó la actualización. Revise la versión en Ajustes de la plataforma.",
+    "We are preparing the secure address of your site.": "Estamos preparando la dirección segura de tu sitio.",
+    "It usually takes less than a minute. This page opens it on its own.": "Suele tardar menos de un minuto. Esta página lo abrirá sola.",
+    "Opening your site…": "Abriendo tu sitio…",
+    "It is taking longer than usual. Open it anyway": "Está tardando más de lo normal. Abrir de todos modos",
+    "Put index.html and the rest of your pages, images and videos at the root of the repository (or inside public/ or dist/). Each push replaces the whole site.": "Pon index.html y el resto de tus páginas, imágenes y videos en la raíz del repositorio (o dentro de public/ o dist/). Cada push reemplaza el sitio completo.",
+    "Your own website from a GitHub repository. Every change you push goes live on its own.": "Tu propia página web desde un repositorio de GitHub. Cada cambio que subes se publica solo."
 }

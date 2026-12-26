@@ -19,6 +19,7 @@ use App\Support\GitSync\GithubCommitStatus;
 use App\Support\GitSync\GitSyncAdapters;
 use App\Support\GitSync\GitSyncRunner;
 use App\Support\GitSync\N8nGitSync;
+use App\Support\GitSync\WebsiteGitSync;
 use App\Support\GitSync\WordPressGitSync;
 use App\Support\OdooGit;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -137,6 +138,7 @@ it('gives each top service the github interaction that fits it', function (strin
     'odoo keeps its own flow' => ['odoo', null, false],
     'wordpress' => ['wordpress-with-mariadb', 'wordpress', false],
     'n8n' => ['n8n-with-postgresql', 'n8n', false],
+    'website' => ['website', 'website', false],
     'evolution api' => ['evolution-api', null, true],
     'chatwoot' => ['chatwoot', null, true],
     'uptime kuma' => ['uptime-kuma-with-mariadb', null, true],
@@ -166,6 +168,27 @@ it('copies only repository themes and plugins into the wordpress volume', functi
         ->and($command)->toContain('chown -R 33:33 /site/wp-content')
         ->and($command)->not->toContain('rm -rf /site/wp-content;')
         ->and($adapter->applicationsToRestart($service))->toBe([]);
+});
+
+it('publishes the repository as the website and keeps the old copy until the new one is ready', function () {
+    $service = ($this->makeService)('website');
+    $adapter = new WebsiteGitSync;
+    $command = implode("\n", $adapter->applyCommands($service->fresh(), 'checkout'));
+
+    expect($command)->toContain("-v 'checkout':/repo:ro")
+        ->and($command)->toContain("-v '".$service->uuid."_website-files':/site")
+        ->and(strpos($command, 'cp -R'))->toBeLessThan(strpos($command, 'mv /site/next /site/current'))
+        ->and($command)->toContain('No index.html')
+        ->and($adapter->applicationsToRestart($service))->toBe([]);
+});
+
+it('offers the website service in the catalog with the same compose as its template file', function () {
+    $template = get_service_templates()->get('website');
+    $compose = base64_decode((string) data_get($template, 'compose'));
+
+    expect(data_get($template, 'port'))->toBe('80')
+        ->and(public_path((string) data_get($template, 'logo')))->toBeFile()
+        ->and(file_get_contents(base_path('templates/compose/website.yaml')))->toEndWith($compose);
 });
 
 it('imports n8n workflows into the running container and survives the non-root sudo parser', function () {

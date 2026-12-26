@@ -14,6 +14,7 @@ use App\Models\ServiceDatabase;
 use App\Support\OdooGit;
 use App\Support\OdooJupyter;
 use App\Support\OdooMonitor;
+use App\Support\PlatformDomain;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
@@ -410,6 +411,19 @@ function coolifyProxyNetworkConnectCommand(string $network, ?Server $server = nu
     }
 
     return 'docker network inspect '.$quoted.' --format '.$format.' | grep -qw coolify-proxy || docker network connect '.$quoted.' coolify-proxy';
+}
+
+/**
+ * The generated address of a new service app: a readable subdomain of the platform
+ * base domain when it points at this server, or the given generated one.
+ *
+ * @return array{0: string, 1: string} FQDN without scheme when replaced, and URL
+ */
+function platformServiceAddress(Service $service, Server $server, string $app, string $fqdn, string $url): array
+{
+    $host = PlatformDomain::hostFor($service, $server, $app);
+
+    return $host === null ? [$fqdn, $url] : [$host, 'https://'.$host];
 }
 
 function addTraefikDockerNetworkLabel(Collection $labels, string $network): Collection
@@ -1891,6 +1905,7 @@ function serviceParser(Service $resource): Collection
                     $sharedCertificate = OdooGit::usesSharedCertificate((string) $fqdnFor);
                     $fqdn = generateFqdn(server: $server, random: "$fqdnFor-$uuid", forceHttps: $sharedCertificate, parserVersion: $resource->compose_parsing_version);
                     $url = generateUrl(server: $server, random: "$fqdnFor-$uuid", forceHttps: $sharedCertificate);
+                    [$fqdn, $url] = platformServiceAddress($resource, $server, (string) $fqdnFor, $fqdn, $url);
                 } elseif ($isServiceApplication) {
                     // FQDN may be a comma-separated list; use the first entry (same as updateCompose).
                     $firstFqdn = firstDomainFromList($savedService->fqdn);
@@ -2017,6 +2032,7 @@ function serviceParser(Service $resource): Collection
                     $sharedCertificate = OdooGit::usesSharedCertificate((string) $fqdnFor);
                     $fqdn = generateFqdn(server: $server, random: str($fqdnFor)->replace('_', '-')->value()."-$uuid", forceHttps: $sharedCertificate, parserVersion: $resource->compose_parsing_version);
                     $url = generateUrl(server: $server, random: str($fqdnFor)->replace('_', '-')->value()."-$uuid", forceHttps: $sharedCertificate);
+                    [$fqdn, $url] = platformServiceAddress($resource, $server, (string) $fqdnFor, $fqdn, $url);
 
                     $envExists = $resource->environment_variables()->where('key', $key->value())->first();
                     // Also check if a port-suffixed version exists (e.g., SERVICE_FQDN_UMAMI_3000).
@@ -2061,6 +2077,7 @@ function serviceParser(Service $resource): Collection
                     $sharedCertificate = OdooGit::usesSharedCertificate((string) $urlFor);
                     $url = generateUrl(server: $server, random: str($urlFor)->replace('_', '-')->value()."-$uuid", forceHttps: $sharedCertificate);
                     $fqdn = generateFqdn(server: $server, random: str($urlFor)->replace('_', '-')->value()."-$uuid", forceHttps: $sharedCertificate, parserVersion: $resource->compose_parsing_version);
+                    [$fqdn, $url] = platformServiceAddress($resource, $server, (string) $urlFor, $fqdn, $url);
 
                     $envExists = $resource->environment_variables()->where('key', $key->value())->first();
                     // Also check if a port-suffixed version exists (e.g., SERVICE_URL_DASHBOARD_6791).
