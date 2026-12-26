@@ -15,6 +15,8 @@
                     </button>
                 </x-slot:actions>
 
+                <x-server.empty-server-note class="mb-5" />
+
                 <div class="mb-5">
                     <x-forms.input id="name" label="{{ __('Server name') }}" required
                         helper="{{ __('Only you see it. For example Office server.') }}" />

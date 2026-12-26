@@ -593,7 +593,8 @@ class User extends Authenticatable implements HasLocalePreference, SendsEmail
 
     /**
      * Members never open a server terminal. Anyone on the team can open the Odoo shell of that team's service.
-     * The instance owner and the team owner can open any terminal.
+     * The instance owner can open any terminal; a team owner, the ones of the servers and services of that team.
+     * Having a service on somebody else's server never opens that server.
      * An admin only opens another instance they created or whose project or environment they created.
      */
     public function canOpenTerminal(mixed $resource = null): bool
@@ -606,11 +607,24 @@ class User extends Authenticatable implements HasLocalePreference, SendsEmail
             return false;
         }
 
-        if ($this->isInstanceOwner() || $this->isOwner()) {
+        if ($this->isInstanceOwner()) {
             return true;
         }
 
-        if ($this->role() !== 'admin' || $resource === null) {
+        if ($resource === null) {
+            return $this->isOwner();
+        }
+
+        $teamId = TerminalAccess::teamId($resource);
+        if ($teamId === null) {
+            return false;
+        }
+
+        if ($this->isOwnerOfTeam($teamId)) {
+            return true;
+        }
+
+        if ($this->roleInTeam($teamId) !== 'admin') {
             return false;
         }
 

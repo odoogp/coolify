@@ -55,7 +55,7 @@
             'bg-amber-400' => $summaryType === 'warning',
             'bg-error' => $summaryType === 'error',
         ])></span>
-        <span>{{ $summaryLabel }}</span>
+        <span>{{ translateUiText($summaryLabel) }}</span>
         <span class="inline-flex transition-transform" :class="open && 'rotate-180'">
             <x-reicon name="chevron-down" class="size-3 opacity-55" />
         </span>
@@ -72,7 +72,7 @@
                 'bg-error' => $containerType === 'error',
             ])></span>
             <span class="flex-1">{{ $containerName }}</span>
-            <span>{{ $containerLabel }}</span>
+            <span>{{ translateUiText($containerLabel) }}</span>
         </div>
         <div class="listbox-option cursor-default! gap-2.5!">
             <span @class([
@@ -83,7 +83,7 @@
             ])></span>
             <span class="flex-1">{{ __('Healthcheck') }}</span>
             <span class="inline-flex items-center gap-1.5">
-                {{ $healthLabel }}
+                {{ translateUiText($healthLabel) }}
                 @if ($healthLabel === 'Not configured')
                     <x-helper label="{{ __('About unconfigured healthchecks') }}"
                         helper="{{ __('No healthcheck is configured, so Coolify can only report the container state. Traffic can still be routed to the container, but Coolify cannot verify that the application inside it is ready to receive requests.') }}" />

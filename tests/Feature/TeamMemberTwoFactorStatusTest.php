@@ -56,7 +56,7 @@ test('owners see the two factor column and summary', function () {
 
     Livewire::test(Index::class)
         ->assertSee('2FA')
-        ->assertSee('1 of 2 members does not have two-factor authentication enabled');
+        ->assertSee('Members without two-factor authentication: 1 of 2');
 });
 
 test('members without member management rights do not see the two factor column', function () {
@@ -69,7 +69,7 @@ test('members without member management rights do not see the two factor column'
         ->assertDontSee('2FA')
         ->assertDontSee('Two-factor authentication is enabled')
         ->assertDontSee('Two-factor authentication is disabled')
-        ->assertDontSee('two-factor authentication enabled');
+        ->assertDontSee('two-factor authentication');
 });
 
 test('the member row renders an enabled badge when two factor is confirmed', function () {
@@ -130,7 +130,7 @@ test('the summary counts the members that are missing two factor authentication'
 
     Livewire::test(Index::class)
         ->assertSee('1 of 2')
-        ->assertSee('does not have two-factor authentication enabled');
+        ->assertSee('Members without two-factor authentication: ');
 });
 
 test('the summary confirms when every member has two factor authentication', function () {
@@ -141,5 +141,5 @@ test('the summary confirms when every member has two factor authentication', fun
 
     Livewire::test(Index::class)
         ->assertSee('All members have two-factor authentication enabled')
-        ->assertDontSee('do not have two-factor authentication enabled');
+        ->assertDontSee('Members without two-factor authentication');
 });

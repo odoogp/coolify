@@ -206,7 +206,7 @@
 
         <x-install-app />
         {{-- "What's new" is hidden until GetCloud publishes its own release notes (it showed Coolify's). --}}
-        <a href="https://coolify.io/docs" target="_blank" rel="noopener noreferrer" class="listbox-option">
+        <a href="{{ \App\Support\PublicWebsite::guideUrl() }}" target="_blank" rel="noopener noreferrer" class="listbox-option">
             <span class="flex items-center gap-2">
                 <x-reicon name="documentation" class="size-4 opacity-80" />
                 {{ __('Documentation') }}

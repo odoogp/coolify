@@ -11,7 +11,7 @@
 
         <form wire:submit="submit">
             <x-application.settings-section title="{{ __('Connect a server') }}"
-                description="{{ __('Add an existing Linux server using its SSH connection details.') }}">
+                description="{{ __('Add a new, empty Linux server using its SSH connection details.') }}">
                 <x-slot:actions>
                     <button type="submit"
                         class="button button-highlighted">
@@ -19,6 +19,8 @@
                         <x-reicon name="arrow-right" class="size-3.5" />
                     </button>
                 </x-slot:actions>
+
+                <x-server.empty-server-note class="mb-5" />
 
                 <div class="mb-5">
                     <x-forms.input id="ip" label="{{ __('IP address or domain') }}" required

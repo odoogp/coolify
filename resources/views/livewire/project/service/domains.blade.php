@@ -88,7 +88,7 @@
         @endcannot
 
         <p class="text-sm text-neutral-500 dark:text-fg-dim">
-            Manage domains and www/non-www redirects for applications in this stack.
+            {{ __('Manage domains and www/non-www redirects for applications in this stack.') }}
         </p>
 
     </x-application.settings-section>
@@ -96,7 +96,7 @@
     {{-- Toolbar --}}
     <div class="mt-2 flex flex-wrap items-center gap-2">
         <p class="min-w-0 flex-1 text-[13px] text-neutral-500 dark:text-fg-dim">
-            {{ $configuredCount }} domain{{ $configuredCount === 1 ? '' : 's' }}
+            {{ $configuredCount }} {{ $configuredCount === 1 ? __('domain') : __('domains') }}
             @if ($suggestedCount > 0)
                 · {{ $suggestedCount }} not added
             @endif

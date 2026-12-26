@@ -10,6 +10,7 @@ import {
     extractTimeout,
     getTerminalSessionTimeout,
     isAuthorizedTargetHost,
+    isSignedTerminalCommand,
 } from './terminal-utils.js';
 
 async function postToCoolify(path, headers) {
@@ -170,6 +171,7 @@ wss.on('connection', async (ws, req) => {
         ptyProcess: null,
         isActive: false,
         authorizedIPs: [],
+        terminalUserId: null,
         authReady: false,
         pendingMessages: [],
         terminalSessionTimer: null,
@@ -213,7 +215,8 @@ wss.on('connection', async (ws, req) => {
     try {
         const response = await postToCoolify('/terminal/auth/ips', {
             'Cookie': `${sessionCookieName}=${laravelSession}`,
-            'X-XSRF-TOKEN': xsrfToken
+            'X-XSRF-TOKEN': xsrfToken,
+            'X-Terminal-Guard': '1',
         });
 
         if (response.status !== 200) {
@@ -221,6 +224,7 @@ wss.on('connection', async (ws, req) => {
         }
 
         userSession.authorizedIPs = response.data.ipAddresses || [];
+        userSession.terminalUserId = response.data.userId ?? null;
         logTerminal('log', 'Fetched authorized terminal hosts for websocket session.', {
             ...connectionContext,
             authorizedIPs: userSession.authorizedIPs,
@@ -330,6 +334,17 @@ function parseMessage(message) {
 
 async function handleCommand(ws, command, userId) {
     const userSession = userSessions.get(userId);
+    if (!userSession || !Array.isArray(command) || !isSignedTerminalCommand({
+        command: command[0],
+        signature: command[1],
+        terminalUserId: userSession.terminalUserId,
+        secret: process.env.SOKETI_DEFAULT_APP_SECRET,
+    })) {
+        logTerminal('warn', 'Rejecting terminal command because its signature is missing or invalid.', { userId });
+        ws.send('unprocessable');
+        return;
+    }
+
     if (userSession && userSession.isActive) {
         const result = await killPtyProcess(userId);
         if (!result) {

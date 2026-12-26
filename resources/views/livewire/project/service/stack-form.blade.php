@@ -4,12 +4,12 @@
     <x-application.settings-section title="{{ __('Service details') }}"
         description="{{ __('Manage the identity and Compose configuration for this service.') }}">
         <x-slot:actions>
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
                 @if (isDev())
                     <x-status-badge label="Parser {{ $service->compose_parsing_version }}" type="neutral" />
                 @endif
                 @can('update', $service)
-                    <x-modal-input buttonTitle="Edit Compose file" title="{{ __('Docker Compose') }}" :closeOutside="false"
+                    <x-modal-input buttonTitle="{{ __('Edit Compose file') }}" title="{{ __('Docker Compose') }}" :closeOutside="false"
                         :isLarge="true">
                         <x-slot:headerActions>
                             <div x-data="{ preview: false, validating: false, saving: false }"
@@ -37,7 +37,7 @@
                         <livewire:project.service.edit-compose serviceId="{{ $service->id }}" />
                     </x-modal-input>
                 @endcan
-                <x-modal-input title="{{ __('Resource details') }}" buttonTitle="Details">
+                <x-modal-input title="{{ __('Resource details') }}" buttonTitle="{{ __('Details') }}">
                     <livewire:project.shared.resource-details :resource="$service" />
                 </x-modal-input>
             </div>

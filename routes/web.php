@@ -307,6 +307,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
         }
 
         $user = auth()->user();
+
+        // A realtime container without the signature check would run whatever the browser sends.
+        if (! request()->hasHeader(TerminalAccess::GUARD_HEADER) && ! $user->isInstanceOwner()) {
+            return response()->json(['ipAddresses' => [], 'userId' => $user->id], 200);
+        }
+
         $team = $user->currentTeam();
         $teamIds = $user->teams()->pluck('teams.id');
         $services = Service::query()
@@ -356,7 +362,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
             ])->filter()->unique()->values();
         }
 
-        return response()->json(['ipAddresses' => $ipAddresses->all()], 200);
+        return response()->json(['ipAddresses' => $ipAddresses->all(), 'userId' => $user->id], 200);
     })->name('terminal.auth.ips')->middleware('can.access.terminal');
 
     Route::prefix('invitations')->group(function () {

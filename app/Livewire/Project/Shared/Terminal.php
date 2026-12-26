@@ -6,6 +6,7 @@ use App\Helpers\SshMultiplexingHelper;
 use App\Models\Server;
 use App\Models\Service;
 use App\Support\OdooGit;
+use App\Support\TerminalAccess;
 use App\Support\ValidationPatterns;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Livewire\Attributes\On;
@@ -55,7 +56,11 @@ class Terminal extends Component
             && $odooServerId !== null
             && (int) $odooServerId === (int) $server->id
             && auth()->user()?->canOpenTerminal($odooService);
-        if (! $odooShellAllowed && ! auth()->user()?->canOpenTerminal($server)) {
+        $user = auth()->user();
+        $containerAllowed = $isContainer
+            && $user !== null
+            && TerminalAccess::canOpenContainer($user, (string) $identifier);
+        if (! $odooShellAllowed && ! $containerAllowed && ! $user?->canOpenTerminal($server)) {
             abort(403);
         }
 
@@ -127,7 +132,8 @@ class Terminal extends Component
         // 4. Follow-up discussions here:
         //     - https://github.com/coollabsio/coolify/issues/2298
         //     - https://github.com/coollabsio/coolify/discussions/3362
-        $this->dispatch('send-back-command', $command);
+        // The realtime container only runs commands that carry this signature.
+        $this->dispatch('send-back-command', $command, TerminalAccess::sign($command, $user));
     }
 
     #[On('terminalConnected')]

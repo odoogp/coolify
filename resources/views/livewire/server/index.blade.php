@@ -112,7 +112,7 @@
                 <div class="flex items-center gap-3">
                     <span class="text-[11px] text-neutral-500 dark:text-fg-faint">
                         <span x-text="filteredServers.length"></span>
-                        <span x-text="filteredServers.length === 1 ? 'server' : 'servers'"></span>
+                        <span x-text="filteredServers.length === 1 ? @js(__('server')) : @js(__('servers'))"></span>
                     </span>
                     <div
                         class="flex h-9 items-center rounded-lg border border-neutral-200 bg-white p-0.5 dark:border-white/[0.08] dark:bg-white/[0.035]">

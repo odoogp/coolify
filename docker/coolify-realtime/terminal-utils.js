@@ -1,3 +1,5 @@
+import { createHmac, timingSafeEqual } from 'crypto';
+
 export const MAX_TERMINAL_SESSION_TIMEOUT_SECONDS = 8 * 60 * 60;
 
 export function getTerminalSessionTimeout() {
@@ -130,4 +132,29 @@ export function isAuthorizedTargetHost(targetHost, authorizedHosts = []) {
     return authorizedHosts
         .map(host => normalizeHostForAuthorization(host))
         .includes(normalizedTargetHost);
+}
+
+/**
+ * GetCloud signs every terminal command ("<expires>.<hmac>"). The browser only carries it, so a command
+ * without a valid signature for this person was not written by GetCloud and must not run: this container
+ * holds the SSH keys of every server.
+ */
+export function isSignedTerminalCommand({ command, signature, terminalUserId, secret, now = Date.now() }) {
+    if (
+        typeof command !== 'string' || typeof signature !== 'string' || !secret
+        || terminalUserId === null || terminalUserId === undefined
+    ) {
+        return false;
+    }
+
+    const match = signature.match(/^(\d{1,12})\.([a-f0-9]{64})$/);
+    if (!match || Number(match[1]) * 1000 < now) {
+        return false;
+    }
+
+    const expected = createHmac('sha256', secret)
+        .update(`terminal|${match[1]}|${terminalUserId}|${command}`, 'utf8')
+        .digest();
+
+    return timingSafeEqual(expected, Buffer.from(match[2], 'hex'));
 }

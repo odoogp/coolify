@@ -1,10 +1,12 @@
 <?php
 
+use App\Livewire\Server\New\ByIp;
 use App\Livewire\Settings\Index;
 use App\Models\InstanceSettings;
 use App\Models\Server;
 use App\Models\Team;
 use App\Models\User;
+use App\Support\PublicWebsite;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Once;
 use Livewire\Livewire;
@@ -101,4 +103,30 @@ it('offers to install the app from the user menu, never on the login', function 
         ->assertSee('beforeinstallprompt', false)
         ->assertSee('data-install-app-steps', false)
         ->assertSee(__('Choose Add to Home Screen'));
+});
+
+it('sends the documentation link to the guide on the website', function () {
+    Server::factory()->create(['id' => 0, 'team_id' => 0]);
+    $this->root->update(['show_boarding' => false]);
+    $this->actingAs($this->owner);
+    session(['currentTeam' => $this->root]);
+
+    $this->get('/')->assertOk()->assertSee('href="https://www.example.com/guia"', false);
+
+    expect(PublicWebsite::guideUrl('servidor'))->toBe('https://www.example.com/guia#servidor');
+});
+
+it('keeps the upstream documentation when there is no website', function () {
+    setPublicWebsite(null);
+
+    expect(PublicWebsite::guideUrl())->toBe('https://coolify.io/docs');
+});
+
+it('warns that the server must be empty before connecting it', function () {
+    $this->actingAs($this->owner);
+    session(['currentTeam' => $this->root]);
+
+    Livewire::test(ByIp::class, ['private_keys' => collect(), 'limit_reached' => false])
+        ->assertSee(__('The server must be new and empty.'))
+        ->assertSee('https://www.example.com/guia#servidor', false);
 });

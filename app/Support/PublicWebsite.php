@@ -33,6 +33,20 @@ class PublicWebsite
     }
 
     /**
+     * The user guide on the website, optionally at one of its sections.
+     * Panels without a website keep pointing at the upstream docs.
+     */
+    public static function guideUrl(?string $section = null): string
+    {
+        $url = self::url();
+        if ($url === null) {
+            return 'https://coolify.io/docs';
+        }
+
+        return $url.'/guia'.($section === null ? '' : '#'.$section);
+    }
+
+    /**
      * Where a signed-out visitor of this request goes, or null to keep the login page.
      */
     public static function urlForGuest(Request $request): ?string

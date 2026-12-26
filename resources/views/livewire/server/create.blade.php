@@ -46,7 +46,7 @@
             <section class="application-settings-section">
                 <div class="application-settings-section-header">
                     <h2 class="application-settings-section-title">{{ __('Add a server') }}</h2>
-                    <p class="application-settings-section-description">{{ __('Connect a server you already manage.') }}</p>
+                    <p class="application-settings-section-description">{{ __('Connect a new, empty server.') }}</p>
                 </div>
                 <div class="application-settings-section-body is-flush">
                     <div class="grid grid-cols-1 gap-3 p-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -74,7 +74,7 @@
                             <div class="mt-auto pt-5">
                                 <h3 class="text-[13px]! font-semibold! text-black dark:text-fg">{{ __('IP address or domain') }}</h3>
                                 <p class="mt-1 text-[11px] leading-4 text-neutral-500 dark:text-fg-faint">
-                                    {{ __('Connect an existing server over SSH.') }}
+                                    {{ __('Connect a new, empty server over SSH.') }}
                                 </p>
                             </div>
                         </a>
