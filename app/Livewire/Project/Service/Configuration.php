@@ -367,16 +367,40 @@ class Configuration extends Component
                 throw new InvalidArgumentException('Choose one of your connected GitHub accounts.');
             }
 
-            OdooGit::useAccountForProject($this->project, $app, (int) auth()->id());
+            $reaches = OdooGit::useAccountForEnvironment($this->environment, $app, (int) auth()->id());
             $this->choosingGithubAccount = false;
             $this->project->unsetRelation('odooProfile');
+            $this->environment->unsetRelation('project');
             $this->syncOdooGithub();
+            if (! $reaches) {
+                $this->chooseRepositoryFrom($app);
+
+                return;
+            }
             $this->dispatch('success', __('GitHub account changed.'));
         } catch (InvalidArgumentException $exception) {
             $this->dispatch('error', __($exception->getMessage()));
         } catch (\Throwable $e) {
             handleError($e, $this);
         }
+    }
+
+    /**
+     * The chosen account cannot read the linked repository. Nothing is saved until the
+     * member associates a repository of that account, so the current link keeps working.
+     */
+    private function chooseRepositoryFrom(GithubApp $app): void
+    {
+        $this->odooGithubAppId = $app->id;
+        $this->odooGithubApps = [['value' => $app->id, 'label' => $app->name]];
+        $this->odooAccountChanged = true;
+        $this->odooRepoMode = 'existing';
+        $this->odooRepositoryId = null;
+        $this->odooRepositoryFullName = '';
+        $this->reloadOdooRepositories();
+        $this->dispatch('error', __('This GitHub account cannot open :repository. Choose one of its repositories, or another account.', [
+            'repository' => (string) OdooGit::environmentGitRepository($this->environment),
+        ]));
     }
 
     /**
@@ -412,13 +436,12 @@ class Configuration extends Component
     {
         try {
             $this->authorize('update', $this->service);
-            $profile = $this->project->odooProfile;
-            if ($profile === null) {
+            if ($this->project->odooProfile === null) {
                 return;
             }
-            OdooGit::inviteGithubLogin($profile, $this->githubLogin);
+            OdooGit::inviteGithubLogin($this->environment, $this->githubLogin);
             $this->githubLogin = '';
-            $this->odooCollaborators = OdooGit::repositoryCollaborators($profile->fresh());
+            $this->odooCollaborators = OdooGit::repositoryCollaborators($this->environment);
             $this->dispatch('success', __('Invitation sent.'));
         } catch (InvalidArgumentException $exception) {
             $this->dispatch('error', __($exception->getMessage()));
@@ -431,12 +454,11 @@ class Configuration extends Component
     {
         try {
             $this->authorize('update', $this->service);
-            $profile = $this->project->odooProfile;
-            if ($profile === null) {
+            if ($this->project->odooProfile === null) {
                 return;
             }
-            OdooGit::removeGithubLogin($profile, $login);
-            $this->odooCollaborators = OdooGit::repositoryCollaborators($profile->fresh());
+            OdooGit::removeGithubLogin($this->environment, $login);
+            $this->odooCollaborators = OdooGit::repositoryCollaborators($this->environment);
             $this->dispatch('success', __('Collaborator removed.'));
         } catch (\Throwable $e) {
             handleError($e, $this);
@@ -589,7 +611,6 @@ class Configuration extends Component
             if ($this->odooBranchIsSyncing()) {
                 return;
             }
-            $profile = $this->project->odooProfile;
             [$owner, $name] = $this->linkedRepository();
             $branches = $this->odooGithubBranches !== []
                 ? $this->odooGithubBranches
@@ -598,8 +619,8 @@ class Configuration extends Component
             OdooGit::attachExisting(
                 $this->project,
                 $this->odooGithubApp(),
-                (string) $profile->git_repository,
-                (int) $profile->repository_id,
+                $owner.'/'.$name,
+                (int) OdooGit::environmentRepositoryId($this->environment),
                 $branches,
                 $this->environment,
                 $branch,
@@ -937,7 +958,7 @@ class Configuration extends Component
     {
         $this->odooIsOdoo = $this->service->supportsOdooJupyter();
         $this->project->loadMissing('odooProfile');
-        $app = OdooGit::appForProject($this->project, auth()->id());
+        $app = OdooGit::appForEnvironment($this->environment, auth()->id());
         $this->odooGithubConnected = $app instanceof GithubApp;
         $this->odooNeedsGithub = $this->odooIsOdoo && ! $this->odooGithubConnected;
         $this->odooGithubAppId = $app?->id;
@@ -964,28 +985,30 @@ class Configuration extends Component
         // First successful connect: remember the app on the project (do not overwrite a deliberate Change account).
         if ($app instanceof GithubApp && $profile !== null && $profileApp === 0) {
             $profile->update(['github_app_id' => $app->id]);
-            $profileApp = (int) $app->id;
+            $this->environment->unsetRelation('project');
             $this->project->unsetRelation('odooProfile');
             $this->project->load('odooProfile');
             $profile = $this->project->odooProfile;
         }
+        $repository = $profile !== null ? (string) OdooGit::environmentGitRepository($this->environment) : '';
+        $linkedApp = (int) (OdooGit::environmentGithubApp($this->environment)?->id ?? 0);
         $this->odooAccountChanged = $this->odooGithubConnected
-            && filled($profile?->git_repository)
-            && $profileApp > 0
-            && $profileApp !== (int) $this->odooGithubAppId;
+            && $repository !== ''
+            && $linkedApp > 0
+            && $linkedApp !== (int) $this->odooGithubAppId;
         if ($this->odooAccountChanged) {
             $this->odooRepositoryId = null;
 
             return;
         }
-        if (filled($profile?->git_repository)) {
+        if ($repository !== '') {
             $this->odooRepoMode = 'existing';
-            $this->odooRepositoryId = $profile->repository_id;
+            $this->odooRepositoryId = OdooGit::environmentRepositoryId($this->environment);
         }
         $this->odooCollaborators = [];
-        if ($profile !== null && filled($profile->git_repository)) {
+        if ($repository !== '') {
             try {
-                $this->odooCollaborators = OdooGit::repositoryCollaborators($profile);
+                $this->odooCollaborators = OdooGit::repositoryCollaborators($this->environment);
             } catch (\Throwable) {
                 $this->odooCollaborators = [];
             }
@@ -997,7 +1020,7 @@ class Configuration extends Component
      */
     private function linkedRepository(): array
     {
-        $repository = (string) $this->project->odooProfile?->git_repository;
+        $repository = (string) OdooGit::environmentGitRepository($this->environment);
         $parts = explode('/', $repository, 2);
         if (count($parts) !== 2 || $parts[0] === '' || $parts[1] === '') {
             throw new InvalidArgumentException('Choose a repository.');

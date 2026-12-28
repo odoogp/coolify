@@ -201,6 +201,11 @@ class OdooGit
                     ['git_branch' => $branch],
                 );
             }
+            // Environments without their own repository follow the project again, account included.
+            OdooEnvironmentBranch::query()
+                ->whereIn('environment_id', array_keys($normalized))
+                ->where(fn ($query) => $query->whereNull('git_repository')->orWhere('git_repository', ''))
+                ->update(['github_app_id' => null]);
         });
     }
 
@@ -259,6 +264,7 @@ class OdooGit
                     'git_branch' => $branch,
                     'git_repository' => $gitRepository,
                     'repository_id' => $repositoryId,
+                    'github_app_id' => $githubApp->id,
                 ],
             );
         });
@@ -316,6 +322,17 @@ class OdooGit
         return filled($fromProfile) ? (string) $fromProfile : null;
     }
 
+    /**
+     * The GitHub account that reaches the environment's repository. Environments of one project
+     * may follow repositories of different GitHub accounts, and an installation only sees its own.
+     */
+    public static function environmentGithubApp(Environment $environment): ?GithubApp
+    {
+        $environment->loadMissing('odooBranch.githubApp', 'project.odooProfile.githubApp');
+
+        return $environment->odooBranch?->githubApp ?? $environment->project?->odooProfile?->githubApp;
+    }
+
     public static function environmentRepositoryId(Environment $environment): ?int
     {
         $environment->loadMissing('odooBranch', 'project.odooProfile');
@@ -340,7 +357,8 @@ class OdooGit
         $branch = $environment->odooBranch;
         $gitRepository = self::environmentGitRepository($environment);
         $repositoryId = self::environmentRepositoryId($environment);
-        if ($profile === null || $branch === null || blank($gitRepository) || $profile->github_app_id === null || blank($branch->git_branch)) {
+        $githubApp = self::environmentGithubApp($environment);
+        if ($profile === null || $branch === null || blank($gitRepository) || $githubApp === null || blank($branch->git_branch)) {
             return null;
         }
 
@@ -369,7 +387,7 @@ class OdooGit
             'environment_id' => $environment->id,
             'destination_id' => $destination->id,
             'destination_type' => $destination->getMorphClass(),
-            'source_id' => $profile->github_app_id,
+            'source_id' => $githubApp->id,
             'source_type' => GithubApp::class,
             'git_repository' => $gitRepository,
             'git_branch' => $branch->git_branch,
@@ -2192,11 +2210,26 @@ BASH;
         return self::userApp((int) $project->team_id, $userId);
     }
 
-    public static function inviteGithubLogin(OdooProfile $profile, string $login): void
+    /**
+     * The account this environment already uses, then the project's, then the member's.
+     */
+    public static function appForEnvironment(Environment $environment, ?int $userId): ?GithubApp
+    {
+        $project = $environment->project;
+        if (! $project instanceof Project) {
+            return null;
+        }
+        $appId = (int) (self::environmentGithubApp($environment)?->id ?? 0);
+        $match = $appId > 0 ? self::connectedApps((int) $project->team_id)->firstWhere('id', $appId) : null;
+
+        return $match instanceof GithubApp ? $match : self::appForProject($project, $userId);
+    }
+
+    public static function inviteGithubLogin(Environment $environment, string $login): void
     {
         $login = self::githubLogin($login);
-        $app = $profile->githubApp;
-        $repository = (string) $profile->git_repository;
+        $app = self::environmentGithubApp($environment);
+        $repository = (string) self::environmentGitRepository($environment);
         if (! $app instanceof GithubApp || preg_match('#^[^/\s]+/[^/\s]+$#', $repository) !== 1) {
             throw new InvalidArgumentException('Connect a GitHub repository before inviting someone.');
         }
@@ -2209,11 +2242,11 @@ BASH;
         ]);
     }
 
-    public static function removeGithubLogin(OdooProfile $profile, string $login): void
+    public static function removeGithubLogin(Environment $environment, string $login): void
     {
         $login = self::githubLogin($login);
-        $app = $profile->githubApp;
-        $repository = (string) $profile->git_repository;
+        $app = self::environmentGithubApp($environment);
+        $repository = (string) self::environmentGitRepository($environment);
         if ($login === '' || ! $app instanceof GithubApp || preg_match('#^[^/\s]+/[^/\s]+$#', $repository) !== 1) {
             return;
         }
@@ -2224,10 +2257,10 @@ BASH;
     /**
      * @return list<array{login: string}>
      */
-    public static function repositoryCollaborators(OdooProfile $profile): array
+    public static function repositoryCollaborators(Environment $environment): array
     {
-        $app = $profile->githubApp;
-        $repository = (string) $profile->git_repository;
+        $app = self::environmentGithubApp($environment);
+        $repository = (string) self::environmentGitRepository($environment);
         if (! $app instanceof GithubApp || preg_match('#^[^/\s]+/[^/\s]+$#', $repository) !== 1) {
             return [];
         }
@@ -2582,11 +2615,13 @@ BASH;
         $repository = $environment instanceof Environment
             ? self::environmentGitRepository($environment)
             : $profile?->git_repository;
-        $githubApp = $profile?->githubApp;
+        $githubApp = $environment instanceof Environment
+            ? self::environmentGithubApp($environment)
+            : $profile?->githubApp;
         $server = $service->destination?->server;
 
         // No GitHub on the project yet — Jupyter-only until a repository is linked.
-        if (blank($repository) && blank($profile?->github_app_id)) {
+        if (blank($repository) && ! $githubApp instanceof GithubApp) {
             return;
         }
         // This environment follows no branch (e.g. a migration restored without modules):
@@ -2768,7 +2803,9 @@ BASH;
         $repository = $environment instanceof Environment
             ? self::environmentGitRepository($environment)
             : $profile?->git_repository;
-        $githubApp = $profile?->githubApp;
+        $githubApp = $environment instanceof Environment
+            ? self::environmentGithubApp($environment)
+            : $profile?->githubApp;
         $server = $service->destination?->server;
         if (blank($repository) || ! $githubApp instanceof GithubApp || $server === null) {
             return;
@@ -3281,17 +3318,78 @@ BASH;
     }
 
     /**
-     * Use one of the member's GitHub accounts for themselves and for this project's repository.
+     * Whether this account's installation can read the repository. Rate limits are not an answer.
      */
-    public static function useAccountForProject(Project $project, GithubApp $githubApp, int $userId): void
+    public static function reachesRepository(GithubApp $githubApp, string $repository): bool
     {
+        [$owner, $name] = self::splitRepository(self::normalizeRepository($repository));
+        try {
+            self::branchNames($githubApp, $owner, $name);
+
+            return true;
+        } catch (Throwable $exception) {
+            if (githubRateLimited($exception->getMessage())) {
+                throw $exception;
+            }
+
+            return false;
+        }
+    }
+
+    /**
+     * Use one of the member's GitHub accounts for this environment, and for every environment
+     * of the project on the same repository. Environments on other repositories keep theirs.
+     *
+     * @return bool false when the account cannot read the linked repository: the link stays
+     *              as it was, and the member has to choose a repository of that account.
+     */
+    public static function useAccountForEnvironment(Environment $environment, GithubApp $githubApp, int $userId): bool
+    {
+        $project = $environment->project;
+        if (! $project instanceof Project) {
+            throw new InvalidArgumentException('Odoo is not enabled for this project.');
+        }
         if (! self::memberApps((int) $project->team_id, $userId)->contains('id', $githubApp->id)) {
             throw new InvalidArgumentException('Choose one of your connected GitHub accounts.');
         }
 
         self::rememberForUser($userId, (int) $project->team_id, $githubApp);
-        $project->loadMissing('odooProfile');
-        $project->odooProfile?->update(['github_app_id' => $githubApp->id]);
+        $environment->load('odooBranch', 'project.odooProfile');
+        $profile = $environment->project?->odooProfile;
+        $repository = (string) self::environmentGitRepository($environment);
+
+        // Nothing linked yet: only this environment picks from the new account.
+        if (blank($environment->odooBranch?->git_branch) || $repository === '') {
+            if (blank($profile?->git_repository)) {
+                $profile?->update(['github_app_id' => $githubApp->id]);
+            }
+            $row = OdooEnvironmentBranch::query()->firstOrNew(['environment_id' => $environment->id]);
+            $row->git_branch = (string) $row->git_branch;
+            $row->github_app_id = $githubApp->id;
+            $row->save();
+            $environment->load('odooBranch');
+
+            return true;
+        }
+
+        if (! self::reachesRepository($githubApp, $repository)) {
+            return false;
+        }
+
+        $followers = $project->environments()->with('odooBranch', 'project.odooProfile')->get()
+            ->filter(fn (Environment $candidate): bool => $candidate->odooBranch !== null
+                && strcasecmp((string) self::environmentGitRepository($candidate), $repository) === 0);
+        DB::transaction(function () use ($followers, $profile, $repository, $githubApp): void {
+            $followers->each(fn (Environment $follower) => $follower->odooBranch->update(['github_app_id' => $githubApp->id]));
+            if ($profile !== null && strcasecmp((string) $profile->git_repository, $repository) === 0) {
+                $profile->update(['github_app_id' => $githubApp->id]);
+            }
+        });
+        // The addons application carries the account too: pushes are matched through it.
+        $followers->each(fn (Environment $follower) => self::ensureAddonsApplication($follower->fresh() ?? $follower));
+        $environment->load('odooBranch', 'project.odooProfile');
+
+        return true;
     }
 
     /**

@@ -15,6 +15,7 @@ class OdooEnvironmentBranch extends Model
         'git_branch',
         'git_repository',
         'repository_id',
+        'github_app_id',
         'owner_package_branch',
         'status',
         'domain',
@@ -37,6 +38,7 @@ class OdooEnvironmentBranch extends Model
             'workers' => 'integer',
             'jupyter_enabled' => 'boolean',
             'repository_id' => 'integer',
+            'github_app_id' => 'integer',
             'last_synced_at' => 'datetime',
         ];
     }
@@ -46,6 +48,14 @@ class OdooEnvironmentBranch extends Model
         $teamId = $this->environment()->with('project:id,team_id')->first()?->project?->team_id;
 
         return $teamId === null ? null : (int) $teamId;
+    }
+
+    /**
+     * The GitHub account that reaches this environment's repository; null follows the project's.
+     */
+    public function githubApp(): BelongsTo
+    {
+        return $this->belongsTo(GithubApp::class);
     }
 
     public function environment(): BelongsTo

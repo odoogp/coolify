@@ -298,11 +298,11 @@
                             'roleModel' => 'cloneEnvironmentRole',
                             'roleLabel' => __('New environment type'),
                         ])
-                        @if (filled($project->odooProfile?->git_repository) && $project->odooProfile?->githubApp)
+                        @if ($cloneRepository !== '')
                             <div class="space-y-2 rounded-xl border border-neutral-200 bg-neutral-50/80 p-3 dark:border-white/[0.08] dark:bg-white/[0.025]">
                                 <p class="text-sm font-medium">{{ __('GitHub branch') }}</p>
                                 <p class="text-[12px] text-neutral-500 dark:text-fg-dim">
-                                    {{ __('Same repository (:repository). Each environment tracks its own branch — staging cannot reuse production’s branch.', ['repository' => $project->odooProfile->git_repository]) }}
+                                    {{ __('Same repository (:repository). Each environment tracks its own branch — staging cannot reuse production’s branch.', ['repository' => $cloneRepository]) }}
                                 </p>
                                 <div class="flex flex-col gap-2 text-[13px]">
                                     <label class="inline-flex items-center gap-2">

@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Models\Environment;
 use App\Models\OdooAuditLog;
+use App\Support\OdooGit;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -50,13 +51,16 @@ class SyncStagingBranchJob implements ShouldQueue
 
         $previous = $staging->odooBranch->git_branch;
         try {
-            $profile = $staging->project->odooProfile;
-            $app = $profile?->githubApp;
-            if ($app === null || $profile->git_repository === null) {
+            $repository = OdooGit::environmentGitRepository($staging);
+            $app = OdooGit::environmentGithubApp($staging);
+            if ($app === null || $repository === null) {
                 throw new RuntimeException('GitHub is not connected for this project.');
             }
+            if (strcasecmp($repository, (string) OdooGit::environmentGitRepository($production)) !== 0) {
+                throw new RuntimeException('Staging and production follow different repositories, so they cannot be synced.');
+            }
 
-            githubApi($app, '/repos/'.$profile->git_repository.'/merges', 'post', $payload);
+            githubApi($app, '/repos/'.$repository.'/merges', 'post', $payload);
             OdooAuditLog::write(auth()->id(), $staging->project_id, $staging->id, 'odoo.staging.sync', 'finished', [
                 'previous_branch' => $previous,
                 'head' => $payload['head'],

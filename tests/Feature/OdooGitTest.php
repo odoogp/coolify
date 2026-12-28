@@ -3409,10 +3409,11 @@ it('lets a member pick one of their own github accounts for a project but not so
         'is_public' => false,
     ]);
 
+    $production = $this->project->environments()->where('name', 'production')->firstOrFail();
     expect(OdooGit::memberApps($this->team->id, $this->user->id)->pluck('id')->all())->toBe([$mine->id])
-        ->and(fn () => OdooGit::useAccountForProject($this->project, $this->githubApp, $this->user->id))->toThrow(InvalidArgumentException::class);
+        ->and(fn () => OdooGit::useAccountForEnvironment($production, $this->githubApp, $this->user->id))->toThrow(InvalidArgumentException::class);
 
-    OdooGit::useAccountForProject($this->project, $mine, $this->user->id);
+    OdooGit::useAccountForEnvironment($production, $mine, $this->user->id);
 
     expect((int) $this->project->odooProfile->fresh()->github_app_id)->toBe($mine->id)
         ->and(OdooGit::userApp($this->team->id, $this->user->id)?->is($mine))->toBeTrue();

@@ -57,6 +57,9 @@ class Show extends Component
 
     public string $productionGitBranch = '';
 
+    /** Repository the clone will follow: the one of the environment being copied. */
+    public string $cloneRepository = '';
+
     /** @var list<string> */
     public array $cloneBranches = [];
 
@@ -154,7 +157,7 @@ class Show extends Component
             }
             $this->absorbWork(redirectOnDone: false);
             $this->markWorkRunning();
-            $this->project->loadMissing('odooProfile', 'environments.odooBranch', 'environments.services.gitSync.githubApp');
+            $this->project->loadMissing('odooProfile', 'environments.odooBranch.githubApp', 'environments.services.gitSync.githubApp');
             $production = $this->project->productionEnvironment();
             if ($production instanceof Environment) {
                 $this->defaultCatalogServerId($this->project, $production);
@@ -324,11 +327,12 @@ class Show extends Component
         $this->cloneBranchMode = 'create';
         $this->cloneBranches = [];
         $this->stagingBranch = OdooStaging::nextName($this->project);
-        $profile = $this->project->odooProfile;
-        $app = $profile?->githubApp;
-        if (filled($profile?->git_repository) && $app instanceof GithubApp) {
+        $cloneable = $source instanceof Environment && $this->project->odooProfile !== null;
+        $app = $cloneable ? OdooGit::environmentGithubApp($source) : null;
+        $this->cloneRepository = $app instanceof GithubApp ? (string) OdooGit::environmentGitRepository($source) : '';
+        if ($this->cloneRepository !== '') {
             try {
-                $parts = explode('/', (string) $profile->git_repository, 2);
+                $parts = explode('/', $this->cloneRepository, 2);
                 if (count($parts) !== 2 || $parts[0] === '' || $parts[1] === '') {
                     throw new RuntimeException('GitHub did not return a repository name.');
                 }
@@ -456,7 +460,7 @@ class Show extends Component
 
             if ($isOdoo) {
                 $createBranch = true;
-                if (filled($profile?->git_repository) && $profile->githubApp instanceof GithubApp) {
+                if (filled(OdooGit::environmentGitRepository($selected)) && OdooGit::environmentGithubApp($selected) instanceof GithubApp) {
                     $branch = trim($this->stagingBranch);
                     $used = $this->usedOdooBranches();
                     if ($branch === '' || in_array($branch, $used, true)) {
@@ -987,7 +991,7 @@ class Show extends Component
         }
         $host = $source instanceof ServiceGitSync
             ? (string) ($source->githubApp?->html_url ?: 'https://github.com')
-            : (string) ($this->project->odooProfile?->githubApp?->html_url ?: 'https://github.com');
+            : (string) (($source?->githubApp ?? $this->project->odooProfile?->githubApp)?->html_url ?: 'https://github.com');
 
         return [
             'short' => substr($sha, 0, 7),

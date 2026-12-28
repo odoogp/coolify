@@ -175,7 +175,10 @@ class MigrateOdooShJob implements ShouldQueue
                     $environmentBranch = $service->environment?->odooBranch;
                     $profile = $migration->project->odooProfile;
                     if ($environmentBranch !== null) {
-                        $environmentBranch->update(['git_repository' => $migration->git_repository]);
+                        $environmentBranch->update([
+                            'git_repository' => $migration->git_repository,
+                            'github_app_id' => $environmentBranch->github_app_id ?? $profile?->github_app_id,
+                        ]);
                     } elseif ($profile !== null) {
                         $profile->git_repository = $migration->git_repository;
                         $profile->save();

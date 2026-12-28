@@ -638,7 +638,7 @@ class Github extends Controller
 
     /**
      * Back from GitHub during an Odoo connect: the account becomes this member's, and on
-     * "Change account" also the project's. Then resume where the member started.
+     * "Change account" also the environment's. Then resume where the member started.
      */
     private function finishOdooConnect(GithubApp $github_app): ?RedirectResponse
     {
@@ -654,7 +654,19 @@ class Github extends Controller
                 ->where('uuid', $projectUuid)
                 ->where('team_id', $github_app->team_id)
                 ->first();
-            $project?->odooProfile?->update(['github_app_id' => $github_app->id]);
+            $environment = $project?->environments()
+                ->where('uuid', (string) data_get($from, 'parameters.environment_uuid', ''))
+                ->first();
+            if ($environment !== null) {
+                try {
+                    OdooGit::useAccountForEnvironment($environment, $github_app, (int) auth()->id());
+                } catch (\Throwable $exception) {
+                    // The account is connected and remembered; the member can pick it from the panel.
+                    report($exception);
+                }
+            } elseif ($project?->odooProfile !== null && blank($project->odooProfile->git_repository)) {
+                $project->odooProfile->update(['github_app_id' => $github_app->id]);
+            }
         }
 
         return OdooGit::resumeLaunchRedirect();

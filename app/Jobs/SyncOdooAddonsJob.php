@@ -65,7 +65,7 @@ class SyncOdooAddonsJob implements ShouldQueue
             }
 
             $volume = OdooAddons::extraAddonsVolume($service);
-            $repository = (string) ($environment?->project?->odooProfile?->git_repository ?: 'repository');
+            $repository = ($environment instanceof Environment ? OdooGit::environmentGitRepository($environment) : null) ?: 'repository';
             $gitBranch = (string) ($branch->git_branch ?: 'branch');
 
             $deployment?->update([
@@ -189,7 +189,7 @@ class SyncOdooAddonsJob implements ShouldQueue
     {
         try {
             $environment ??= $branch->environment;
-            $profile = $environment?->project?->odooProfile;
+            $githubApp = $environment instanceof Environment ? OdooGit::environmentGithubApp($environment) : null;
             $repository = $environment instanceof Environment ? OdooGit::environmentGitRepository($environment) : null;
             $service ??= $environment instanceof Environment ? $this->service($environment->loadMissing('services'), $branch) : null;
             $targetUrl = $service instanceof Service && $environment instanceof Environment
@@ -200,7 +200,7 @@ class SyncOdooAddonsJob implements ShouldQueue
                 ])
                 : null;
 
-            GithubCommitStatus::report($profile?->githubApp, $repository, GitCommit::fromArray($this->commit), $state, $description, $targetUrl);
+            GithubCommitStatus::report($githubApp, $repository, GitCommit::fromArray($this->commit), $state, $description, $targetUrl);
         } catch (Throwable) {
             // Best effort: GitHub status never decides the deploy result.
         }

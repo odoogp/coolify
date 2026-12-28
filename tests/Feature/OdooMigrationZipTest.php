@@ -328,7 +328,8 @@ it('suggests the repository this environment follows, not the project one', func
 it('saves the GitHub repository of a restore on the environment, not on the whole project', function () {
     $source = file_get_contents(app_path('Jobs/MigrateOdooShJob.php'));
 
-    expect($source)->toContain("\$environmentBranch->update(['git_repository' => \$migration->git_repository]);")
+    expect($source)->toContain('$environmentBranch->update([')
+        ->and($source)->toContain("'github_app_id' => \$environmentBranch->github_app_id ?? \$profile?->github_app_id")
         ->and($source)->toContain('} elseif ($profile !== null) {');
 });
 

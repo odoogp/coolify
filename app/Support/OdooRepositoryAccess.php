@@ -115,23 +115,20 @@ class OdooRepositoryAccess
         $repositories = collect();
         $profiles = OdooProfile::query()
             ->whereHas('project', fn ($query) => $query->where('team_id', $teamId))
-            ->with(['githubApp', 'project.environments.odooBranch'])
+            ->with(['githubApp', 'project.environments.odooBranch.githubApp'])
             ->get();
 
         foreach ($profiles as $profile) {
-            if (! $profile->githubApp instanceof GithubApp) {
-                continue;
-            }
-            $names = [(string) $profile->git_repository];
+            $candidates = [[(string) $profile->git_repository, $profile->githubApp]];
             foreach ($profile->project?->environments ?? [] as $environment) {
                 $branch = $environment->odooBranch;
                 if ($branch instanceof OdooEnvironmentBranch) {
-                    $names[] = (string) $branch->git_repository;
+                    $candidates[] = [(string) $branch->git_repository, $branch->githubApp ?? $profile->githubApp];
                 }
             }
-            foreach ($names as $name) {
-                if (preg_match('#\A[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+\z#', $name) === 1 && ! $repositories->has($name)) {
-                    $repositories->put($name, $profile->githubApp);
+            foreach ($candidates as [$name, $app]) {
+                if ($app instanceof GithubApp && preg_match('#\A[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+\z#', $name) === 1 && ! $repositories->has($name)) {
+                    $repositories->put($name, $app);
                 }
             }
         }

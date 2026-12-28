@@ -76,9 +76,10 @@ class CloneOdooStagingJob implements ShouldQueue
                 return;
             }
 
-            $profile = $project->odooProfile;
-            $repository = $profile?->git_repository;
-            $app = $profile?->githubApp;
+            // The copy follows the repository of the environment it comes from, not always the project's.
+            $hasOdoo = $project->odooProfile !== null;
+            $repository = $hasOdoo ? OdooGit::environmentGitRepository($source) : null;
+            $app = $hasOdoo ? OdooGit::environmentGithubApp($source) : null;
             $used = $this->usedBranches($project);
             $serviceType = (string) ($source->services()->orderBy('id')->value('service_type') ?: 'odoo');
 
@@ -88,7 +89,12 @@ class CloneOdooStagingJob implements ShouldQueue
             if (filled($repository) && $app instanceof GithubApp) {
                 OdooEnvironmentBranch::query()->updateOrCreate(
                     ['environment_id' => $target->id],
-                    ['git_branch' => $this->branch],
+                    [
+                        'git_branch' => $this->branch,
+                        'git_repository' => $source->odooBranch?->git_repository,
+                        'repository_id' => $source->odooBranch?->repository_id,
+                        'github_app_id' => $source->odooBranch?->github_app_id,
+                    ],
                 );
             }
 

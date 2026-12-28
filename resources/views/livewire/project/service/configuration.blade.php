@@ -98,7 +98,7 @@
                                             <div>
                                                 <p class="text-sm font-medium">{{ __('Your GitHub accounts') }}</p>
                                                 <p class="mt-1 text-[13px] text-neutral-500 dark:text-fg-dim">
-                                                    {{ __('Choose the account for this project. GitHub only opens to connect another account.') }}
+                                                    {{ __('Choose the account for this environment’s repository. GitHub only opens to connect another account.') }}
                                                 </p>
                                             </div>
                                             <button type="button" class="button" wire:click="$set('choosingGithubAccount', false)">{{ __('Cancel') }}</button>
@@ -150,7 +150,7 @@
                                 @if ($odooGithubLinked && ! $odooAccountChanged)
                                     @php
                                         $odooBranchRecord = $environment->odooBranch;
-                                        $githubHost = rtrim((string) ($project->odooProfile?->githubApp?->html_url ?: 'https://github.com'), '/');
+                                        $githubHost = rtrim((string) (\App\Support\OdooGit::environmentGithubApp($environment)?->html_url ?: 'https://github.com'), '/');
                                         $lastSha = (string) ($odooBranchRecord?->last_commit_sha ?? '');
                                         $branchState = (string) ($odooBranchRecord?->status ?? 'idle');
                                         [$branchStateLabel, $branchStateClass] = match ($branchState) {
