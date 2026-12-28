@@ -36,7 +36,7 @@
             @endcan
             @can('createAnyResource')
                 @if ($hasProduction || ! $project->odooProfile)
-                    <x-modal-input title="{{ __('New') }}" :wireIgnore="false" data-listbox-portal-root>
+                    <x-modal-input title="{{ __('New') }}" :wireIgnore="false">
                         <x-slot:content>
                             <button type="button" class="button whitespace-nowrap button-highlighted">
                                 <x-reicon name="plus" class="size-3.5" />

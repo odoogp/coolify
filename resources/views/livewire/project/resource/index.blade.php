@@ -27,7 +27,7 @@
                     </a>
                 @endcan
                 @can('createAnyResource')
-                    <x-modal-input title="{{ __('New') }}" :wireIgnore="false" data-listbox-portal-root>
+                    <x-modal-input title="{{ __('New') }}" :wireIgnore="false">
                         <x-slot:content>
                             <button type="button" class="button whitespace-nowrap button-highlighted">
                                 <x-reicon name="plus" class="size-3.5" />
@@ -86,7 +86,7 @@
                                 </p>
                             @endif
                         @else
-                            <div class="mb-3 flex w-full max-w-md flex-col gap-3 text-left" data-listbox-portal-root>
+                            <div class="mb-3 flex w-full max-w-md flex-col gap-3 text-left">
                                 @if ($projectServerLocked && filled($projectServerName))
                                     <p class="text-[13px] text-neutral-500 dark:text-fg-dim">
                                         {{ __('Runs on :server, the server already used by this project.', ['server' => $projectServerName]) }}

@@ -50,7 +50,7 @@
                 x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0"
                 class="absolute inset-0 w-full h-full bg-black/50 backdrop-blur-[2px]"></div>
             <div @if ($closeOutside) @click.self="modalOpen=false" @endif class="relative flex min-h-full items-start justify-center p-4 sm:items-center">
-                <div id="{{ $modalId }}" data-listbox-portal-root x-show="modalOpen" x-trap.inert.noscroll="modalOpen"
+                <div id="{{ $modalId }}" x-show="modalOpen" x-trap.inert.noscroll="modalOpen"
                     x-transition:enter="transition ease-motion-out duration-[280ms]"
                     x-transition:enter-start="opacity-0 scale-[0.96]"
                     x-transition:enter-end="opacity-100 scale-100"
@@ -79,9 +79,6 @@
                         style="-webkit-overflow-scrolling: touch;">
                         {{ $slot }}
                     </div>
-                    {{-- Listbox panels mount here (inside x-trap). Surface is pointer-events-none so empty
-                         overlay does not steal clicks; panels set pointer-events:auto when open. --}}
-                    <div data-listbox-portal-surface class="pointer-events-none absolute inset-0 z-50 overflow-visible" aria-hidden="true"></div>
                 </div>
             </div>
         </div>

@@ -80,35 +80,6 @@
                 return haystack.includes(query);
             });
         },
-        portalHost() {
-            if (! @js((bool) $portal)) {
-                return null;
-            }
-
-            const trigger = this.$refs.trigger;
-            if (! trigger) {
-                return document.body;
-            }
-
-            // Prefer the nearest focus trap / modal shell so x-trap.inert does not
-            // mark the search input as inert (body teleports sit outside the trap).
-            // Alpine traps use modifiers (x-trap.inert.noscroll), so a bare [x-trap]
-            // selector never matches — walk attributes instead.
-            const explicit = trigger.closest('[data-listbox-portal-root]');
-            if (explicit) {
-                return explicit;
-            }
-
-            let node = trigger.parentElement;
-            while (node && node !== document.documentElement) {
-                if ([...node.attributes].some((attr) => attr.name === 'x-trap' || attr.name.startsWith('x-trap.'))) {
-                    return node;
-                }
-                node = node.parentElement;
-            }
-
-            return document.body;
-        },
         toggle() {
             if (@js((bool) $disabled)) {
                 return;
@@ -127,13 +98,6 @@
                 this.query = '';
             }
         },
-        portalSurface(host) {
-            if (! host || host === document.body) {
-                return host;
-            }
-
-            return host.querySelector('[data-listbox-portal-surface]') ?? host;
-        },
         positionPanel(panel = null) {
             const trigger = this.$refs.trigger;
             panel ??= this.$refs.panel;
@@ -141,54 +105,38 @@
                 return;
             }
 
-            const host = this.portalHost();
-            const surface = this.portalSurface(host);
-            if (surface && panel.parentElement !== surface) {
-                surface.appendChild(panel);
-            }
-
             if (@js((bool) $portal)) {
+                // El panel se queda en su lugar del DOM y sube a la capa superior del navegador.
+                // Si se moviera a otro nodo, Livewire crearía una copia al refrescar y las
+                // opciones perderían el estado de Alpine.
+                if (panel.showPopover && !panel.matches(':popover-open')) {
+                    panel.showPopover();
+                }
+
                 const gap = 4;
                 const edge = 12;
                 const triggerRect = trigger.getBoundingClientRect();
                 const panelHeight = Math.min(panel.scrollHeight, 288);
                 const width = `${Math.round(triggerRect.width)}px`;
-                // Override .listbox-panel { min-width: max(100%, …) } which stretches
-                // to the modal width when the panel is reparented into the trap shell.
+                // Override .listbox-panel { min-width: max(100%, …) }.
                 panel.style.setProperty('min-width', width, 'important');
                 panel.style.setProperty('width', width, 'important');
                 panel.style.setProperty('max-width', width, 'important');
                 panel.style.right = 'auto';
-                panel.style.flex = 'none';
-                panel.style.pointerEvents = 'auto';
-                panel.style.zIndex = '9999';
+                panel.style.bottom = 'auto';
+                panel.style.margin = '0';
 
-                if (surface && surface !== document.body) {
-                    panel.style.position = 'absolute';
-                    const surfaceRect = surface.getBoundingClientRect();
-                    const fitsBelow = surfaceRect.bottom - triggerRect.bottom - gap >= Math.min(panelHeight, 160)
-                        || window.innerHeight - triggerRect.bottom - gap >= panelHeight;
-                    const top = fitsBelow
-                        ? triggerRect.bottom - surfaceRect.top + gap
-                        : Math.max(0, triggerRect.top - surfaceRect.top - gap - panelHeight);
-                    const left = triggerRect.left - surfaceRect.left;
+                const fitsBelow = window.innerHeight - triggerRect.bottom - gap >= panelHeight;
+                const top = fitsBelow
+                    ? triggerRect.bottom + gap
+                    : Math.max(edge, triggerRect.top - gap - panelHeight);
+                const left = Math.min(
+                    Math.max(edge, triggerRect.left),
+                    window.innerWidth - triggerRect.width - edge,
+                );
 
-                    panel.style.top = `${top}px`;
-                    panel.style.left = `${left}px`;
-                } else {
-                    panel.style.position = 'fixed';
-                    const fitsBelow = window.innerHeight - triggerRect.bottom - gap >= panelHeight;
-                    const top = fitsBelow
-                        ? triggerRect.bottom + gap
-                        : Math.max(edge, triggerRect.top - gap - panelHeight);
-                    const left = Math.min(
-                        Math.max(edge, triggerRect.left),
-                        window.innerWidth - triggerRect.width - edge,
-                    );
-
-                    panel.style.top = `${top}px`;
-                    panel.style.left = `${left}px`;
-                }
+                panel.style.top = `${top}px`;
+                panel.style.left = `${left}px`;
             }
 
             this.positioned = true;
@@ -230,8 +178,7 @@
         {{ $attributes->whereStartsWith('x-model') }}
         {{ $attributes->whereStartsWith('x-effect') }}
         @click.outside="if (!isInsidePanel($event.target)) close()"
-        @keydown.escape.window="open && close()"
-        x-effect="if (!open && $refs.panel && @js((bool) $portal)) $refs.panel.style.visibility = 'hidden'">
+        @keydown.escape.window="open && close()">
         <button x-ref="trigger" id="{{ $id }}-trigger" type="button" class="listbox-trigger" @click="toggle()"
             @disabled($disabled)
             {{ $attributes->whereStartsWith('x-bind:disabled') }} aria-haspopup="listbox"
@@ -280,9 +227,10 @@
         @endif
         <div x-ref="panel" data-searchable-listbox-panel
             @if ($portal)
-                style="position: absolute; z-index: 9999; visibility: hidden; pointer-events: auto"
-                :style="{ zIndex: 9999, visibility: open && positioned ? 'visible' : 'hidden', pointerEvents: open ? 'auto' : 'none' }"
-                x-effect="if (open) requestAnimationFrame(() => positionPanel($el))"
+                popover="manual" wire:ignore.self
+                style="position: fixed; z-index: 9999; visibility: hidden"
+                :style="{ visibility: open && positioned ? 'visible' : 'hidden' }"
+                x-effect="open ? requestAnimationFrame(() => open && positionPanel($el)) : ($el.hidePopover && $el.matches(':popover-open') && $el.hidePopover())"
                 @resize.window="open && positionPanel($el)"
                 @scroll.window.capture="open && positionPanel($el)"
             @endif

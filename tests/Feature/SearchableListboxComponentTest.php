@@ -97,11 +97,10 @@ test('portaled searchable listbox stays inside focus traps so search stays edita
     $modal = file_get_contents(resource_path('views/components/modal-input.blade.php'));
 
     expect($listbox)
-        ->toContain('portalHost()')
-        ->toContain('portalSurface(host)')
-        ->toContain('[data-listbox-portal-root]')
-        ->toContain('[data-listbox-portal-surface]')
-        ->toContain("attr.name.startsWith('x-trap.')")
+        ->toContain('popover="manual" wire:ignore.self')
+        ->toContain('panel.showPopover()')
+        // Mover el panel hace que Livewire lo duplique y que las opciones dejen de responder.
+        ->not->toContain('appendChild')
         ->toContain("setProperty('min-width', width, 'important')")
         ->toContain('@click.outside')
         ->toContain('isInsidePanel')
@@ -110,10 +109,8 @@ test('portaled searchable listbox stays inside focus traps so search stays edita
         ->toContain("this.\$wire.set('{{ \$id }}', next)")
         ->not->toContain('x-teleport="body"');
 
-    // Trap shell keeps the root; panels mount on a non-flex surface so they stay clickable.
     expect($modal)
-        ->toContain('data-listbox-portal-root x-show="modalOpen" x-trap.inert.noscroll="modalOpen"')
-        ->toContain('data-listbox-portal-surface')
+        ->toContain('x-show="modalOpen" x-trap.inert.noscroll="modalOpen"')
         ->not->toContain('sm:scale-95');
 });
 

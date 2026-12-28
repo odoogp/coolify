@@ -68,7 +68,7 @@ test('mobile listbox panels stay anchored to their trigger', function () {
         ->not->toContain('transform: translate(-50%, -50%) !important;');
 });
 
-test('a portaled service list is moved to the page so the card cannot push it down', function () {
+test('a portaled service list floats above the page so the card cannot push it down', function () {
     $html = Blade::render(<<<'BLADE'
         <x-forms.searchable-listbox id="selectedService" label="Service" portal
             :options="[['value' => 'odoo', 'label' => 'Odoo']]" :wire="false" value="odoo" />
@@ -76,10 +76,9 @@ test('a portaled service list is moved to the page so the card cannot push it do
 
     expect($html)
         ->toContain('data-searchable-listbox-panel')
-        ->toContain('portalHost()')
-        ->toContain("trigger.closest('[data-listbox-portal-root]')")
-        ->toContain("attr.name.startsWith('x-trap.')")
-        ->toContain("panel.style.position = 'fixed'");
+        ->toContain('popover="manual"')
+        ->toContain('position: fixed')
+        ->not->toContain('appendChild');
 });
 
 test('portaled listboxes measure content without inheriting the viewport width', function () {
