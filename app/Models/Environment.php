@@ -10,6 +10,7 @@ use App\Services\AdminCreationQuota;
 use App\Support\OdooJupyter;
 use App\Traits\ClearsGlobalSearchCache;
 use App\Traits\HasSafeStringAttribute;
+use App\Traits\LimitedToVisibleEnvironments;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -35,6 +36,7 @@ class Environment extends BaseModel
     use ClearsGlobalSearchCache;
     use HasFactory;
     use HasSafeStringAttribute;
+    use LimitedToVisibleEnvironments;
 
     public const ROLE_PRODUCTION = 'production';
 

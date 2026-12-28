@@ -4,6 +4,7 @@ namespace App\Livewire;
 
 use App\Models\Server;
 use App\Models\User;
+use App\Support\EnvironmentAccess;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Spatie\Activitylog\Models\Activity;
@@ -73,7 +74,7 @@ class ActivityMonitor extends Component
 
         $activity = Activity::find($this->activityId);
 
-        if (! $activity) {
+        if (! $activity || (EnvironmentAccess::currentUserIsRestricted() && (int) $activity->causer_id !== (int) auth()->id())) {
             $this->activity = null;
 
             return;

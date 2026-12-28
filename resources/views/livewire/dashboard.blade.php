@@ -69,11 +69,12 @@
                 $statCards = [
                     ['label' => __('Projects'), 'value' => $projects->count(), 'suffix' => null, 'icon' => 'projects', 'tone' => 'blue', 'href' => route('project.index'), 'link' => __('View all projects')],
                     ['label' => __('Resources'), 'value' => $resourceRows->count(), 'suffix' => null, 'icon' => 'storages', 'tone' => 'sky', 'href' => route('project.index'), 'link' => __('View projects')],
-                    ['label' => __('Servers'), 'value' => $readyServers, 'suffix' => '/ '.$servers->count().' '.__('ready'), 'icon' => 'servers', 'tone' => 'slate', 'href' => route('server.index'), 'link' => __('View all servers')],
+                    ! $showServers ? null : ['label' => __('Servers'), 'value' => $readyServers, 'suffix' => '/ '.$servers->count().' '.__('ready'), 'icon' => 'servers', 'tone' => 'slate', 'href' => route('server.index'), 'link' => __('View all servers')],
                     $needsLookCount > 0
                         ? ['label' => __('Needs attention'), 'value' => $needsLookCount, 'suffix' => null, 'icon' => 'alert-triangle', 'tone' => 'amber', 'href' => '#needs-attention', 'link' => __('See which ones')]
                         : ['label' => __('Running'), 'value' => $runningRows->count(), 'suffix' => __('of').' '.$resourceRows->count(), 'icon' => 'play-circle', 'tone' => 'emerald', 'href' => null, 'link' => null],
                 ];
+                $statCards = array_filter($statCards);
                 $statTone = [
                     'blue' => 'bg-blue-50 text-blue-600 ring-blue-100 dark:bg-blue-500/10 dark:text-blue-300 dark:ring-blue-400/20',
                     'sky' => 'bg-sky-50 text-sky-600 ring-sky-100 dark:bg-sky-400/10 dark:text-sky-300 dark:ring-sky-400/20',
@@ -83,7 +84,7 @@
                 ];
             @endphp
             {{-- Four defined stat boxes: icon tile, figure, and where to go next. --}}
-            <section class="mb-0! grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4"
+            <section @class(['mb-0! grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2', 'xl:grid-cols-4' => $showServers, 'xl:grid-cols-3' => ! $showServers])
                 aria-label="{{ __('Status') }}" data-status-strip>
                 @foreach ($statCards as $card)
                     <div class="gc-stat flex min-w-0 flex-col gap-4 rounded-xl border border-neutral-200 bg-white p-4 dark:border-white/[0.08] dark:bg-white/[0.025]">
@@ -271,6 +272,7 @@
             @endif
         </section>
 
+        @if ($showServers)
         <section class="mb-0! min-w-0">
             <div class="mb-3 flex items-end justify-between gap-4">
                 <div>
@@ -378,5 +380,6 @@
                 </div>
             @endif
         </section>
+        @endif
     </div>
 </div>

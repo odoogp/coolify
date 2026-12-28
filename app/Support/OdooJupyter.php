@@ -2196,8 +2196,10 @@ BASH));
                 }
                 if (array_is_list($environment)) {
                     $environment[] = 'ODOO_DATABASE='.$database;
+                    $environment[] = 'PYTHONUSERBASE='.OdooShell::LIBRARIES;
                 } else {
                     $environment['ODOO_DATABASE'] = $database;
+                    $environment['PYTHONUSERBASE'] = OdooShell::LIBRARIES;
                 }
                 $service['environment'] = $environment;
                 $service['labels'] = self::forwardedProtoLabels($service['labels'] ?? []);

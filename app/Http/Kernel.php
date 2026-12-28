@@ -15,6 +15,7 @@ use App\Http\Middleware\EncryptCookies;
 use App\Http\Middleware\EnsureMcpEnabled;
 use App\Http\Middleware\EnsureTeamMcpEnabled;
 use App\Http\Middleware\EnsureTokenBelongsToCurrentTeamMember;
+use App\Http\Middleware\HideTeamSectionsFromRestrictedMembers;
 use App\Http\Middleware\PreventRequestsDuringMaintenance;
 use App\Http\Middleware\RedirectIfAuthenticated;
 use App\Http\Middleware\RequireBirthDate;
@@ -83,6 +84,7 @@ class Kernel extends HttpKernel
             CheckForcePasswordReset::class,
             RequireBirthDate::class,
             DecideWhatToDoWithUser::class,
+            HideTeamSectionsFromRestrictedMembers::class,
 
         ],
 

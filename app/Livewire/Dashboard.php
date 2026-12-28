@@ -8,6 +8,7 @@ use App\Models\PrivateKey;
 use App\Models\Project;
 use App\Models\Server;
 use App\Models\Service;
+use App\Support\EnvironmentAccess;
 use App\Support\ResourceOverview;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Support\Collection;
@@ -27,7 +28,7 @@ class Dashboard extends Component
     public function mount()
     {
         $this->privateKeys = PrivateKey::ownedByCurrentTeamCached();
-        $this->servers = Server::ownedByCurrentTeamCached();
+        $this->servers = EnvironmentAccess::currentUserIsRestricted() ? collect() : Server::ownedByCurrentTeamCached();
         $this->loadProjects();
     }
 
@@ -69,6 +70,7 @@ class Dashboard extends Component
         $rows = $this->projects->flatMap(fn (Project $project) => ResourceOverview::rows($project));
 
         return view('livewire.dashboard', [
+            'showServers' => ! EnvironmentAccess::currentUserIsRestricted(),
             'resourceRows' => $rows,
             'resourceRowsByProject' => $this->projects->mapWithKeys(fn (Project $project) => [
                 $project->id => ResourceOverview::rows($project),

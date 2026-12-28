@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Support\DomainGuard;
 use App\Traits\HasNoindexDomains;
+use App\Traits\LimitedToVisibleEnvironments;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -12,6 +13,7 @@ use Symfony\Component\Yaml\Yaml;
 class ServiceApplication extends BaseModel
 {
     use HasFactory, HasNoindexDomains, SoftDeletes;
+    use LimitedToVisibleEnvironments;
 
     protected $fillable = [
         'service_id',

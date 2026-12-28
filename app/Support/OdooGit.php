@@ -1094,14 +1094,7 @@ class OdooGit
             return null;
         }
 
-        // 8069 is the waiting proxy, so a plain `odoo shell` dies with "Address already in use".
-        // Without the db flags it also dials 127.0.0.1:5432. --no-http skips that bind.
-        return <<<'BASH'
-addons=$(cat /tmp/gpsh-addons-path 2>/dev/null || printf '%s' '/mnt/extra-addons,/usr/lib/python3/dist-packages/odoo/addons')
-exec odoo shell --no-http --max-cron-threads=0 --no-database-list \
-  --db_host="${HOST:-postgresql}" --db_port="${PORT:-5432}" --db_user="$USER" --db_password="$PASSWORD" \
-  -d "$ODOO_DATABASE" --addons-path="$addons"
-BASH;
+        return OdooShell::script();
     }
 
     public static function serviceForTerminalContainer(string $container): ?Service

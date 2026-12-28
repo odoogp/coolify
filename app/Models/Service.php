@@ -9,6 +9,7 @@ use App\Support\OdooGit;
 use App\Support\OdooJupyter;
 use App\Traits\ClearsGlobalSearchCache;
 use App\Traits\HasSafeStringAttribute;
+use App\Traits\LimitedToVisibleEnvironments;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -48,6 +49,7 @@ use Symfony\Component\Yaml\Yaml;
 class Service extends BaseModel
 {
     use ClearsGlobalSearchCache, HasFactory, HasSafeStringAttribute, SoftDeletes;
+    use LimitedToVisibleEnvironments;
 
     private static $parserVersion = '5';
 

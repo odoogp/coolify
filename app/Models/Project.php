@@ -7,6 +7,7 @@ use App\Domain\Odoo\OdooStaging;
 use App\Services\AdminCreationQuota;
 use App\Traits\ClearsGlobalSearchCache;
 use App\Traits\HasSafeStringAttribute;
+use App\Traits\LimitedToVisibleEnvironments;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Collection;
@@ -30,6 +31,7 @@ class Project extends BaseModel
     use ClearsGlobalSearchCache;
     use HasFactory;
     use HasSafeStringAttribute;
+    use LimitedToVisibleEnvironments;
 
     protected $fillable = [
         'name',

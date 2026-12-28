@@ -9,6 +9,7 @@ use App\Models\TeamInvitation;
 use App\Models\User;
 use App\Rules\AdultBirthDate;
 use App\Services\AdminCreationQuota;
+use App\Support\EnvironmentAccess;
 use App\Support\GetOdooCountries;
 use App\Support\OdooGit;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -48,6 +49,12 @@ class InviteLink extends Component
 
     /** @var list<string> */
     public array $odooAbilities = [];
+
+    /** Solo ve los ambientes elegidos en $environmentIds. */
+    public bool $limitEnvironments = false;
+
+    /** @var list<int|string> */
+    public array $environmentIds = [];
 
     public string $country = '';
 
@@ -216,6 +223,9 @@ class InviteLink extends Component
                 ? OdooGit::connectedApps($team->id)->map(fn ($app): array => ['value' => $app->id, 'label' => $app->name])->all()
                 : [],
             'grantableOdooAbilities' => OdooAbilities::GRANTABLE,
+            'environmentChoices' => $team !== null && auth()->user()?->can('limitEnvironments', $team)
+                ? EnvironmentAccess::options((int) $team->id)
+                : null,
             'countryChoices' => GetOdooCountries::choices(),
         ]);
     }
@@ -273,6 +283,9 @@ class InviteLink extends Component
 
         if ($this->role === 'member') {
             $attributes['odoo_abilities'] = json_encode(OdooAbilities::onlyGrantable($this->odooAbilities));
+            if ($this->limitEnvironments && auth()->user()->can('limitEnvironments', $team)) {
+                $attributes['environment_ids'] = json_encode(EnvironmentAccess::validated((int) $team->id, $this->environmentIds));
+            }
         }
 
         return $attributes;

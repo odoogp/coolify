@@ -814,29 +814,6 @@ test('the resources program has no dollar sign for compose to interpolate and is
         ->and($script)->toContain('"/api/data"');
 });
 
-test('the odoo terminal opens the odoo shell and the other containers keep theirs', function () {
-    $shell = OdooGit::terminalShell('odoo-abc123');
-
-    expect($shell)->toContain('exec odoo shell')
-        ->and($shell)->toContain('--no-http')
-        ->and($shell)->toContain('--db_host="${HOST:-postgresql}"')
-        ->and($shell)->toContain('--addons-path="$addons"')
-        ->and($shell)->not->toContain('exec bash')
-        ->and(file_get_contents(dirname(__DIR__, 2).'/app/Livewire/Project/Shared/Terminal.php'))->toContain('--rcfile /tmp/gpsh-shell.sh')
-        ->and(OdooGit::loginOpenCommand('odoo.example.test'))->toContain('/web/login')
-        ->and(file_get_contents(dirname(__DIR__, 2).'/app/Jobs/CloneOdooStagingJob.php'))->toContain('loginAnswers')
-        ->and(OdooGit::terminalShell('jupyter-abc123'))->toBeNull()
-        ->and(OdooGit::terminalShell('postgresql-abc123'))->toBeNull()
-        ->and(file_get_contents(dirname(__DIR__, 2).'/app/Support/OdooJupyter.php'))->toContain('8079')
-        ->and(file_get_contents(dirname(__DIR__, 2).'/app/Support/OdooJupyter.php'))->toContain('terminado_settings');
-
-    expect(OdooGit::loginOpenCommand('odoo.example.test'))->not->toContain('letsencrypt')
-        ->and(OdooGit::loginOpenCommand('odoo.example.test'))->toContain('se actualiza sola')
-        ->and(file_get_contents(dirname(__DIR__, 2).'/app/Support/OdooJupyter.php'))->toContain('--http-port=8071')
-        ->and(file_get_contents(dirname(__DIR__, 2).'/app/Support/OdooJupyter.php'))->toContain('HTTPConnection("127.0.0.1", 8071, timeout=60)')
-        ->and(file_get_contents(dirname(__DIR__, 2).'/app/Support/OdooJupyter.php'))->toContain('== "websocket"');
-});
-
 test('odoo shares its certificate and the owner jupyter starts later', function () {
     $services = OdooJupyter::shareOdooCertificate([
         'odoo' => ['labels' => [

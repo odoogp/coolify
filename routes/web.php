@@ -147,6 +147,7 @@ use App\Models\ServiceDatabase;
 use App\Models\StandaloneDocker;
 use App\Providers\RouteServiceProvider;
 use App\Services\Cloud\AdditionalCloudCatalog;
+use App\Support\EnvironmentAccess;
 use App\Support\TerminalGuard;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -633,6 +634,9 @@ Route::middleware(['auth'])->group(function () {
                 return response()->json(['message' => __('Contact an advisor if you need access to this feature.')], 403);
             }
             if ($team->id !== 0 && $team->id !== $executionTeamId && ! $user->isInstanceOwner()) {
+                return response()->json(['message' => 'Permission denied.'], 403);
+            }
+            if (EnvironmentAccess::isRestricted($user, $executionTeamId) && ! $execution->scheduledVolumeBackup->backupable?->resource) {
                 return response()->json(['message' => 'Permission denied.'], 403);
             }
             if ($execution->local_storage_deleted || blank($execution->filename)) {

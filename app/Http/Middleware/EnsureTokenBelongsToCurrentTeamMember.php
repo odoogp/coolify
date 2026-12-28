@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\EnvironmentAccess;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -29,6 +30,11 @@ class EnsureTokenBelongsToCurrentTeamMember
         // Same age gate as the web: an account without a birth date cannot use a token either.
         if ($user->needsBirthDate()) {
             return $this->refuse($request, -32004, __('Add your date of birth to continue.'), 409);
+        }
+
+        // El API y el MCP responden por todo el equipo: no hay acceso con un límite de ambientes.
+        if (EnvironmentAccess::isRestricted($user, (int) $teamId)) {
+            return $this->refuse($request, -32003, __('Contact an advisor if you need access to this feature.'), 403);
         }
 
         $role = $team->pivot?->role;

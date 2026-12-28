@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Traits\HasSafeStringAttribute;
+use App\Traits\LimitedToVisibleEnvironments;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -28,6 +29,7 @@ class ScheduledTask extends BaseModel
 {
     use HasFactory;
     use HasSafeStringAttribute;
+    use LimitedToVisibleEnvironments;
 
     protected $fillable = [
         'uuid',

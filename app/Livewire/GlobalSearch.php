@@ -17,6 +17,7 @@ use App\Models\StandaloneMysql;
 use App\Models\StandalonePostgresql;
 use App\Models\StandaloneRedis;
 use App\Models\Team;
+use App\Support\EnvironmentAccess;
 use Illuminate\Support\Facades\Cache;
 use Livewire\Component;
 
@@ -254,9 +255,11 @@ class GlobalSearch extends Component
     private function loadSearchableItems()
     {
         // Try to get from Redis cache first
-        $cacheKey = self::getCacheKey(auth()->user()->currentTeam()->id);
+        // Quien está limitado a ciertos ambientes no comparte la caché del equipo, que los lista todos.
+        $restricted = EnvironmentAccess::currentUserIsRestricted();
+        $cacheKey = self::getCacheKey(auth()->user()->currentTeam()->id).($restricted ? ':user:'.auth()->id() : '');
 
-        $this->allSearchableItems = Cache::remember($cacheKey, 300, function () {
+        $this->allSearchableItems = Cache::remember($cacheKey, $restricted ? 5 : 300, function () use ($restricted) {
             $items = collect();
             $team = auth()->user()->currentTeam();
 
@@ -520,8 +523,7 @@ class GlobalSearch extends Component
             );
 
             // Get all servers
-            $servers = Server::ownedByCurrentTeam()
-                ->get()
+            $servers = ($restricted ? collect() : Server::ownedByCurrentTeam()->get())
                 ->map(function ($server) {
                     return [
                         'id' => $server->id,

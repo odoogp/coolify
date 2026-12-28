@@ -175,16 +175,18 @@ class WorkspaceNavigation
         $area = self::area();
         $billing = self::billing();
         $hasPlatform = self::platformItems()->isNotEmpty();
+        // Con un límite de ambientes solo quedan Inicio y Proyectos: lo demás es de todo el equipo.
+        $restricted = EnvironmentAccess::currentUserIsRestricted();
 
         return collect([
             ['key' => 'home', 'label' => __('Home'), 'icon' => 'dashboard', 'href' => url('/')],
             ['key' => 'projects', 'label' => __('Projects'), 'icon' => 'projects', 'href' => route('project.index')],
-            ['key' => 'servers', 'label' => __('Servers'), 'icon' => 'servers', 'href' => route('server.index')],
-            $billing ? ['key' => 'billing', 'label' => $billing['label'], 'icon' => $billing['icon'], 'href' => $billing['href']] : null,
-            $hasPlatform
+            $restricted ? null : ['key' => 'servers', 'label' => __('Servers'), 'icon' => 'servers', 'href' => route('server.index')],
+            $billing && ! $restricted ? ['key' => 'billing', 'label' => $billing['label'], 'icon' => $billing['icon'], 'href' => $billing['href']] : null,
+            $hasPlatform && ! $restricted
                 ? ['key' => 'platform', 'label' => __('Platform'), 'icon' => 'admin', 'href' => route('platform.index'), 'pushed' => true]
                 : null,
-            ['key' => 'settings', 'label' => __('Settings'), 'icon' => 'settings', 'href' => route('workspace.settings'), 'pushed' => ! $hasPlatform],
+            $restricted ? null : ['key' => 'settings', 'label' => __('Settings'), 'icon' => 'settings', 'href' => route('workspace.settings'), 'pushed' => ! $hasPlatform],
         ])->filter()->map(fn (array $entry): array => [
             'pushed' => false,
             ...$entry,

@@ -104,4 +104,12 @@ class TeamPolicy
     {
         return $user->isInstanceOwner();
     }
+
+    /**
+     * Limitar a un miembro a ciertos ambientes. Solo el propietario de la plataforma, por ahora.
+     */
+    public function limitEnvironments(User $user, Team $team): bool
+    {
+        return $user->isInstanceOwner();
+    }
 }

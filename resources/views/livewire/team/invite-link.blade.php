@@ -97,6 +97,12 @@
                         @endforeach
                     </div>
                 @endif
+
+                @if ($environmentChoices !== null && $role === 'member')
+                    <div class="mt-4">
+                        <x-team.environment-access :choices="$environmentChoices" />
+                    </div>
+                @endif
             </x-application.settings-section>
         </form>
     @endcan

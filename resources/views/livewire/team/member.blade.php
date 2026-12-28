@@ -155,4 +155,10 @@
         <x-forms.button type="submit" defaultClass="button button-highlighted">{{ __('Save Odoo abilities') }}</x-forms.button>
     </form>
 @endif
+@if ($environmentChoices !== null)
+    <form wire:submit="saveEnvironmentAccess" class="flex flex-col items-start gap-3 border-b border-neutral-200 px-4 py-3 last:border-b-0 dark:border-white/[0.07]">
+        <x-team.environment-access :choices="$environmentChoices" />
+        <x-forms.button type="submit">{{ __('Save access') }}</x-forms.button>
+    </form>
+@endif
 </div>

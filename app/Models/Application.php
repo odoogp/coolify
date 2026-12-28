@@ -14,6 +14,7 @@ use App\Traits\HasConfiguration;
 use App\Traits\HasMetrics;
 use App\Traits\HasNoindexDomains;
 use App\Traits\HasSafeStringAttribute;
+use App\Traits\LimitedToVisibleEnvironments;
 use Database\Factories\ApplicationFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
@@ -128,6 +129,8 @@ class Application extends BaseModel
 
     /** @use HasFactory<ApplicationFactory> */
     use HasFactory;
+
+    use LimitedToVisibleEnvironments;
 
     public const MAX_DOCKER_COMPOSE_SIZE_BYTES = 5 * 1024 * 1024;
 

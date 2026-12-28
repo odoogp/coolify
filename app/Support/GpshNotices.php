@@ -471,6 +471,10 @@ BASH;
 
         return $query->where('audience', 'clients')->where(function (Builder $query) use ($teamIds): void {
             $query->whereNull('team_id')->orWhereIn('team_id', $teamIds);
-        });
+        })->when(EnvironmentAccess::restrictions($user), fn (Builder $query, array $restrictions) => $query
+            ->where(fn (Builder $query) => $query
+                ->whereNull('team_id')
+                ->orWhereNotIn('team_id', array_keys($restrictions))
+                ->orWhereHas('service')));
     }
 }

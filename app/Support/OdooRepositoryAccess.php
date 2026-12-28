@@ -91,6 +91,10 @@ class OdooRepositoryAccess
         if ($role === null) {
             return false;
         }
+        // Un repositorio guarda el código de varios ambientes: con un límite de ambientes no se da acceso.
+        if (EnvironmentAccess::isRestricted($user, $teamId)) {
+            return false;
+        }
         if (in_array($role, ['owner', 'admin'], true)) {
             return true;
         }

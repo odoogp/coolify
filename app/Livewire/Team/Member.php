@@ -2,12 +2,13 @@
 
 namespace App\Livewire\Team;
 
-use App\Jobs\SyncOdooRepositoryAccessJob;
 use App\Actions\User\RevokeUserTeamTokens;
 use App\Domain\Odoo\OdooAbilities;
 use App\Enums\Role;
+use App\Jobs\SyncOdooRepositoryAccessJob;
 use App\Models\User;
 use App\Services\AdminCreationQuota;
+use App\Support\EnvironmentAccess;
 use App\Support\OdooGit;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Support\Facades\Cache;
@@ -42,6 +43,12 @@ class Member extends Component
     /** @var list<string> */
     public array $odooAbilities = [];
 
+    /** Solo ve los ambientes elegidos en $environmentIds. */
+    public bool $limitEnvironments = false;
+
+    /** @var list<int|string> */
+    public array $environmentIds = [];
+
     public function mount(): void
     {
         $team = currentTeam();
@@ -62,6 +69,9 @@ class Member extends Component
         $raw = data_get($pivot, 'odoo_abilities');
         $decoded = is_string($raw) ? json_decode($raw, true) : $raw;
         $this->odooAbilities = is_array($decoded) ? OdooAbilities::onlyGrantable(array_map('strval', $decoded)) : [];
+        $environmentIds = EnvironmentAccess::decode(data_get($pivot, 'environment_ids'));
+        $this->limitEnvironments = $environmentIds !== null;
+        $this->environmentIds = $environmentIds ?? [];
     }
 
     public function saveCreationLimits(): void
@@ -142,6 +152,39 @@ class Member extends Component
         }
     }
 
+    public function saveEnvironmentAccess(): void
+    {
+        try {
+            $team = currentTeam();
+            $this->authorize('limitEnvironments', $team);
+
+            if ($this->getMemberRole() !== Role::MEMBER->value) {
+                throw new \Exception(__('Only members can be limited to some environments.'));
+            }
+
+            $teamId = (int) $team->id;
+            $environmentIds = $this->limitEnvironments
+                ? EnvironmentAccess::validated($teamId, $this->environmentIds)
+                : null;
+
+            DB::transaction(function () use ($teamId, $environmentIds): void {
+                $this->member->teams()->updateExistingPivot($teamId, [
+                    'environment_ids' => $environmentIds === null ? null : json_encode($environmentIds),
+                ]);
+                RevokeUserTeamTokens::forUserTeam($this->member, $teamId);
+            });
+            $this->environmentIds = $environmentIds ?? [];
+            SyncOdooRepositoryAccessJob::forMember((int) $this->member->id, $teamId);
+            Cache::forget('user:'.$this->member->id.':team:'.$teamId);
+            Cache::forget('team:'.$this->member->id);
+            $this->dispatch('success', __('Environment access saved.'));
+        } catch (ValidationException $e) {
+            throw $e;
+        } catch (\Exception $e) {
+            $this->dispatch('error', $e->getMessage());
+        }
+    }
+
     public function makeAdmin()
     {
         try {
@@ -151,6 +194,7 @@ class Member extends Component
                 || Role::from($this->getMemberRole())->gt(auth()->user()->role())) {
                 throw new \Exception('You are not authorized to perform this action.');
             }
+            $this->ensureNotLimited();
             $teamId = currentTeam()->id;
             DB::transaction(function () use ($teamId): void {
                 $this->member->teams()->updateExistingPivot($teamId, ['role' => Role::ADMIN->value]);
@@ -176,6 +220,7 @@ class Member extends Component
                 || Role::from($this->getMemberRole())->gt(auth()->user()->role())) {
                 throw new \Exception('You are not authorized to perform this action.');
             }
+            $this->ensureNotLimited();
             $teamId = currentTeam()->id;
             DB::transaction(function () use ($teamId): void {
                 $this->member->teams()->updateExistingPivot($teamId, ['role' => Role::OWNER->value]);
@@ -256,7 +301,28 @@ class Member extends Component
                 && auth()->user()?->can('updateCreationLimits', $team)
                 && $this->getMemberRole() === Role::MEMBER->value,
             'grantableOdooAbilities' => OdooAbilities::GRANTABLE,
+            'environmentChoices' => $this->canLimitEnvironments() ? EnvironmentAccess::options((int) $team->id) : null,
         ]);
+    }
+
+    private function canLimitEnvironments(): bool
+    {
+        $team = currentTeam();
+
+        return $team !== null
+            && auth()->user()?->can('limitEnvironments', $team)
+            && $this->getMemberRole() === Role::MEMBER->value;
+    }
+
+    /**
+     * Un administrador maneja todo el equipo, así que primero hay que quitar el límite.
+     */
+    private function ensureNotLimited(): void
+    {
+        $pivot = $this->member->teams()->where('teams.id', currentTeam()->id)->first()?->pivot;
+        if (EnvironmentAccess::decode($pivot?->environment_ids) !== null) {
+            throw new \Exception(__('This person can only see some environments. Give them access to all of them before changing the role.'));
+        }
     }
 
     private function getMemberRole()

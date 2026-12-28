@@ -8,6 +8,7 @@ use App\Jobs\VolumeCloneJob;
 use App\Models\Application;
 use App\Models\ApplicationDeploymentQueue;
 use App\Models\EnvironmentVariable;
+use App\Models\Scopes\VisibleEnvironmentScope;
 use App\Models\Server;
 use App\Models\StandaloneDocker;
 use Spatie\Url\Url;
@@ -33,7 +34,7 @@ function queue_application_deployment(Application $application, string $deployme
     // Check if the deployment queue is full for this server
     $serverForQueueCheck = $server ?? Server::find($server_id);
     $queue_limit = $serverForQueueCheck->settings->deployment_queue_limit ?? 25;
-    $queued_count = ApplicationDeploymentQueue::where('server_id', $server_id)
+    $queued_count = ApplicationDeploymentQueue::withoutGlobalScope(VisibleEnvironmentScope::class)->where('server_id', $server_id)
         ->where('status', ApplicationDeploymentStatus::QUEUED->value)
         ->count();
 
@@ -160,7 +161,7 @@ function next_queuable(string $server_id, string $application_id, string $commit
     // Check server's concurrent build limit
     $server = Server::find($server_id);
     $concurrent_builds = $server->settings->concurrent_builds;
-    $active_deployments = ApplicationDeploymentQueue::where('server_id', $server_id)
+    $active_deployments = ApplicationDeploymentQueue::withoutGlobalScope(VisibleEnvironmentScope::class)->where('server_id', $server_id)
         ->where('status', ApplicationDeploymentStatus::IN_PROGRESS->value)
         ->count();
 

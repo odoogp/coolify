@@ -6,6 +6,7 @@ use App\Actions\CoolifyTask\RunRemoteProcess;
 use App\Actions\Docker\GetContainersStatus;
 use App\Models\Server;
 use App\Models\Service;
+use App\Support\EnvironmentAccess;
 use App\Support\ServiceOpenGate;
 use App\Support\ServiceStartupStages;
 use Illuminate\Support\Facades\Auth;
@@ -125,7 +126,7 @@ class ServiceStartupMonitor extends Component
         }
 
         $activity = Activity::find($this->activityId);
-        if (! $activity) {
+        if (! $activity || (EnvironmentAccess::currentUserIsRestricted() && (int) $activity->causer_id !== (int) auth()->id())) {
             $this->activity = null;
 
             return;
