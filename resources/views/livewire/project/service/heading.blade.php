@@ -162,17 +162,25 @@
                         class="listbox-panel top-full! left-0! right-0! mt-1! w-full! min-w-0!" role="menu">
                         @if ($serviceStatus->contains('running') || $serviceStatus->contains('degraded'))
                             @can('deploy', $service)
+                                @if ($odooHeading)
+                                    <button type="button" class="listbox-option justify-start! gap-2.5!"
+                                        @click="open = false; document.getElementById('service-quick-restart-trigger')?.click()"
+                                        role="menuitem">
+                                        <x-reicon name="restart" class="size-3.5 opacity-70" />
+                                        {{ __('Quick restart') }}
+                                    </button>
+                                @endif
                                 <button type="button" class="listbox-option justify-start! gap-2.5!"
                                     @click="open = false; document.getElementById('service-restart-trigger')?.click()"
                                     role="menuitem">
                                     <x-reicon name="restart" class="size-3.5 opacity-70" />
-                                    {{ __('Restart current version') }}
+                                    {{ $odooHeading ? __('Apply changes and restart') : __('Restart current version') }}
                                 </button>
                             @else
                                 <button type="button" class="listbox-option justify-start! gap-2.5!" disabled
                                     role="menuitem">
                                     <x-reicon name="restart" class="size-3.5 opacity-70" />
-                                    {{ __('Restart current version') }}
+                                    {{ $odooHeading ? __('Apply changes and restart') : __('Restart current version') }}
                                 </button>
                             @endcan
                             @if ($serviceStatus->contains('running'))
@@ -181,7 +189,7 @@
                                     @click="$wire.dispatch('pullAndRestartEvent'); open = false"
                                     role="menuitem">
                                     <x-reicon name="refresh" class="size-3.5 opacity-70" />
-                                    {{ __('Pull latest and restart') }}
+                                    {{ $odooHeading ? __('Download new version and restart') : __('Pull latest and restart') }}
                                 </button>
                             @else
                                 <button type="button" class="listbox-option justify-start! gap-2.5!"
@@ -301,18 +309,26 @@
                                 <div x-cloak x-show="open" x-transition.origin.top.right
                                     class="listbox-panel top-full! right-0! left-auto! mt-1! w-64! min-w-0!" role="menu">
                                     @if ($serviceStatus->contains('running') || $serviceStatus->contains('degraded'))
+                                        @if ($odooHeading)
+                                            <button type="button" class="listbox-option justify-start! gap-2.5!"
+                                                @disabled(!auth()->user()->can('deploy', $service))
+                                                @click="open = false; document.getElementById('service-quick-restart-trigger')?.click()">
+                                                <x-reicon name="restart" class="size-3.5 opacity-70" />
+                                                {{ __('Quick restart') }}
+                                            </button>
+                                        @endif
                                         <button type="button" class="listbox-option justify-start! gap-2.5!"
                                             @disabled(!auth()->user()->can('deploy', $service))
                                             @click="open = false; document.getElementById('service-restart-trigger')?.click()">
                                             <x-reicon name="restart" class="size-3.5 opacity-70" />
-                                            {{ __('Restart') }}
+                                            {{ $odooHeading ? __('Apply changes and restart') : __('Restart') }}
                                         </button>
                                         @if ($serviceStatus->contains('running'))
                                             <button type="button" class="listbox-option justify-start! gap-2.5!"
                                                 @disabled(!auth()->user()->can('deploy', $service))
                                                 @click="$wire.dispatch('pullAndRestartEvent'); open = false">
                                                 <x-reicon name="refresh" class="size-3.5 opacity-70" />
-                                                {{ __('Restart (pull latest)') }}
+                                                {{ $odooHeading ? __('Download new version and restart') : __('Restart (pull latest)') }}
                                             </button>
                                         @endif
                                         <button type="button" class="listbox-option justify-start! gap-2.5!"
@@ -372,12 +388,21 @@
     @if ($service->isDeployable)
         <div class="hidden" aria-hidden="true">
             <x-modal-confirmation title="{{ __('Confirm Service Restart?') }}" :buttonTitle="__('Restart')"
-                submitAction="restartEvent" :dispatchAction="true" :actions="[__('This service will be restarted.')]"
+                submitAction="restartEvent" :dispatchAction="true" :actions="[$odooHeading ? __('Odoo and its database stop for a few minutes while the changes are applied. Your data is kept.') : __('This service will be restarted.')]"
                 :confirmWithText="false" :confirmWithPassword="false" step2ButtonText="Confirm">
                 <x-slot:trigger>
                     <button id="service-restart-trigger" type="button">{{ __('Restart') }}</button>
                 </x-slot:trigger>
             </x-modal-confirmation>
+            @if ($odooHeading)
+                <x-modal-confirmation title="{{ __('Restart Odoo?') }}" :buttonTitle="__('Quick restart')"
+                    submitAction="quickRestart" :actions="[__('Only Odoo restarts. The people using it wait a moment.')]"
+                    :confirmWithText="false" :confirmWithPassword="false" step2ButtonText="{{ __('Restart') }}">
+                    <x-slot:trigger>
+                        <button id="service-quick-restart-trigger" type="button">{{ __('Quick restart') }}</button>
+                    </x-slot:trigger>
+                </x-modal-confirmation>
+            @endif
             <x-modal-confirmation title="{{ __('Confirm Service Stopping?') }}" :buttonTitle="__('Stop')"
                 submitAction="stop" :checkboxes="$checkboxes" :actions="[__('service.stop'), __('resource.non_persistent')]"
                 :confirmWithText="false" :confirmWithPassword="false" step1ButtonText="Continue"

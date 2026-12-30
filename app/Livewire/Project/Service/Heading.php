@@ -3,12 +3,15 @@
 namespace App\Livewire\Project\Service;
 
 use App\Actions\Docker\GetContainersStatus;
+use App\Actions\Service\RestartServiceApplication;
 use App\Actions\Service\StartService;
 use App\Actions\Service\StopService;
 use App\Enums\ProcessStatus;
 use App\Jobs\WatchOdooServiceStartJob;
 use App\Models\Service;
+use App\Models\ServiceApplication;
 use App\Support\GpshNotices;
+use App\Support\OdooGit;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Component;
@@ -120,7 +123,8 @@ class Heading extends Component
     {
         try {
             $this->authorizeService('deploy');
-            $activity = StartService::run($this->service, pullLatestImages: true);
+            // Docker only downloads what is missing. A new version is asked for with "pull latest".
+            $activity = StartService::run($this->service);
             $this->js("window.dispatchEvent(new CustomEvent('startservice'))");
             $this->dispatch('activityMonitor', $activity->id);
         } catch (\Throwable $e) {
@@ -156,6 +160,38 @@ class Heading extends Component
             StopService::dispatch($this->service, false, $this->docker_cleanup);
         } catch (\Throwable $e) {
             return handleError($e, $this);
+        }
+    }
+
+    /**
+     * Restarts only the Odoo program. The database, the domain and the rest of the configuration are not touched.
+     */
+    public function quickRestart(): void
+    {
+        try {
+            $this->authorizeService('deploy');
+            $this->checkDeployments();
+            if ($this->isDeploymentProgress) {
+                $this->dispatch('error', __('There is a deployment in progress.'));
+
+                return;
+            }
+            $odoo = $this->service->applications()->get()
+                ->first(fn (ServiceApplication $application): bool => OdooGit::isOdooApplication($application));
+            if (! $odoo instanceof ServiceApplication) {
+                $this->dispatch('error', __('This service is not an Odoo stack.'));
+
+                return;
+            }
+            RestartServiceApplication::run($odoo);
+            if ($this->service->isConfigurationChanged()) {
+                $this->dispatch('info', __('Odoo is restarting, but there are changes that are not applied yet. Use "Apply changes and restart" for them.'));
+
+                return;
+            }
+            $this->dispatch('success', __('Odoo is restarting. It opens again in a moment.'));
+        } catch (\Throwable $e) {
+            handleError($e, $this);
         }
     }
 

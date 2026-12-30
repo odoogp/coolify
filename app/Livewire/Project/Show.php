@@ -491,6 +491,9 @@ class Show extends Component
                         $createBranch = false;
                         $this->cloneAddons = 'copy';
                     } else {
+                        if (in_array($branch, $this->cloneBranches, true)) {
+                            throw new InvalidArgumentException('That branch already exists on GitHub. Create a new name, or choose Use an existing branch.');
+                        }
                         $this->cloneBranchMode = 'create';
                         $createBranch = true;
                     }
@@ -537,6 +540,7 @@ class Show extends Component
     private function markCloneStarted(): void
     {
         $this->cloneError = null;
+        unset($this->activityErrors['pending-clone']);
         $this->cloneStep = 1;
         $this->cloneRunning = true;
         $this->showCloneWizard = false;
@@ -637,7 +641,8 @@ class Show extends Component
         $clone = Cache::get($this->cloneCacheKey());
         if (is_array($clone)) {
             if (filled($clone['error'] ?? null)) {
-                $uuid = is_string($clone['environment'] ?? null) ? $clone['environment'] : 'pending-clone';
+                // A copy that fails before it starts removes its own environment, so there is no row left to show the error on.
+                $uuid = $this->project->environments->contains('uuid', $clone['environment'] ?? null) ? $clone['environment'] : 'pending-clone';
                 $this->activityErrors[$uuid] = (string) $clone['error'];
                 $this->cloneError = (string) $clone['error'];
                 Cache::forget($this->cloneCacheKey());
@@ -820,7 +825,7 @@ class Show extends Component
         $clone = Cache::get($this->cloneCacheKey());
         $uuid = is_array($clone) && is_string($clone['environment'] ?? null) ? $clone['environment'] : null;
         $known = $uuid !== null && collect($rows)->contains(fn (array $row): bool => $row['uuid'] === $uuid);
-        $pendingError = $this->activityErrors[$uuid ?? 'pending-clone'] ?? $this->activityErrors['pending-clone'] ?? null;
+        $pendingError = $this->activityErrors['pending-clone'] ?? null;
         $running = is_array($clone) && ($clone['done'] ?? false) !== true && ! filled($clone['error'] ?? null);
         if ($known || (! $running && ! is_string($pendingError))) {
             return $rows;

@@ -42,7 +42,7 @@ class Dashboard extends Component
             if ($kind === 'service') {
                 $service = Service::ownedByCurrentTeam()->where('uuid', $uuid)->firstOrFail();
                 $this->authorize('deploy', $service);
-                StartService::run($service, pullLatestImages: true);
+                StartService::run($service);
                 $this->dispatch('success', __(':name is starting.', ['name' => ResourceOverview::readableName((string) $service->name, (string) $service->uuid)]));
             } elseif ($kind === 'application') {
                 $application = Application::ownedByCurrentTeam()->where('uuid', $uuid)->firstOrFail();

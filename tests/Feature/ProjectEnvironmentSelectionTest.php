@@ -137,3 +137,16 @@ it('says so when the space cannot be measured', function () {
         ->call('loadCloneEstimate')
         ->assertSee('We could not calculate the space it needs.');
 });
+
+it('keeps showing why a copy failed after its environment was removed', function () {
+    serviceToClone($this->production, $this->server);
+    $key = 'odoo-clone-'.$this->project->id.'-'.$this->user->id;
+    $component = Livewire::test(Show::class, ['project_uuid' => $this->project->uuid]);
+
+    Cache::put($key, ['step' => 3, 'done' => false, 'error' => 'That branch already exists on GitHub.', 'environment' => 'removed-environment'], 60);
+    $component->call('refreshCloneProgress')->call('refreshCloneProgress');
+
+    $failed = collect($component->get('environmentPayload'))->firstWhere('uuid', 'pending-clone');
+    expect($failed['activity']['error'])->toBe('That branch already exists on GitHub.')
+        ->and($failed['activity']['running'])->toBeFalse();
+});

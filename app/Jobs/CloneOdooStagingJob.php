@@ -168,6 +168,7 @@ class CloneOdooStagingJob implements ShouldQueue
                     'parameters' => ['project_uuid' => $project->uuid],
                 ]);
         } catch (Throwable $exception) {
+            report($exception);
             if ($target instanceof Environment && ! $started) {
                 try {
                     $target->services()->each(function (Service $service): void {
