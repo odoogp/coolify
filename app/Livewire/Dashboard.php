@@ -8,7 +8,9 @@ use App\Models\PrivateKey;
 use App\Models\Project;
 use App\Models\Server;
 use App\Models\Service;
+use App\Models\Team;
 use App\Support\EnvironmentAccess;
+use App\Support\LastBackup;
 use App\Support\ResourceOverview;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Support\Collection;
@@ -69,13 +71,30 @@ class Dashboard extends Component
     {
         $rows = $this->projects->flatMap(fn (Project $project) => ResourceOverview::rows($project));
 
+        $isRestricted = EnvironmentAccess::currentUserIsRestricted();
+        $team = currentTeam();
+
         return view('livewire.dashboard', [
-            'showServers' => ! EnvironmentAccess::currentUserIsRestricted(),
+            'showServers' => ! $isRestricted,
+            'planTeam' => ! $isRestricted && $this->canSeePlan($team) ? $team : null,
+            // Backups name things from every environment, so a limited member does not see them.
+            'showBackup' => ! $isRestricted,
+            'lastBackup' => ! $isRestricted && $team instanceof Team ? LastBackup::for($team) : null,
             'resourceRows' => $rows,
             'resourceRowsByProject' => $this->projects->mapWithKeys(fn (Project $project) => [
                 $project->id => ResourceOverview::rows($project),
             ]),
         ]);
+    }
+
+    /**
+     * Same people who can open Billing.
+     */
+    private function canSeePlan(?Team $team): bool
+    {
+        return $team instanceof Team
+            && $team->isGetOdooPlanTeam()
+            && (auth()->user()?->isAdmin() || auth()->user()?->canAddServers());
     }
 
     private function loadProjects(): void

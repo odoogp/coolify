@@ -5658,5 +5658,14 @@
     "Not now": "Ahora no",
     "Pay only one month": "Pagar solo un mes",
     "Add my card": "Poner mi tarjeta",
-    "Make it monthly": "Activar pago mensual"
+    "Make it monthly": "Activar pago mensual",
+    "Apps running": "Apps en marcha",
+    "It expired on :date": "Venció el :date",
+    "Next payment: :date": "Próximo pago: :date",
+    "Last backup": "Último respaldo",
+    "None yet": "Aún no hay",
+    "It failed": "Falló",
+    "You turn them on inside each app.": "Se activan dentro de cada app.",
+    "It was saved correctly.": "Se guardó bien.",
+    "And :count more, inside your projects.": "Y :count más, dentro de tus proyectos."
 }
