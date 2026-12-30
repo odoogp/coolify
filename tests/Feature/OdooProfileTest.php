@@ -367,7 +367,7 @@ it('keeps an odoo environment on the project and lets a member open odoo', funct
         ], false));
 
     expect(file_get_contents(app_path('Livewire/Project/Resource/Index.php')))
-        ->toContain("redirect()->route(\$route,")
+        ->toContain('redirect()->route($route,')
         ->toContain('project.service.deployments')
         ->toContain('primaryServiceForEnvironment')
         ->toContain("request()->boolean('catalog')");
@@ -479,8 +479,12 @@ it('does not create a staging environment when the branch is already used', func
         ->set('cloneBranchMode', 'create')
         ->set('cloneBranches', ['develop'])
         ->set('stagingBranch', 'main')
+        ->set('showCloneWizard', true)
         ->call('cloneToStaging')
-        ->assertDispatched('error');
+        ->assertDispatched('error')
+        ->assertSet('showCloneWizard', true)
+        ->call('refreshCloneProgress')
+        ->assertSet('cloneRunning', false);
 
     expect($this->project->environments()->pluck('name')->all())->toBe(['production']);
 });

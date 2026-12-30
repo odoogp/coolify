@@ -476,17 +476,6 @@ class Show extends Component
                 throw new RuntimeException('Clone starts from an environment that already has at least one service.');
             }
 
-            $this->cloneError = null;
-            $this->cloneStep = 1;
-            $this->cloneRunning = true;
-            $this->showCloneWizard = false;
-            Cache::put($this->cloneCacheKey(), [
-                'step' => 1,
-                'done' => false,
-                'error' => null,
-                'url' => null,
-            ], now()->addMinutes(30));
-
             if ($isOdoo) {
                 $createBranch = true;
                 if (filled(OdooGit::environmentGitRepository($selected)) && OdooGit::environmentGithubApp($selected) instanceof GithubApp) {
@@ -509,6 +498,7 @@ class Show extends Component
                     $branch = OdooStaging::nextName($this->project);
                 }
 
+                $this->markCloneStarted();
                 CloneOdooStagingJob::dispatch(
                     $this->project->id,
                     $selected->uuid,
@@ -520,6 +510,7 @@ class Show extends Component
                     $this->cloneEnvironmentRole,
                 );
             } else {
+                $this->markCloneStarted();
                 CloneEnvironmentStagingJob::dispatch(
                     $this->project->id,
                     $selected->uuid,
@@ -540,6 +531,21 @@ class Show extends Component
 
             return handleError($e, $this);
         }
+    }
+
+    /** Only once the choices are valid: a rejected copy keeps the window open and leaves nothing "in progress". */
+    private function markCloneStarted(): void
+    {
+        $this->cloneError = null;
+        $this->cloneStep = 1;
+        $this->cloneRunning = true;
+        $this->showCloneWizard = false;
+        Cache::put($this->cloneCacheKey(), [
+            'step' => 1,
+            'done' => false,
+            'error' => null,
+            'url' => null,
+        ], now()->addMinutes(30));
     }
 
     public function dismissCloneError(): void

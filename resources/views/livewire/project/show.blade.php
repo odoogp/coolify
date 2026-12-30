@@ -297,9 +297,12 @@
                     </div>
                 </div>
                 @if ($showCloneWizard)
-                    <div wire:click="closeCloneWizard"
+                    {{-- Closes only when the press starts on the backdrop: picking a branch hides the list, and the release lands here. --}}
+                    <div x-data="{ pressedBackdrop: false }"
+                        x-on:mousedown.capture="pressedBackdrop = $event.target === $el"
+                        x-on:click.self="if (pressedBackdrop) $wire.closeCloneWizard()"
                         class="fixed inset-0 z-99 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[2px]">
-                    <div wire:click.stop
+                    <div
                         class="w-full max-w-lg space-y-3 rounded-xl border border-neutral-200 bg-white p-6 dark:border-white/[0.08] dark:bg-white/[0.025]">
                         <h2 class="text-base font-semibold">{{ __('Clone') }}</h2>
                         <p class="text-[13px] font-medium">
@@ -349,7 +352,7 @@
                                 </div>
                                 @if ($cloneBranchMode === 'existing')
                                     <div class="max-w-sm">
-                                        <x-forms.searchable-listbox id="stagingBranch" label="{{ __('Branch') }}"
+                                        <x-forms.searchable-listbox id="stagingBranch" portal label="{{ __('Branch') }}"
                                             searchPlaceholder="{{ __('Search branches') }}"
                                             emptyText="{{ __('No matching branch') }}"
                                             :options="collect($cloneBranches)->map(fn (string $branch): array => ['value' => $branch, 'label' => $branch])->all()" />

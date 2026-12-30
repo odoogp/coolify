@@ -79,6 +79,16 @@ it('closes the duplicate window when the selection changes', function () {
         ->assertSet('showCloneWizard', false);
 });
 
+it('closes the duplicate window only when the press starts on the backdrop', function () {
+    serviceToClone($this->production, $this->server);
+
+    Livewire::test(Show::class, ['project_uuid' => $this->project->uuid])
+        ->set('selectedEnvironmentUuid', $this->production->uuid)
+        ->call('openCloneWizard')
+        ->assertSeeHtml('x-on:click.self="if (pressedBackdrop) $wire.closeCloneWizard()"')
+        ->assertDontSeeHtml('<div wire:click="closeCloneWizard"');
+});
+
 it('offers to duplicate when staging is chosen and there is something to copy', function () {
     $question = 'Are you looking to duplicate an environment?';
 
