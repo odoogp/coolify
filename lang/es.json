@@ -5580,5 +5580,14 @@
     "Test and turn on": "Probar y activar",
     "Turn off": "Apagar",
     "Complete the check. When you pass it, the protection turns on.": "Completa la verificación. Cuando la pases, la protección se activa.",
-    "Change the keys": "Cambiar las claves"
+    "Change the keys": "Cambiar las claves",
+    ":free free of :total": "Quedan :free de :total",
+    ":percent% free": ":percent% libre",
+    ":count core|:count cores": ":count núcleo|:count núcleos",
+    "RAM memory": "Memoria RAM",
+    "Running low": "Queda poco",
+    "Reading": "Leyendo",
+    "Not available": "No disponible",
+    "Server capacity": "Capacidad del servidor",
+    "We could not read this server right now. We will try again in a minute.": "No pudimos leer este servidor. Lo intentaremos de nuevo en un minuto."
 }

@@ -124,6 +124,12 @@
                             </div>
                         </div>
 
+                        @if ($server->isFunctional())
+                            <div class="mt-4 border-t border-neutral-200 pt-4 dark:border-white/[0.08]">
+                                <livewire:server.capacity :server="$server" :key="'server-capacity-'.$server->uuid" />
+                            </div>
+                        @endif
+
                         @if ($server->server_metadata)
                             @include('livewire.server.partials.server-details', ['server' => $server])
                         @else

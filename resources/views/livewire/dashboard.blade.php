@@ -113,6 +113,31 @@
             </section>
         @endif
 
+        @php
+            $capacityServers = $showServers
+                ? $servers->filter(fn ($server) => $server->isFunctional() && ! $server->isTransferredAway())->sortBy('name', SORT_NATURAL)
+                : collect();
+        @endphp
+        @if ($capacityServers->isNotEmpty())
+            <section class="mb-0! min-w-0" data-capacity-widget>
+                <h2 class="mb-3 text-[15px]! font-semibold! text-black dark:text-fg">{{ __('Server capacity') }}</h2>
+                <div class="divide-y divide-neutral-200 overflow-hidden rounded-xl border border-neutral-200 bg-white dark:divide-white/[0.08] dark:border-white/[0.08] dark:bg-white/[0.025]">
+                    @foreach ($capacityServers->take($dashboardItemLimit) as $server)
+                        <div class="grid min-w-0 gap-4 p-4 lg:grid-cols-[200px_minmax(0,1fr)] lg:items-center lg:gap-6" wire:key="capacity-{{ $server->uuid }}">
+                            <a href="{{ route('server.show', ['server_uuid' => $server->uuid]) }}" {{ wireNavigate() }}
+                                class="flex min-w-0 items-center gap-3 hover:no-underline">
+                                <span class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-neutral-100 text-neutral-500 dark:bg-white/[0.05] dark:text-fg-dim">
+                                    <x-reicon name="servers" class="size-4" />
+                                </span>
+                                <span class="truncate text-[13px] font-medium text-black dark:text-fg" title="{{ $server->name }}">{{ $server->name }}</span>
+                            </a>
+                            <livewire:server.capacity :server="$server" :key="'dashboard-capacity-'.$server->uuid" />
+                        </div>
+                    @endforeach
+                </div>
+            </section>
+        @endif
+
         @if ($attentionRows->isNotEmpty())
             <section class="mb-0! min-w-0 scroll-mt-24" id="needs-attention" data-needs-attention>
                 <h2 class="mb-3 text-[15px]! font-semibold! text-black dark:text-fg">{{ $needsLookCount > 0 ? __('Needs attention') : __('Starting') }}</h2>

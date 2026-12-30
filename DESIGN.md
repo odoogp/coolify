@@ -209,6 +209,11 @@ resource type. Place active deployments above the resource grids as a compact,
 live-updating table rather than a metric card. Communicate server health with
 the shared status badge.
 
+Server capacity (storage, CPU, RAM) uses `<livewire:server.capacity>` in the
+server overview and in the Home widget: three thin meters with the percentage
+used and, below, what is left. Bars use the accent; from 80% they turn amber
+and say "Running low", so color is never the only signal.
+
 ### Motion
 
 Shared UI motion tokens live on `:root` in `resources/css/app.css`. They are

@@ -13,8 +13,27 @@ ARG NGINX_VERSION=1.31.2-r1
 
 # =================================================================
 # Get MinIO client
+# minio/mc is no longer on Docker Hub; same GitHub release as the production image.
 # =================================================================
-FROM minio/mc:${MINIO_VERSION} AS minio-client
+FROM alpine:3 AS minio-client
+
+ARG MINIO_VERSION
+# Empty default: BuildKit/buildx fills TARGETARCH; legacy docker build leaves it empty.
+ARG TARGETARCH=
+
+RUN set -eux; \
+    apk add --no-cache ca-certificates curl; \
+    arch="${TARGETARCH}"; \
+    if [ -z "${arch}" ]; then \
+        case "$(uname -m)" in \
+            x86_64|amd64) arch=amd64 ;; \
+            aarch64|arm64) arch=arm64 ;; \
+            *) echo "Unsupported architecture: $(uname -m)" >&2; exit 1 ;; \
+        esac; \
+    fi; \
+    curl -fsSL "https://github.com/minio/mc/releases/download/${MINIO_VERSION}/mc.linux-${arch}.${MINIO_VERSION}" -o /usr/bin/mc; \
+    chmod +x /usr/bin/mc; \
+    mc --version
 
 # =================================================================
 # Final Stage: Production image
