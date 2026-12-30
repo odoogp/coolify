@@ -46,6 +46,7 @@ class MigrateOdooShJob implements ShouldQueue
         $migration = OdooMigration::query()->with('project.environments.services', 'project.team.getodooPlan', 'project.odooProfile')->findOrFail($this->migrationId);
         $migration->update(['status' => 'running', 'error' => null]);
         $step = 'prepare';
+        $stopped = false;
 
         try {
             if (! $migration->hasFiles()) {
@@ -84,7 +85,7 @@ class MigrateOdooShJob implements ShouldQueue
 
             $remoteDir = '/tmp/gpsh-migrate-'.$migration->uuid;
 
-            OdooGit::whileServerIsFree($server, function () use ($server, $service, $databasePath, $filestorePath, $addonsPath, $remoteDir, $migration, $isZip, $hadOdoo, &$step): void {
+            OdooGit::whileServerIsFree($server, function () use ($server, $service, $databasePath, $filestorePath, $addonsPath, $remoteDir, $migration, $isZip, $hadOdoo, &$step, &$stopped): void {
                 $needsVector = $isZip && $this->backupNeedsVector($migration, $databasePath);
                 if ($needsVector) {
                     $this->ensurePgvector($service, $migration);
@@ -119,6 +120,7 @@ class MigrateOdooShJob implements ShouldQueue
                 }
                 $migration->markStep('upload', 'success', __('Backup copied (:size).', ['size' => OdooZipBackup::humanSize((int) filesize($databasePath))]));
 
+                $stopped = OdooGit::stopStagingBeforeRestore($service);
                 if ($isZip) {
                     $commands = OdooZipBackup::restoreCommands($service, $remoteDir.'/'.$migration->uuid.'.zip');
                     $cleanup = array_pop($commands);
@@ -208,6 +210,9 @@ class MigrateOdooShJob implements ShouldQueue
                 'addons_zip' => $migration->hasAddonsZip(),
             ]);
         } catch (Throwable $exception) {
+            if ($stopped) {
+                OdooGit::startIfPossible($service);
+            }
             $migration->markStep($step, 'error', $exception->getMessage());
             $migration->update([
                 'status' => 'failed',

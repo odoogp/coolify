@@ -60,20 +60,33 @@ class ServiceOpenGate
     }
 
     /**
+     * Whether visitors have to wait: the data is still being copied, or the certificate is not there yet.
+     */
+    public static function mustWait(Service $service, string $url): bool
+    {
+        return OdooGit::isCopyingData($service) || self::isWaiting($url);
+    }
+
+    /**
      * The branded waiting page. It asks GetCloud every few seconds and reloads when the site is ready.
      */
     public static function waitingPage(Service $service, string $url): string
     {
+        $copying = OdooGit::isCopyingData($service);
         // Without the DNS record the certificate never arrives, so waiting alone does not help.
-        $lost = PlatformDomain::reaches($service->server, (string) parse_url($url, PHP_URL_HOST)) === false;
+        $lost = ! $copying && PlatformDomain::reaches($service->server, (string) parse_url($url, PHP_URL_HOST)) === false;
 
         return OdooJupyter::waitingPageMarkup(
-            message: (string) ($lost
-                ? __('The address of your site does not point to its server yet.')
-                : __('We are preparing the secure address of your site.')),
-            sub: (string) ($lost
-                ? __('Add the DNS record shown in Domains. This page opens your site on its own when it is ready.')
-                : __('It usually takes less than a minute. This page opens it on its own.')),
+            message: (string) match (true) {
+                $copying => __('We are copying the database and files.'),
+                $lost => __('The address of your site does not point to its server yet.'),
+                default => __('We are preparing the secure address of your site.'),
+            },
+            sub: (string) match (true) {
+                $copying => __('A large database can take several minutes. This page opens Odoo on its own when the copy ends.'),
+                $lost => __('Add the DNS record shown in Domains. This page opens your site on its own when it is ready.'),
+                default => __('It usually takes less than a minute. This page opens it on its own.'),
+            },
             readySub: (string) __('Opening your site…'),
             pollUrl: route('project.service.open.status', array_filter([
                 'project_uuid' => $service->environment->project->uuid,
@@ -81,7 +94,7 @@ class ServiceOpenGate
                 'service_uuid' => $service->uuid,
                 'to' => $url === OdooGit::publicHttpsUrl($service) ? null : $url,
             ])),
-            skipUrl: $lost ? null : $url,
+            skipUrl: $lost || $copying ? null : $url,
         );
     }
 }

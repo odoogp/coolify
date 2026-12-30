@@ -23,7 +23,7 @@ class OdooEnterController extends Controller
         $this->authorize('view', $service);
 
         $public = OdooGit::publicHttpsUrl($service);
-        if ($public !== '' && ServiceOpenGate::isWaiting($public)) {
+        if ($public !== '' && ServiceOpenGate::mustWait($service, $public)) {
             return response(ServiceOpenGate::waitingPage($service, $public))->header('Cache-Control', 'no-store');
         }
 

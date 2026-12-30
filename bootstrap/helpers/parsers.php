@@ -2931,6 +2931,7 @@ function serviceParser(Service $resource): Collection
         GpshOwnerModule::names(),
         OdooGit::workerCount($resource),
         PlatformDomain::reaches($server, (string) parse_url(OdooGit::publicHttpsUrl($resource), PHP_URL_HOST)) !== false,
+        (bool) $resource->environment?->isStaging(),
     )));
     $topLevel->put('services', $parsedServices);
 

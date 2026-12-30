@@ -909,7 +909,7 @@ class OdooGit
      */
     public static function canOpen(Service $service): bool
     {
-        if (self::enterUrl($service) === '') {
+        if (self::enterUrl($service) === '' || self::isCopyingData($service)) {
             return false;
         }
 
@@ -1058,6 +1058,40 @@ class OdooGit
         return (string) $service->environment_variables()->where('key', $key)->first()?->value;
     }
 
+    /**
+     * Odoo already runs while its data is still being copied. Until the copy ends it is an empty instance, so nobody is sent there.
+     */
+    public static function isCopyingData(Service $service): bool
+    {
+        return Cache::has('odoo-copying-data:'.$service->id);
+    }
+
+    public static function markCopyingData(Service $service, bool $copying): void
+    {
+        $key = 'odoo-copying-data:'.$service->id;
+        // Longer than the copy job may run, so a killed job does not close the environment forever.
+        $copying ? Cache::put($key, true, 4500) : Cache::forget($key);
+    }
+
+    /**
+     * Data restored over a running staging is live until the next start neutralizes it, so its Odoo waits stopped.
+     */
+    public static function stopStagingBeforeRestore(Service $service): bool
+    {
+        $server = $service->destination?->server;
+        if ($server === null || ! $service->environment?->isStaging()) {
+            return false;
+        }
+        instant_remote_process([
+            'docker ps -q --filter name='.escapeshellarg('^/?odoo-'.$service->uuid.'$').' | xargs -r docker stop',
+        ], $server);
+
+        return true;
+    }
+
+    /**
+     * Copies the database and files of any Odoo environment into a staging. Its next start neutralizes them before it opens.
+     */
     public static function copyProductionData(Service $source, Service $target): void
     {
         if (app()->runningUnitTests()) {
@@ -1065,7 +1099,7 @@ class OdooGit
         }
         $server = $target->server;
         if ($server === null || ! $server->isFunctional()) {
-            return;
+            throw new RuntimeException('The staging database cannot be copied.');
         }
 
         instant_remote_process([self::copyProductionDataCommand($source, $target)], $server);
@@ -1182,9 +1216,6 @@ class OdooGit
     {
         $source->loadMissing('environment');
         $target->loadMissing('environment');
-        if (! $source->environment?->isProduction()) {
-            throw new RuntimeException('The database copy starts from production.');
-        }
         if (! $target->environment?->isStaging()) {
             throw new RuntimeException('Only a staging database is neutralized.');
         }
@@ -1240,7 +1271,7 @@ class OdooGit
             $urlSql = 'docker exec -e PGPASSWORD="$(printf \'%s\' \''.base64_encode($targetPassword).'\' | base64 -d)" "$dst_pg" psql -U '.$targetUser.' -d '.$targetDatabase.' -v ON_ERROR_STOP=1 -c '.escapeshellarg($sql);
         }
 
-        // ponytail: one-shot containers are capped so the kernel kills the copy, not a neighbor. Raise 2g if a large database fails to neutralize. A dump bigger than the free disk can still fill it.
+        // ponytail: one-shot containers are capped so the kernel kills the copy, not a neighbor. A dump bigger than the free disk can still fill it.
         $script = <<<'BASH'
 set -eu
 dump=__DUMP__
@@ -1307,8 +1338,6 @@ case "$uid" in ''|*[!0-9]*) echo "The Odoo data directory could not be made writ
 case "$gid" in ''|*[!0-9]*) echo "The Odoo data directory could not be made writable." >&2; exit 1 ;; esac
 docker run --rm --memory=512m --cpus=1 -v "$src_vol":/source:ro -v "$dst_vol":/target alpine sh -c "find /target -mindepth 1 -maxdepth 1 -exec rm -rf {} +; cp -a /source/. /target/; if [ -d /target/filestore/__SRC_DB__ ]; then rm -rf /target/filestore/__DST_DB__; mv /target/filestore/__SRC_DB__ /target/filestore/__DST_DB__; fi; mkdir -p /target/sessions; chown -R ${uid}:${gid} /target; chmod -R u+rwX /target"
 __URL_SQL__
-image=$(docker inspect --format '{{.Image}}' "$src_odoo")
-docker run --pull never --rm --memory=2g --cpus=1 --network "container:$dst_pg" --entrypoint odoo "$image" neutralize -d __DST_DB__ --db_host=127.0.0.1 --db_port=5432 --db_user=__DST_USER__ --db_password="$(printf '%s' '__DST_PW__' | base64 -d)" --stop-after-init
 docker start "$dst_odoo"
 BASH;
 

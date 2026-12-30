@@ -2735,15 +2735,10 @@ it('copies the production database and files into staging and neutralizes only t
         ->toContain('acme_staging_1')
         ->toContain('DROP TABLE IF EXISTS orm_signaling_registry, orm_signaling_assets')
         ->toContain('*stdlib*')
-        ->toContain('neutralize -d acme_staging_1')
         ->toContain('--memory=512m')
-        ->toContain('--memory=2g')
         ->toContain('Not enough free disk to clone without filling the server.')
         ->toContain('docker stop "$dst_odoo"')
         ->not->toContain('docker stop "$src_odoo"')
-        ->toContain('container:$dst_pg')
-        ->toContain('--db_host=127.0.0.1')
-        ->toContain('--pull never')
         ->toContain('https://staging.example.test')
         ->toContain(base64_encode($sourcePassword))
         ->not->toContain($sourcePassword)
@@ -2759,6 +2754,11 @@ it('copies the production database and files into staging and neutralizes only t
     $target->environment_variables()->where('key', 'ODOO_DATABASE')->first()->update(['value' => 'acme_production']);
     expect(fn () => OdooGit::copyProductionDataCommand($source->fresh(), $target->fresh()))
         ->toThrow(RuntimeException::class, 'The database copy refused to write production.');
+
+    $source->environment()->associate($this->project->environments()->create(['name' => 'staging-copy-source', 'role' => 'staging']));
+    $source->save();
+    $target->environment_variables()->where('key', 'ODOO_DATABASE')->first()->update(['value' => 'acme_staging_1']);
+    expect(OdooGit::copyProductionDataCommand($source->fresh(), $target->fresh()))->toContain('pg_dump');
 
     $target->environment()->associate($production);
     $target->save();

@@ -57,17 +57,23 @@ class RestoreOdooBackupJob implements ShouldQueue
             throw new RuntimeException(__('This Odoo service has no server.'));
         }
 
+        $stopped = false;
+
         try {
             // Keep the database being replaced, so this restore can be undone from Backups.
             OdooZipBackup::safetyBackup($service);
 
-            OdooGit::whileServerIsFree($server, function () use ($server, $service, $backup): void {
+            OdooGit::whileServerIsFree($server, function () use ($server, $service, $backup, &$stopped): void {
+                $stopped = OdooGit::stopStagingBeforeRestore($service);
                 instant_remote_process(OdooZipBackup::restoreCommands($service, (string) $backup->filename), $server);
                 OdooGit::startIfPossible($service);
             });
 
             OdooAuditLog::write(auth()->id(), $backup->environment->project_id, $plan['environment_id'], 'odoo.backup.restore', 'finished', $plan);
         } catch (Throwable $exception) {
+            if ($stopped) {
+                OdooGit::startIfPossible($service);
+            }
             OdooAuditLog::write(auth()->id(), $backup->environment->project_id, $plan['environment_id'], 'odoo.backup.restore', 'failed', [
                 ...$plan,
                 'error' => $exception->getMessage(),

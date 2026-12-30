@@ -61,6 +61,7 @@ class CloneOdooStagingJob implements ShouldQueue
 
         $target = null;
         $started = false;
+        $copied = null;
 
         try {
             $project = Project::query()->with('odooProfile.githubApp', 'environments.odooBranch')->find($this->projectId);
@@ -128,9 +129,11 @@ class CloneOdooStagingJob implements ShouldQueue
             $this->progress(4);
             $started = true;
             if ($copied instanceof Service && $copied->server?->isFunctional()) {
+                OdooGit::markCopyingData($copied, true);
                 OdooGit::whileServerIsFree($copied->server, function () use ($copied, $source): void {
                     OdooGit::useHttps($copied);
-                    $activity = StartService::run($copied, pullLatestImages: false);
+                    // The data goes in before the wait for HTTPS: a late certificate must not leave this copy empty.
+                    $activity = StartService::run($copied, pullLatestImages: false, waitUntilOpen: false);
                     $this->waitForServiceStart($activity, $copied);
                     $original = $source->services()->get()->first(
                         fn (Service $service): bool => $service->supportsOdooJupyter()
@@ -139,6 +142,7 @@ class CloneOdooStagingJob implements ShouldQueue
                         OdooGit::copyProductionData($original, $copied);
                     }
                 });
+                OdooGit::markCopyingData($copied, false);
                 try {
                     OdooGit::waitUntilOpen($copied->fresh() ?? $copied);
                 } catch (Throwable $openError) {
@@ -181,6 +185,9 @@ class CloneOdooStagingJob implements ShouldQueue
             $status = Cache::get($this->cacheKey);
             $this->progress(is_array($status) ? (int) ($status['step'] ?? 1) : 1, error: $exception->getMessage());
         } finally {
+            if ($copied instanceof Service) {
+                OdooGit::markCopyingData($copied, false);
+            }
             if (! $alreadyAuthenticated) {
                 Auth::logout();
             }

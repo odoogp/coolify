@@ -20,7 +20,7 @@ class StartService
         $job->onQueue(deployment_queue());
     }
 
-    public function handle(Service $service, bool $pullLatestImages = false, bool $stopBeforeStart = false)
+    public function handle(Service $service, bool $pullLatestImages = false, bool $stopBeforeStart = false, bool $waitUntilOpen = true)
     {
         OdooGit::ensureLaunchAllowed($service);
         OdooGit::cloneIntoService($service);
@@ -70,7 +70,7 @@ class StartService
             $commands[] = "echo 'Waiting until the service containers are running.'";
             $commands[] = OdooGit::containersReadyCommand($service);
         }
-        $httpsReady = $service->supportsOdooJupyter() ? OdooGit::openReadyCommand($service) : null;
+        $httpsReady = $waitUntilOpen && $service->supportsOdooJupyter() ? OdooGit::openReadyCommand($service) : null;
         if ($httpsReady !== null) {
             $commands[] = "echo 'Waiting until HTTPS is applied and Odoo answers.'";
             $commands[] = $httpsReady;

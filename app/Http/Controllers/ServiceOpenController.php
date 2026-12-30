@@ -18,7 +18,7 @@ class ServiceOpenController extends Controller
         $service = $this->service($project_uuid, $environment_uuid, $service_uuid);
         $url = $this->target($request, $service);
 
-        if (! ServiceOpenGate::isWaiting($url)) {
+        if (! ServiceOpenGate::mustWait($service, $url)) {
             return redirect()->away($url);
         }
 
@@ -30,9 +30,10 @@ class ServiceOpenController extends Controller
      */
     public function status(Request $request, string $project_uuid, string $environment_uuid, string $service_uuid): Response
     {
-        $url = $this->target($request, $this->service($project_uuid, $environment_uuid, $service_uuid));
+        $service = $this->service($project_uuid, $environment_uuid, $service_uuid);
+        $url = $this->target($request, $service);
 
-        return response(ServiceOpenGate::isWaiting($url) ? 'data-gpsh-waiting' : 'ready')
+        return response(ServiceOpenGate::mustWait($service, $url) ? 'data-gpsh-waiting' : 'ready')
             ->header('Content-Type', 'text/plain')
             ->header('Cache-Control', 'no-store');
     }

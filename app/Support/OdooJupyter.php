@@ -1227,7 +1227,7 @@ BASH], $local, false);
      * @param  list<string>  $modules
      * @param  list<string>|null  $tips
      */
-    public static function launchCommand(string $database, string $url = '', string $token = '', string $password = '', array $modules = [], int $workers = 0, ?array $tips = null): string
+    public static function launchCommand(string $database, string $url = '', string $token = '', string $password = '', array $modules = [], int $workers = 0, ?array $tips = null, bool $neutralize = false): string
     {
         $database = preg_replace('/[^a-z0-9_]/', '', $database) ?? '';
         $url = preg_match('#^https://[A-Za-z0-9.-]+$#', $url) === 1 ? $url : '';
@@ -1246,8 +1246,8 @@ BASH], $local, false);
         // The database, URL, token and password are literals so they match the GPSH link even when the container env is empty.
 
         return str_replace('$', '$$', str_replace(
-            ['__ODOO_DB__', '__ODOO_URL__', '__ODOO_TOKEN__', '__ODOO_PASSWORD__', '__OWNER_KEEP__', '__OWNER_LIST__', '__ODOO_WORKERS__', '__WAITING_PAGE_B64__'],
-            [$database, $url, $token, $password, ' '.implode(' ', $modules).' ', implode(' ', $modules), (string) $workers, $waitingPageB64],
+            ['__ODOO_DB__', '__ODOO_URL__', '__ODOO_TOKEN__', '__ODOO_PASSWORD__', '__OWNER_KEEP__', '__OWNER_LIST__', '__ODOO_WORKERS__', '__WAITING_PAGE_B64__', '__NEUTRALIZE__'],
+            [$database, $url, $token, $password, ' '.implode(' ', $modules).' ', implode(' ', $modules), (string) $workers, $waitingPageB64, $neutralize ? '1' : '0'],
             <<<'BASH'
 python3 - <<'PY' || true
 import base64, html, time
@@ -1864,6 +1864,58 @@ if [ ! -f /tmp/odoo-db-ready ] || [ "$(cat /tmp/odoo-db-ready)" != "1" ]; then
   python3 /tmp/gpsh-page.py "Instalando la base." || true
   odoo "${args[@]}" "${load[@]}" --http-port=8071 --without-demo=all -d __ODOO_DB__ -i base --stop-after-init || true
 fi
+# A staging never opens with live mail, scheduled actions or payments, wherever its data came from.
+# It runs here because only this container has the client and owner modules, and each brings its own rules.
+cat > /tmp/gpsh-neutral.py <<'PY'
+import os, sys
+from pathlib import Path
+def connect():
+    host = Path("/tmp/gpsh-db-host").read_text().strip()
+    options = dict(host=host, port=os.environ.get("PORT") or "5432", user=os.environ.get("USER"), password=os.environ.get("PASSWORD"), dbname="__ODOO_DB__")
+    try:
+        import psycopg2
+        return psycopg2.connect(**options)
+    except ImportError:
+        import psycopg
+        return psycopg.connect(**options)
+conn = connect()
+cur = conn.cursor()
+cur.execute("SELECT 1 FROM information_schema.tables WHERE table_name='ir_config_parameter'")
+if cur.fetchone() is None:
+    print("empty")
+    raise SystemExit(0)
+if sys.argv[1:] == ["mark"]:
+    cur.execute("DELETE FROM ir_config_parameter WHERE key='gpsh.neutralized'")
+    cur.execute("INSERT INTO ir_config_parameter (key, value, create_uid, write_uid, create_date, write_date) VALUES ('gpsh.neutralized', '1', 1, 1, NOW(), NOW())")
+    conn.commit()
+cur.execute("SELECT key, value FROM ir_config_parameter WHERE key IN ('database.is_neutralized', 'gpsh.neutralized')")
+found = dict(cur.fetchall())
+neutral = str(found.get("database.is_neutralized") or "").lower() in ("true", "1")
+print("live" if not neutral else "done" if found.get("gpsh.neutralized") == "1" else "partial")
+PY
+if [ "__NEUTRALIZE__" = 1 ]; then
+  neutral=$(python3 /tmp/gpsh-neutral.py || echo unknown)
+  if [ "$neutral" != done ] && [ "$neutral" != empty ]; then
+    python3 /tmp/gpsh-page.py "Protegiendo la copia de pruebas." || true
+    db_args=(-d __ODOO_DB__ --db_host="$DB_HOST" --db_port="${PORT:-5432}" --db_user="$USER" --db_password="$PASSWORD")
+    if odoo neutralize "${db_args[@]}" --addons-path="$addons_ok"; then
+      python3 /tmp/gpsh-neutral.py mark || true
+    else
+      echo "gpsh: a module could not be neutralized, trying again with the Odoo modules only"
+      # The usual config file lists the client modules, so this try must not read it.
+      ODOO_RC=/dev/null odoo neutralize "${db_args[@]}" --addons-path=/usr/lib/python3/dist-packages/odoo/addons || true
+    fi
+    neutral=$(python3 /tmp/gpsh-neutral.py || echo unknown)
+    case "$neutral" in
+      done|partial) ;;
+      *)
+        echo "gpsh: this staging database is not neutralized, so Odoo stays closed"
+        sleep 10
+        exit 1
+        ;;
+    esac
+  fi
+fi
 python3 - <<'PY' || true
 import os
 from pathlib import Path
@@ -2165,7 +2217,7 @@ BASH));
      * @param  list<string>  $modules
      * @return array<string, mixed>
      */
-    public static function alignParsedServices(array $services, ?string $database = null, string $url = '', string $token = '', string $password = '', array $modules = [], int $workers = 0, bool $sharedCertificate = true): array
+    public static function alignParsedServices(array $services, ?string $database = null, string $url = '', string $token = '', string $password = '', array $modules = [], int $workers = 0, bool $sharedCertificate = true, bool $neutralize = false): array
     {
         foreach ($services as $name => &$service) {
             if (! is_array($service) || $name === self::STDLIB_SERVICE_NAME || $name === self::OWNER_SERVICE_NAME) {
@@ -2190,7 +2242,7 @@ BASH));
                     ? OdooComposeTemplate::waitingTipsFor($version)
                     : OdooComposeTemplate::defaultWaitingTips();
                 $service['entrypoint'] = ['bash', '-c'];
-                $service['command'] = [self::launchCommand($database, $url, $token, $password, $modules, $workers, $tips)];
+                $service['command'] = [self::launchCommand($database, $url, $token, $password, $modules, $workers, $tips, $neutralize)];
                 $service['user'] = '0:0';
                 $service['restart'] = 'unless-stopped';
                 $volumes = $service['volumes'] ?? [];
