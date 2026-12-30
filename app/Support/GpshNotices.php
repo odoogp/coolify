@@ -8,6 +8,7 @@ use App\Models\GpshNotice;
 use App\Models\GpshNoticeSetting;
 use App\Models\Server;
 use App\Models\Service;
+use App\Models\Team;
 use App\Models\User;
 use App\Services\CoolifyUpgradeStatus;
 use Illuminate\Database\Eloquent\Builder;
@@ -32,7 +33,7 @@ class GpshNotices
      */
     public static function kinds(): array
     {
-        return ['mounted', 'accessible', 'expiration', 'deletion', 'custom'];
+        return ['mounted', 'accessible', 'expiration', 'deletion', 'custom', 'advice'];
     }
 
     public static function publish(
@@ -445,6 +446,17 @@ BASH;
         return trim((string) $service->environment?->project?->name.' / '.(string) $service->environment?->name, ' /');
     }
 
+    /**
+     * Same rule as User::canAddServers(), for a team that may not be the open one.
+     */
+    private static function canBuyServers(Team $team): bool
+    {
+        $role = $team->pivot->role ?? null;
+
+        return ($role === 'owner' && User::clientsCanConnectServers())
+            || (in_array($role, ['owner', 'admin'], true) && (bool) $team->pivot->can_add_servers);
+    }
+
     public static function forgetExpired(): void
     {
         $days = (int) GpshNoticeSetting::current()->keep_days;
@@ -464,13 +476,18 @@ BASH;
         ));
         $query = GpshNotice::query()->whereIn('kind', $enabled === [] ? ['__none__'] : $enabled)->orderByDesc('id');
         if ($user->isInstanceOwner()) {
-            return $query;
+            // Tips are for the clients; the owner does not need a copy of each one.
+            return $query->where('kind', '!=', 'advice');
         }
 
-        $teamIds = $user->teams()->pluck('teams.id');
+        $teams = $user->teams()->get();
+        $teamIds = $teams->pluck('id');
+        $buyerTeamIds = $teams->filter(fn (Team $team): bool => self::canBuyServers($team))->pluck('id');
 
         return $query->where('audience', 'clients')->where(function (Builder $query) use ($teamIds): void {
             $query->whereNull('team_id')->orWhereIn('team_id', $teamIds);
+        })->where(function (Builder $query) use ($buyerTeamIds): void {
+            $query->where('kind', '!=', 'advice')->orWhereIn('team_id', $buyerTeamIds);
         })->when(EnvironmentAccess::restrictions($user), fn (Builder $query, array $restrictions) => $query
             ->where(fn (Builder $query) => $query
                 ->whereNull('team_id')

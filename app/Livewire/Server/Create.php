@@ -36,12 +36,10 @@ class Create extends Component
         $this->private_keys = PrivateKey::ownedByCurrentTeamCached();
         $this->getodoo_owner = isInstanceOwner();
         $this->getodoo_available = GetOdooServerOffer::query()->forAdmins()->exists();
+        $this->limit_reached = Team::serverLimitReached();
         if (! isCloud()) {
-            $this->limit_reached = false;
-
             return;
         }
-        $this->limit_reached = Team::serverLimitReached();
 
         // Check if user has Hetzner tokens
         $this->has_hetzner_tokens = CloudProviderToken::ownedByCurrentTeam()

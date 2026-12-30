@@ -29,7 +29,21 @@
                             <input type="checkbox" wire:model="showCustom" class="rounded border-neutral-300 dark:border-white/20" />
                             {{ __('Custom messages') }}
                         </label>
+                        <label class="flex items-center gap-2 text-sm">
+                            <input type="checkbox" wire:model="showAdvice" class="rounded border-neutral-300 dark:border-white/20" />
+                            {{ __('Tips to buy a server') }}
+                        </label>
                     </div>
+                    <label class="mt-4 grid w-fit gap-1.5 text-sm font-medium">
+                        {{ __('A client gets a tip at most every') }}
+                        <span class="flex items-center gap-2 font-normal">
+                            <input type="number" min="7" max="365" wire:model="adviceEveryDays" class="input w-24" />
+                            {{ __('days') }}
+                        </span>
+                    </label>
+                    @error('adviceEveryDays')
+                        <p class="mt-1 text-sm text-red-500">{{ $message }}</p>
+                    @enderror
                     <label class="mt-4 grid w-fit gap-1.5 text-sm font-medium">
                         {{ __('Notices disappear after') }}
                         <span class="flex items-center gap-2 font-normal">

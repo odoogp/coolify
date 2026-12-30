@@ -74,6 +74,8 @@
                                 {{ __('These limits belong to this admin. Leave a field empty for no limit. A member never receives servers or S3.') }}
                             </p>
                             <div class="grid gap-3 sm:grid-cols-3">
+                                <x-forms.input id="maxServers" type="number" min="0" label="{{ __('Servers you can connect') }}"
+                                    helper="{{ __('Servers this client can have connected at the same time, bought here or their own. Each bought server is charged apart. Empty means no limit.') }}" />
                                 <x-forms.input id="maxProjects" type="number" min="0" label="{{ __('Projects') }}" />
                                 <x-forms.input id="maxEnvironments" type="number" min="0" label="{{ __('Environments') }}" />
                                 <x-forms.input id="maxMembers" type="number" min="0" label="{{ __('Members') }}" />

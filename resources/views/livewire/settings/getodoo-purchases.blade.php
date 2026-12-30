@@ -44,7 +44,7 @@
                 <div class="rounded-[10px] bg-white px-3 py-3 ring-1 ring-neutral-200/80 dark:bg-transparent dark:ring-white/[0.08]">
                     <div class="text-[11px] font-medium uppercase tracking-wide text-neutral-500 dark:text-fg-faint">{{ __('Client monthly') }}</div>
                     <div class="mt-1 text-[20px] font-semibold tracking-tight">${{ number_format($metrics['monthly_client_usd'], 2) }}</div>
-                    <div class="mt-0.5 text-[11px] text-neutral-500 dark:text-fg-dim">{{ __('Plans + GetOdoo servers') }}</div>
+                    <div class="mt-0.5 text-[11px] text-neutral-500 dark:text-fg-dim">{{ __('Plans :plans + servers :servers', ['plans' => '$'.number_format($metrics['monthly_plans_usd'], 2), 'servers' => '$'.number_format($metrics['monthly_servers_usd'], 2)]) }}</div>
                 </div>
                 <div class="rounded-[10px] bg-white px-3 py-3 ring-1 ring-neutral-200/80 dark:bg-transparent dark:ring-white/[0.08]">
                     <div class="text-[11px] font-medium uppercase tracking-wide text-neutral-500 dark:text-fg-faint">{{ __('Your server cost') }}</div>
@@ -163,6 +163,7 @@
                                             <span>{{ __('Next billing') }}</span>
                                             <span>{{ __('Plan') }}</span>
                                             <span>{{ __('Monthly') }}</span>
+                                            <span>{{ __('Servers') }}</span>
                                             <span>{{ __('Preference') }}</span>
                                             <span>{{ __('Invoice date') }}</span>
                                             <span></span>
@@ -209,6 +210,17 @@
                                                         <div class="text-[11px] text-neutral-500 dark:text-fg-faint">
                                                             {{ __('includes :amount extra', ['amount' => '$'.number_format((float) $planTeam->getodoo_plan_monthly_extra, 2)]) }}
                                                         </div>
+                                                    @endif
+                                                </div>
+                                                <div class="min-w-0 text-[13px]">
+                                                    {{ $planTeam->connectedServersLabel() }}
+                                                    @if ($planTeam->soldServersMonthlyAmount() > 0)
+                                                        <div class="text-[11px] text-neutral-500 dark:text-fg-faint">
+                                                            {{ __(':amount apart', ['amount' => '$'.number_format($planTeam->soldServersMonthlyAmount(), 2)]) }}
+                                                        </div>
+                                                    @endif
+                                                    @if ($planTeam->serverOverflow())
+                                                        <div class="mt-1"><x-status-badge status="{{ __('Over the limit') }}" type="warning" /></div>
                                                     @endif
                                                 </div>
                                                 <div class="min-w-0 overflow-hidden text-[13px]">

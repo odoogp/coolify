@@ -91,7 +91,7 @@
             <template x-teleport="#gpsh-activity-stack">
                 {{-- order-first + flex-col-reverse → toast sits above the updates pill --}}
                 <div x-cloak x-show="show" x-transition.opacity.duration.200ms
-                    class="pointer-events-auto relative order-first w-full rounded-lg border border-neutral-200 bg-white p-3 pr-10 shadow-lg dark:border-white/[0.08] dark:bg-panel">
+                    class="pointer-events-auto relative gc-glass order-first w-full rounded-2xl p-4 pr-11">
                     <button type="button"
                         class="absolute right-2.5 top-2.5 flex size-7 items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-black/5 hover:text-neutral-700 dark:text-fg-faint dark:hover:bg-white/[0.06] dark:hover:text-fg"
                         x-on:click="clearTimeout(hide); show = false"

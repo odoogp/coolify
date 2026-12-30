@@ -72,6 +72,8 @@ class Team extends Model implements SendsDiscord, SendsEmail, SendsPushover, Sen
         'getodoo_plan_billing_anchor' => 'date',
         'getodoo_plan_recurring_starts_at' => 'date',
         'getodoo_plan_monthly_extra' => 'decimal:2',
+        'server_advice_at' => 'datetime',
+        'plan_checkin_at' => 'datetime',
     ];
 
     protected static function booted()
@@ -176,13 +178,45 @@ class Team extends Model implements SendsDiscord, SendsEmail, SendsPushover, Sen
     {
         return Attribute::make(
             get: function () {
-                if (config('constants.coolify.self_hosted') || $this->id === 0) {
+                if ($this->id === 0) {
+                    return 999999999999;
+                }
+
+                $planLimit = $this->getodooPlan?->max_servers;
+                if ($planLimit !== null) {
+                    return (int) $planLimit;
+                }
+
+                if (config('constants.coolify.self_hosted')) {
                     return 999999999999;
                 }
 
                 return $this->custom_server_limit ?? 2;
             }
         );
+    }
+
+    /**
+     * Connected servers against the plan limit, for the billing screens.
+     */
+    public function connectedServersLabel(): string
+    {
+        $count = $this->servers->count();
+        $limit = $this->getodooPlan?->max_servers;
+
+        return $limit === null
+            ? (string) $count
+            : __(':count of :limit', ['count' => $count, 'limit' => $limit]);
+    }
+
+    /**
+     * Monthly total of the servers bought in the app. It is charged apart from the plan.
+     */
+    public function soldServersMonthlyAmount(): float
+    {
+        return round((float) $this->servers
+            ->whereNotNull('getodoo_offer_id')
+            ->sum(fn (Server $server): float => (float) $server->getodoo_monthly_price), 2);
     }
 
     public function routeNotificationForDiscord()

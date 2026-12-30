@@ -30,6 +30,7 @@ class GetOdooPlan extends BaseModel
         'max_production_branches',
         'max_staging_branches',
         'max_services',
+        'max_servers',
         'can_add_servers',
         'can_launch_on_instance_server',
         'includes_migration',
@@ -50,6 +51,7 @@ class GetOdooPlan extends BaseModel
             'max_production_branches' => 'integer',
             'max_staging_branches' => 'integer',
             'max_services' => 'integer',
+            'max_servers' => 'integer',
             'can_add_servers' => 'boolean',
             'can_launch_on_instance_server' => 'boolean',
             'includes_migration' => 'boolean',
@@ -148,6 +150,10 @@ class GetOdooPlan extends BaseModel
     public function includedItems(): array
     {
         $items = [];
+
+        if ((int) $this->max_servers > 0) {
+            $items[] = ['label' => __('Servers you can connect'), 'value' => (string) (int) $this->max_servers];
+        }
 
         foreach ([
             'max_projects' => __('Projects'),

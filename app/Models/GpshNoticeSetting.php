@@ -16,6 +16,8 @@ class GpshNoticeSetting extends Model
         'expiration',
         'deletion',
         'custom',
+        'advice',
+        'advice_every_days',
         'keep_days',
         'toast',
         'toast_seconds',
@@ -29,6 +31,8 @@ class GpshNoticeSetting extends Model
             'expiration' => 'boolean',
             'deletion' => 'boolean',
             'custom' => 'boolean',
+            'advice' => 'boolean',
+            'advice_every_days' => 'integer',
             'keep_days' => 'integer',
             'toast' => 'boolean',
             'toast_seconds' => 'integer',
@@ -56,7 +60,7 @@ class GpshNoticeSetting extends Model
 
     public function allows(string $kind): bool
     {
-        return in_array($kind, ['mounted', 'accessible', 'expiration', 'deletion', 'custom'], true)
+        return in_array($kind, ['mounted', 'accessible', 'expiration', 'deletion', 'custom', 'advice'], true)
             && (bool) $this->getAttribute($kind);
     }
 }

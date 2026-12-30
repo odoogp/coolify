@@ -68,6 +68,7 @@
                 <div class="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-neutral-200 px-4 py-3 text-[13px] text-neutral-600 dark:border-white/[0.08] dark:text-fg-dim">
                     <span class="font-medium text-neutral-900 dark:text-fg">{{ $plan?->name ?: __('Organization plan') }}</span>
                     <span>${{ number_format($planTeam->getodooPlanMonthlyAmount(), 2) }}</span>
+                    <span>{{ __('Connected servers: :usage', ['usage' => $planTeam->connectedServersLabel()]) }}</span>
                     @if ($planTeam->getodoo_plan_paid_until)
                         <span>{{ __('Next billing') }} {{ $planTeam->getodoo_plan_paid_until->isoFormat('D MMM YYYY') }}</span>
                         @if ($planOverdue)

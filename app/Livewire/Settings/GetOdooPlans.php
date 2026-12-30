@@ -48,6 +48,8 @@ class GetOdooPlans extends Component
 
     public mixed $maxServices = null;
 
+    public mixed $maxServers = null;
+
     public bool $canAddServers = false;
 
     public bool $canLaunchOnInstanceServer = false;
@@ -103,6 +105,7 @@ class GetOdooPlans extends Component
             'maxProductionBranches',
             'maxStagingBranches',
             'maxServices',
+            'maxServers',
             'canAddServers',
             'canLaunchOnInstanceServer',
             'includesMigration',
@@ -144,6 +147,7 @@ class GetOdooPlans extends Component
         $this->maxProductionBranches = $plan->max_production_branches;
         $this->maxStagingBranches = $plan->max_staging_branches;
         $this->maxServices = $plan->max_services;
+        $this->maxServers = $plan->max_servers;
         $this->canAddServers = $plan->can_add_servers;
         $this->canLaunchOnInstanceServer = $plan->can_launch_on_instance_server;
         $this->includesMigration = (bool) $plan->includes_migration;
@@ -285,6 +289,7 @@ class GetOdooPlans extends Component
             'maxProductionBranches',
             'maxStagingBranches',
             'maxServices',
+            'maxServers',
         ] as $field) {
             $this->{$field} = $this->blankToNull($this->{$field});
         }
@@ -302,6 +307,7 @@ class GetOdooPlans extends Component
             'maxProductionBranches' => ['nullable', 'integer', 'min:0'],
             'maxStagingBranches' => ['nullable', 'integer', 'min:0'],
             'maxServices' => ['nullable', 'integer', 'min:0'],
+            'maxServers' => ['nullable', 'integer', 'min:0'],
             'canAddServers' => ['boolean'],
             'canLaunchOnInstanceServer' => ['boolean'],
             'includesMigration' => ['boolean'],
@@ -363,6 +369,7 @@ class GetOdooPlans extends Component
             'max_production_branches' => $this->maxProductionBranches,
             'max_staging_branches' => $this->maxStagingBranches,
             'max_services' => $this->maxServices,
+            'max_servers' => $this->maxServers,
             'can_add_servers' => $this->canAddServers,
             'can_launch_on_instance_server' => false,
             'includes_migration' => $this->includesMigration,

@@ -49,7 +49,7 @@ class CreatePage extends Component
             'vultr' => 'Vultr',
             'digital-ocean' => 'DigitalOcean',
             'manual' => 'Manual',
-            'getodoo' => 'GetOdoo',
+            'getodoo' => product_name(),
             default => $additional['label'] ?? 'New Server',
         };
     }

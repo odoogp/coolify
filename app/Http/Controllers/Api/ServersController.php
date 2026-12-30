@@ -13,6 +13,7 @@ use App\Models\Application;
 use App\Models\PrivateKey;
 use App\Models\Project;
 use App\Models\Server as ModelsServer;
+use App\Models\Team;
 use App\Rules\ValidServerIp;
 use App\Support\ValidationPatterns;
 use Illuminate\Http\JsonResponse;
@@ -551,6 +552,9 @@ class ServersController extends Controller
         $foundServer = ModelsServer::whereIp($request->ip)->first();
         if ($foundServer) {
             return response()->json(['message' => 'A server with this IP/Domain is already in use.'], 400);
+        }
+        if (Team::serverLimitReached(Team::find($teamId))) {
+            return response()->json(['message' => 'Server limit reached for your subscription.'], 400);
         }
 
         $proxyType = $request->proxy_type ? str($request->proxy_type)->upper() : ProxyTypes::TRAEFIK->value;

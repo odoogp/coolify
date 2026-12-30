@@ -87,6 +87,7 @@ class GpshNotice extends Model
             'accessible' => __('Instance is accessible'),
             'expiration' => __('Expirations'),
             'deletion' => __('Instances to delete'),
+            'advice' => __('Tips to buy a server'),
             default => __('Custom messages'),
         };
     }

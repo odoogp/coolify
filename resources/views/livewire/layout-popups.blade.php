@@ -76,8 +76,9 @@
         {{-- } --}}
     }
 }">
-    <div class="pointer-events-none fixed inset-x-0 bottom-0 z-[90] flex flex-col items-center gap-3 px-3 pb-3 sm:px-5 sm:pb-5">
+    <div class="pointer-events-none fixed inset-x-0 bottom-0 z-[90] flex flex-col items-center gap-3 px-3 pb-24 sm:px-5 lg:pb-5">
     @auth
+        <livewire:plan-renewal-prompt />
         <span x-show="popups.realtime === true" class="pointer-events-none w-full max-w-2xl">
             @if (!isCloud())
                 <x-popup stacked>
@@ -169,7 +170,7 @@
             </div>
         </x-banner>
     @endif
-    @if (currentTeam()->serverOverflow())
+    @if (isCloud() && currentTeam()->serverOverflow())
         <x-banner :closable=false>
             <div><span class="font-bold text-red-500">{{ __('WARNING:') }}</span> The number of active servers exceeds the limit
                 covered by your payment. If not resolved, some of your servers <span class="font-bold text-red-500">will
@@ -183,7 +184,7 @@
         <span x-show="popups.notification" class="pointer-events-none w-full">
             <x-popup stacked>
                 <x-slot:customActions>
-                    <div class="relative mx-auto flex w-full flex-col overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-modal transition-all duration-300 dark:border-white/[0.1] dark:bg-surface"
+                    <div class="relative mx-auto flex w-full flex-col gc-glass overflow-hidden rounded-3xl transition-all duration-300"
                         :class="reminders.notification.compact ? 'max-w-sm gap-3 p-4' : 'max-w-2xl gap-5 p-5 sm:p-6'">
                         <button type="button" aria-label="{{ __('Dismiss notifications reminder') }}"
                             class="absolute top-3 right-3 flex size-7 items-center justify-center rounded-full text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-black dark:text-fg-faint dark:hover:bg-white/[0.07] dark:hover:text-fg"

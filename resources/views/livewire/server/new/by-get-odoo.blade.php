@@ -2,7 +2,9 @@
     @if (session('error'))
         <span x-data x-init="$wire.dispatch('error', @js(session('error')))"></span>
     @endif
-    @if ($offers->isEmpty())
+    @if ($limit_reached)
+        <x-limit-reached name="servers" />
+    @elseif ($offers->isEmpty())
         <x-application.settings-section title="{{ __('GetOdoo server') }}"
             description="{{ __('No GetOdoo servers are available yet.') }}">
             @if (isInstanceOwner())

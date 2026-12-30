@@ -15,10 +15,12 @@ use App\Jobs\PullChangelog;
 use App\Jobs\PullTemplatesFromCDN;
 use App\Jobs\ReconcileOdooRepositoryAccessJob;
 use App\Jobs\RegenerateSslCertJob;
+use App\Jobs\RemindPlanRenewalsJob;
 use App\Jobs\ScheduledJobManager;
 use App\Jobs\SecureRealtimeTerminalJob;
 use App\Jobs\ServerManagerJob;
 use App\Jobs\SettlePendingNoticesJob;
+use App\Jobs\SuggestServersJob;
 use App\Jobs\UpdateCoolifyJob;
 use App\Models\InstanceSettings;
 use App\Support\GpshNotices;
@@ -59,7 +61,9 @@ class Kernel extends ConsoleKernel
             ->everyMinute()
             ->onOneServer()
             ->when(fn (): bool => GpshNotices::hasPending());
+        $this->scheduleInstance->job(new SuggestServersJob)->dailyAt('10:00')->timezone($this->instanceTimezone)->onOneServer();
         $this->scheduleInstance->job(new NotifyGetOdooServerInvoicesJob)->dailyAt('09:00')->timezone($this->instanceTimezone)->onOneServer();
+        $this->scheduleInstance->job(new RemindPlanRenewalsJob)->dailyAt('09:00')->timezone($this->instanceTimezone)->onOneServer();
 
         if (isDev()) {
             // Instance Jobs

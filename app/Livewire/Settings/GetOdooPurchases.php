@@ -17,6 +17,7 @@ use App\Support\GetOdooServerBilling;
 use App\Support\GpshNotices;
 use Carbon\CarbonInterface;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Response;
 use Livewire\Component;
@@ -147,6 +148,8 @@ class GetOdooPurchases extends Component
                 __('Next billing'),
                 __('Plan'),
                 __('Monthly'),
+                __('Servers'),
+                __('Servers per month'),
                 __('Preference'),
                 __('Invoice date'),
             ]);
@@ -409,7 +412,7 @@ class GetOdooPurchases extends Component
             ->get();
 
         $allPlanTeams = Team::query()
-            ->with(['getodooPlan', 'members'])
+            ->with(['getodooPlan', 'members', 'servers'])
             ->whereNotNull('getodoo_plan_id')
             ->where('id', '!=', 0)
             ->orderBy('name')
@@ -500,6 +503,8 @@ class GetOdooPurchases extends Component
      *     organizations: int,
      *     recurring_orgs: int,
      *     monthly_client_usd: float,
+     *     monthly_plans_usd: float,
+     *     monthly_servers_usd: float,
      *     sold_servers: int,
      *     connected_servers: int,
      *     instance_clients: int,
@@ -515,8 +520,8 @@ class GetOdooPurchases extends Component
         Collection $orders,
         Collection $planOrders,
     ): array {
-        $monthlyClient = $planTeams->sum(fn (Team $team) => $team->getodooPlanMonthlyAmount())
-            + $soldServers->sum(fn (Server $server) => (float) $server->getodoo_monthly_price);
+        $monthlyPlans = (float) $planTeams->sum(fn (Team $team) => $team->getodooPlanMonthlyAmount());
+        $monthlyServers = (float) $soldServers->sum(fn (Server $server) => (float) $server->getodoo_monthly_price);
 
         $ownerCost = $soldServers->sum(fn (Server $server) => (float) (GetOdooBillingOccupancy::ownerCostUsd($server) ?? 0));
 
@@ -526,7 +531,9 @@ class GetOdooPurchases extends Component
         return [
             'organizations' => $planTeams->count(),
             'recurring_orgs' => $planTeams->filter(fn (Team $team) => $team->prefersPlanRecurringBilling())->count(),
-            'monthly_client_usd' => round((float) $monthlyClient, 2),
+            'monthly_client_usd' => round($monthlyPlans + $monthlyServers, 2),
+            'monthly_plans_usd' => round($monthlyPlans, 2),
+            'monthly_servers_usd' => round($monthlyServers, 2),
             'sold_servers' => $soldServers->count(),
             'connected_servers' => $connectedServers->count(),
             'instance_clients' => $instanceTeams->count(),
@@ -612,10 +619,10 @@ class GetOdooPurchases extends Component
     {
         $search = mb_strtolower(trim($this->clientSearch));
         $invoiceFrom = filled($this->clientInvoiceDateFrom)
-            ? \Illuminate\Support\Carbon::parse($this->clientInvoiceDateFrom)->startOfDay()
+            ? Carbon::parse($this->clientInvoiceDateFrom)->startOfDay()
             : null;
         $invoiceTo = filled($this->clientInvoiceDateTo)
-            ? \Illuminate\Support\Carbon::parse($this->clientInvoiceDateTo)->endOfDay()
+            ? Carbon::parse($this->clientInvoiceDateTo)->endOfDay()
             : null;
 
         return $planTeams
@@ -673,7 +680,7 @@ class GetOdooPurchases extends Component
     private function clientExportRows(): array
     {
         $planTeams = Team::query()
-            ->with(['getodooPlan', 'members'])
+            ->with(['getodooPlan', 'members', 'servers'])
             ->whereNotNull('getodoo_plan_id')
             ->where('id', '!=', 0)
             ->orderBy('name')
@@ -700,6 +707,8 @@ class GetOdooPurchases extends Component
                 $next instanceof CarbonInterface ? $next->isoFormat('D MMM YYYY') : __('Not billed yet'),
                 (string) ($team->getodooPlan?->name ?: ''),
                 number_format($team->getodooPlanMonthlyAmount(), 2, '.', ''),
+                $team->connectedServersLabel(),
+                number_format($team->soldServersMonthlyAmount(), 2, '.', ''),
                 $team->prefersPlanRecurringBilling() ? __('Recurring') : __('One-time'),
                 $invoice instanceof CarbonInterface
                     ? $invoice->timezone(config('app.timezone'))->isoFormat('D MMM YYYY')

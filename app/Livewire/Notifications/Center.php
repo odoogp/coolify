@@ -22,6 +22,11 @@ class Center extends Component
 
     public bool $showCustom = true;
 
+    public bool $showAdvice = true;
+
+    #[Validate(['required', 'integer', 'min:7', 'max:365'])]
+    public int $adviceEveryDays = 14;
+
     #[Validate(['required', 'integer', 'min:1', 'max:365'])]
     public int $keepDays = 7;
 
@@ -54,6 +59,8 @@ class Center extends Component
         $this->showExpiration = $settings->expiration;
         $this->showDeletion = $settings->deletion;
         $this->showCustom = $settings->custom;
+        $this->showAdvice = (bool) ($settings->advice ?? true);
+        $this->adviceEveryDays = max(7, (int) ($settings->advice_every_days ?? 14));
         $this->keepDays = max(1, (int) $settings->keep_days);
         $this->toast = (bool) ($settings->toast ?? true);
         $this->toastSeconds = max(3, min(30, (int) ($settings->toast_seconds ?? 8)));
@@ -64,6 +71,7 @@ class Center extends Component
         abort_unless(isInstanceOwner(), 403);
         $this->validateOnly('keepDays');
         $this->validateOnly('toastSeconds');
+        $this->validateOnly('adviceEveryDays');
 
         GpshNoticeSetting::current()->fill([
             'mounted' => $this->showMounted,
@@ -71,6 +79,8 @@ class Center extends Component
             'expiration' => $this->showExpiration,
             'deletion' => $this->showDeletion,
             'custom' => $this->showCustom,
+            'advice' => $this->showAdvice,
+            'advice_every_days' => $this->adviceEveryDays,
             'keep_days' => $this->keepDays,
             'toast' => $this->toast,
             'toast_seconds' => $this->toastSeconds,

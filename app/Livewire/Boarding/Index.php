@@ -501,6 +501,10 @@ class Index extends Component
             return handleError($e, $this);
         }
 
+        if (Team::serverLimitReached()) {
+            return $this->dispatch('error', __('You have reached the server limit for your subscription.'));
+        }
+
         $this->privateKey = formatPrivateKey($this->privateKey);
         $foundServer = Server::whereIp($this->remoteServerHost)->first();
         if ($foundServer) {
