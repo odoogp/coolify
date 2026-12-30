@@ -16,6 +16,7 @@ use App\Models\Service;
 use App\Models\ServiceGitSync;
 use App\Models\User;
 use App\Services\AdminCreationQuota;
+use App\Services\CloneSpaceEstimate;
 use App\Support\OdooGit;
 use App\Support\OdooJupyter;
 use App\Support\OdooMonitor;
@@ -27,6 +28,7 @@ use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 use RuntimeException;
 
@@ -62,6 +64,14 @@ class Show extends Component
 
     /** @var list<string> */
     public array $cloneBranches = [];
+
+    /**
+     * Space the copy needs. Null while it is being measured, empty when the server did not answer.
+     *
+     * @var array{size: int, free_after: int, total: int, is_tight: bool}|array{}|null
+     */
+    #[Locked]
+    public ?array $cloneEstimate = null;
 
     public bool $cloneRunning = false;
 
@@ -313,8 +323,27 @@ class Show extends Component
         }
     }
 
+    public function updatedSelectedEnvironmentUuid(): void
+    {
+        $this->showCloneWizard = false;
+    }
+
+    public function loadCloneEstimate(CloneSpaceEstimate $estimate): void
+    {
+        $this->authorize('update', $this->project);
+        $source = $this->project->environments->firstWhere('uuid', $this->selectedEnvironmentUuid);
+
+        try {
+            $this->cloneEstimate = $source instanceof Environment ? ($estimate->for($source) ?? []) : [];
+        } catch (\Throwable $exception) {
+            report($exception);
+            $this->cloneEstimate = [];
+        }
+    }
+
     public function openCloneWizard(): void
     {
+        $this->cloneEstimate = null;
         $source = $this->project->environments->firstWhere('uuid', $this->selectedEnvironmentUuid)
             ?? $this->project->productionEnvironment();
         if ($source instanceof Environment) {
@@ -948,6 +977,9 @@ class Show extends Component
             'creationQuota' => app(AdminCreationQuota::class)->summaryForViewer(),
             'usedBranches' => $this->usedOdooBranches(),
             'selectedEnvironment' => $this->project->environments->firstWhere('uuid', $this->selectedEnvironmentUuid),
+            'offersDuplicate' => $this->environmentRole === Environment::ROLE_STAGING
+                && auth()->user()->can('update', $this->project)
+                && $this->project->environments->contains(fn (Environment $environment): bool => $environment->services->isNotEmpty()),
             'activities' => $activities,
             'odooGithubReady' => $this->repositoryChoiceIsOpen(),
             'hasProduction' => $production instanceof Environment,

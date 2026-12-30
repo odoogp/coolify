@@ -73,6 +73,14 @@
                                 @include('livewire.project.partials.catalog-environment-role-fields', [
                                     'environmentRoleOptions' => $environmentRoleOptions,
                                 ])
+                                @if ($offersDuplicate)
+                                    <button type="button" wire:key="offer-duplicate" data-offer-duplicate
+                                        x-on:click="modalOpen = false; startDuplicateGuide()"
+                                        class="flex w-full items-center justify-between gap-3 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-left text-[13px] font-medium text-blue-700 hover:border-blue-300 dark:border-sky-400/25 dark:bg-sky-400/10 dark:text-sky-200 dark:hover:border-sky-400/40">
+                                        {{ __('Are you looking to duplicate an environment?') }}
+                                        <x-reicon name="arrow-right" class="size-3.5 shrink-0" />
+                                    </button>
+                                @endif
                                 <x-forms.input id="environmentName" label="{{ __('Environment name') }}"
                                     placeholder="{{ __('e.g. main, cliente-a, staging-demo') }}" required />
                                 <p class="text-[12px] text-neutral-500 dark:text-fg-dim">
@@ -232,14 +240,20 @@
                 </div>
             </div>
 
+            {{-- Always present and keyed: when this bar came and went, the morph swapped the table with the grid. --}}
+            <div wire:key="environment-selection" x-ref="selectionBar" x-show="viewMode === 'table' || selected" class="scroll-mt-24">
             @if ($selectedEnvironment)
                 <div
-                    class="mb-3 flex flex-col gap-3 rounded-xl border border-neutral-200 bg-white p-3 dark:border-white/[0.08] dark:bg-white/[0.025] sm:flex-row sm:items-center sm:justify-between">
-                    <div class="flex min-w-0 items-center gap-2">
+                    class="mb-3 flex min-h-14 flex-col gap-3 rounded-xl border border-neutral-200 bg-white p-3 dark:border-white/[0.08] dark:bg-white/[0.025] sm:flex-row sm:items-center sm:justify-between">
+                    <div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
                         <p class="truncate text-[13px] font-semibold">{{ __('Selected: :name', ['name' => $selectedEnvironment->name]) }}</p>
-                        <button type="button" class="button shrink-0" wire:click="clearEnvironmentSelection">
+                        <button type="button" class="shrink-0 text-[13px] font-medium text-blue-600 hover:underline dark:text-sky-300"
+                            x-on:click="selectEnvironment(null)">
                             {{ __('Clear selection') }}
                         </button>
+                        <p x-cloak x-show="duplicateGuide" role="status" class="text-[13px] text-neutral-500 dark:text-fg-dim">
+                            {{ __('Now press Duplicate.') }}
+                        </p>
                     </div>
                     <div class="compact-actions flex flex-wrap items-center gap-2">
                         @php
@@ -253,26 +267,28 @@
                         @unless (($activities[$selectedEnvironment->uuid] ?? null) || $cloneRunning)
                             @can('update', $project)
                                 @if ($selectedOdoo || $selectedEnvironment->services->isNotEmpty())
-                                    <button type="button" class="button button-highlighted" wire:click="openCloneWizard">
+                                    <button type="button" class="button button-highlighted" wire:click="openCloneWizard"
+                                        x-on:click="duplicateGuide = false">
                                         {{ __('Clone') }}
                                     </button>
                                 @endif
                             @endcan
-                            @if ($project->odooProfile)
+                            @php
+                                $selectedService = $selectedOdoo ?? $selectedEnvironment->services->first();
+                            @endphp
                             <a class="button" {{ wireNavigate() }}
-                                href="{{ $selectedOdoo
+                                href="{{ $selectedService
                                     ? route('project.service.configuration', [
                                         'project_uuid' => $project->uuid,
                                         'environment_uuid' => $selectedEnvironment->uuid,
-                                        'service_uuid' => $selectedOdoo->uuid,
+                                        'service_uuid' => $selectedService->uuid,
                                     ])
                                     : route('project.resource.index', [
                                         'project_uuid' => $project->uuid,
                                         'environment_uuid' => $selectedEnvironment->uuid,
                                     ]) }}">
-                                {{ $selectedOdoo ? __('Open environment') : __('Go to configuration') }}
+                                {{ $selectedService ? __('Open environment') : __('Go to configuration') }}
                             </a>
-                            @endif
                         @endunless
                         @if ($openOdooUrl !== '')
                             <livewire:project.odoo-connect :project-uuid="$project->uuid" :environment-uuid="$selectedEnvironment->uuid"
@@ -293,6 +309,22 @@
                                 {{ __('This copies every service from the selected environment into a new one and starts them when the server is ready. Choose whether the new environment is Production or Staging.') }}
                             @endif
                         </p>
+                        <div wire:init="loadCloneEstimate" class="rounded-xl border border-neutral-200 bg-neutral-50/80 p-3 text-[13px] dark:border-white/[0.08] dark:bg-white/[0.025]" data-clone-estimate>
+                            @if ($cloneEstimate === null)
+                                <p class="text-neutral-500 dark:text-fg-dim">{{ __('Calculating the space it needs') }}</p>
+                            @elseif ($cloneEstimate === [])
+                                <p class="text-neutral-500 dark:text-fg-dim">{{ __('We could not calculate the space it needs. Check the server capacity before you continue.') }}</p>
+                            @else
+                                <p>{{ __('This environment uses :size. After duplicating it, about :free of :total would be left on the server.', [
+                                    'size' => formatBytes($cloneEstimate['size'], 1),
+                                    'free' => formatBytes($cloneEstimate['free_after'], 1),
+                                    'total' => formatBytes($cloneEstimate['total'], 1),
+                                ]) }}</p>
+                                @if ($cloneEstimate['is_tight'])
+                                    <p class="mt-1 font-medium text-amber-700 dark:text-amber-300">{{ __('Space is tight. Free some up first, or the copy could fill the server.') }}</p>
+                                @endif
+                            @endif
+                        </div>
                         @include('livewire.project.partials.catalog-environment-role-fields', [
                             'environmentRoleOptions' => $environmentRoleOptions,
                             'roleModel' => 'cloneEnvironmentRole',
@@ -383,9 +415,17 @@
                     </div>
                     </div>
                 @endif
+            @else
+                <div class="mb-3 flex min-h-14 items-center rounded-xl border border-neutral-200 bg-white px-4 py-3 text-[13px] text-neutral-500 dark:border-white/[0.08] dark:bg-white/[0.025] dark:text-fg-dim">
+                    <p x-show="!duplicateGuide">{{ __('Select an environment to see what you can do with it.') }}</p>
+                    <p x-cloak x-show="duplicateGuide" role="status" class="font-medium text-black dark:text-fg">
+                        {{ __('Select the environment you want to duplicate in the list, then press Duplicate.') }}
+                    </p>
+                </div>
             @endif
+            </div>
 
-            <div x-cloak x-show="viewMode === 'grid'">
+            <div x-cloak x-show="viewMode === 'grid'" wire:key="environments-grid">
                 <div class="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
                     <template x-for="environment in paginatedEnvironments" :key="environment.uuid">
                         <article
@@ -461,12 +501,7 @@
                     storage-key="coolify.page-size.project-environments" :options="[12, 24, 48, 96]" />
             </div>
 
-            @if ($project->odooProfile)
-                <p class="mb-2 text-[13px] text-neutral-500 dark:text-fg-dim">
-                    {{ __('Click a row to select it. Click it again to clear the selection. The only clone action creates a staging environment from production.') }}
-                </p>
-            @endif
-            <div x-show="viewMode === 'table'"
+            <div x-show="viewMode === 'table'" wire:key="environments-table"
                 class="overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-sm dark:border-white/[0.08] dark:bg-white/[0.025]">
                 <div
                     class="environments-table-grid border-b border-neutral-200 bg-neutral-50 px-4 py-2.5 text-[11px] font-medium text-neutral-500 dark:border-white/[0.08] dark:bg-white/[0.025] dark:text-fg-faint">
@@ -481,7 +516,7 @@
                         class="environments-table-grid group relative min-h-14 cursor-pointer items-center border-b border-neutral-200 px-4 py-2.5 transition-colors last:border-b-0 hover:bg-neutral-50 dark:border-white/[0.07] dark:hover:bg-white/[0.025]"
                         :class="[selected === environment.uuid ? 'bg-neutral-100 dark:bg-white/[0.06]' : '', dragging === environment.uuid ? 'opacity-50' : '']"
                         x-on:dragover.prevent="dragOver(environment.uuid)" x-on:drop.prevent="endDrag()"
-                        x-on:click="$wire.selectEnvironment(environment.uuid)">
+                        x-on:click="selectEnvironment(environment.uuid)">
                         <div class="flex min-w-0 items-center gap-3">
                             @include('livewire.project.environment-drag-handle')
                             <span class="flex size-4 shrink-0 items-center justify-center rounded-full border"
@@ -493,11 +528,11 @@
                             </div>
                             <div class="min-w-0 flex-1">
                                 <div class="flex min-w-0 items-center gap-1.5">
-                                    <a x-show="!environment.activity"
-                                        :href="environment.odoo ? environment.environmentHref : environment.href"
-                                        {{ wireNavigate() }}
-                                        class="relative block truncate text-[13px] font-semibold text-black hover:underline dark:text-fg"
-                                        x-text="environment.name"></a>
+                                    <button type="button" x-show="!environment.activity"
+                                        x-on:click.stop="selectEnvironment(environment.uuid)"
+                                        :aria-pressed="selected === environment.uuid"
+                                        class="relative block truncate text-left text-[13px] font-semibold text-black dark:text-fg"
+                                        x-text="environment.name"></button>
                                     <span x-show="environment.activity"
                                         class="block truncate text-[13px] font-semibold text-black opacity-70 dark:text-fg"
                                         x-text="environment.name"></span>
@@ -699,6 +734,7 @@
             dragging: null,
             sortOpen: false,
             selected: @entangle('selectedEnvironmentUuid'),
+            duplicateGuide: false,
             viewMode: @js($project->odooProfile !== null) ? 'table' : (localStorage.getItem('project-environments-view') || 'grid'),
             page: 1,
             pageSize: 12,
@@ -844,6 +880,21 @@
                 this.order = order;
                 this.$wire.saveEnvironmentOrder(order);
                 this.$nextTick(() => document.activeElement?.focus());
+            },
+            /** Marks the row at once; the server then renders the actions of that environment. */
+            selectEnvironment(uuid) {
+                this.selected = this.selected === uuid ? null : uuid;
+                this.$wire.$refresh();
+            },
+            /** From New > Staging: point at the list, where duplicating really happens. */
+            startDuplicateGuide() {
+                this.viewMode = 'table';
+                this.search = '';
+                this.duplicateGuide = true;
+                this.$nextTick(() => this.$refs.selectionBar?.scrollIntoView({
+                    behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+                    block: 'start',
+                }));
             },
             setViewMode(mode) {
                 this.viewMode = mode;

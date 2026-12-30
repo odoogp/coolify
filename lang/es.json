@@ -4054,7 +4054,6 @@
     "The staging could not be created.": "No se pudo crear el staging.",
     "Create staging": "Crear staging",
     "Creating the staging…": "Creando el staging…",
-    "Click a row to select it. Click it again to clear the selection. The only clone action creates a staging environment from production.": "Haz clic en una fila para seleccionarla. Haz clic otra vez para quitar la selección. La única acción de duplicar crea un staging desde producción.",
     "This Odoo service has no public URL yet.": "Este servicio de Odoo todavía no tiene una URL pública.",
     "Let's Encrypt already issued the certificate for :url.": "Let's Encrypt ya emitió el certificado para :url.",
     "Could not connect to :url on port 443. The certificate cannot be confirmed yet.": "No se pudo conectar a :url por el puerto 443. El certificado todavía no se puede confirmar.",
@@ -5589,5 +5588,13 @@
     "Reading": "Leyendo",
     "Not available": "No disponible",
     "Server capacity": "Capacidad del servidor",
-    "We could not read this server right now. We will try again in a minute.": "No pudimos leer este servidor. Lo intentaremos de nuevo en un minuto."
+    "We could not read this server right now. We will try again in a minute.": "No pudimos leer este servidor. Lo intentaremos de nuevo en un minuto.",
+    "Select an environment to see what you can do with it.": "Selecciona un entorno para ver qué puedes hacer con él.",
+    "Select the environment you want to duplicate in the list, then press Duplicate.": "Selecciona en la lista el entorno que quieres duplicar y luego presiona Duplicar.",
+    "Now press Duplicate.": "Ahora presiona Duplicar.",
+    "Are you looking to duplicate an environment?": "¿Estás buscando duplicar un entorno?",
+    "Calculating the space it needs": "Calculando el espacio que necesita",
+    "We could not calculate the space it needs. Check the server capacity before you continue.": "No pudimos calcular el espacio que necesita. Revisa la capacidad del servidor antes de continuar.",
+    "This environment uses :size. After duplicating it, about :free of :total would be left on the server.": "Este entorno ocupa :size. Después de duplicarlo quedarían unos :free libres de :total en el servidor.",
+    "Space is tight. Free some up first, or the copy could fill the server.": "Queda poco espacio. Libera algo antes, porque la copia podría llenar el servidor."
 }
