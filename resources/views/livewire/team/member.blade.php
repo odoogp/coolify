@@ -1,9 +1,10 @@
 <div wire:key="team-member-row-{{ $member->id }}"
     x-cloak x-show="isMemberVisible({{ $member->id }})"
-    x-bind:style="{ order: memberOrder({{ $member->id }}) }">
+    x-bind:style="{ order: memberOrder({{ $member->id }}) }"
+    x-data="{ section: null }"
+    class="-mb-px border-b border-neutral-200 dark:border-white/[0.07]">
 <div @class([
-    'data-table-row team-members-table-grid border-b border-neutral-200 dark:border-white/[0.07]',
-    'last:border-b-0' => ! $canEditLimits,
+    'data-table-row team-members-table-grid',
     'team-members-table-grid-2fa' => auth()->user()?->can('manageMembers', currentTeam()),
 ])>
     <div>
@@ -23,7 +24,7 @@
     </div>
     <div class="truncate text-[12px] text-neutral-500 dark:text-fg-dim">{{ $member->email }}</div>
     <div class="flex flex-wrap items-center gap-1">
-        @if (currentTeam()?->isGetOdooPlanTeam() && data_get($member, 'pivot.role') === 'owner')
+        @if (currentTeam()?->isGetOdooPlanTeam() && $memberRole === 'owner')
             <span
                 class="inline-flex rounded-full bg-coollabs/10 px-2 py-0.5 text-[10px] font-medium text-coollabs dark:bg-warning/15 dark:text-warning">
                 {{ __('Principal') }}
@@ -31,7 +32,7 @@
         @else
             <span
                 class="inline-flex rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] font-medium capitalize text-neutral-600 dark:bg-white/[0.06] dark:text-fg-dim">
-                {{ data_get($member, 'pivot.role') }}
+                {{ $memberRole }}
             </span>
         @endif
     </div>
@@ -52,38 +53,38 @@
                     <div x-show="open" x-cloak role="menu"
                         class="listbox-panel top-full! right-0! left-auto! mt-1! w-36! min-w-0!">
                         @if (Auth::user()->isOwner())
-                            @if (data_get($member, 'pivot.role') !== 'owner' && ! currentTeam()?->isGetOdooPlanTeam())
+                            @if ($memberRole !== 'owner' && ! currentTeam()?->isGetOdooPlanTeam())
                                 <button type="button" class="listbox-option justify-start!" wire:click="makeOwner"
                                     @click="open = false">
                                     {{ __('Make owner') }}
                                 </button>
                             @endif
-                            @if (data_get($member, 'pivot.role') !== 'admin' && data_get($member, 'pivot.role') !== 'owner')
+                            @if ($memberRole !== 'admin' && $memberRole !== 'owner')
                                 <button type="button" class="listbox-option justify-start!" wire:click="makeAdmin"
                                     @click="open = false">
                                     {{ __('Make admin') }}
                                 </button>
                             @endif
-                            @if (data_get($member, 'pivot.role') !== 'member' && data_get($member, 'pivot.role') !== 'owner')
+                            @if ($memberRole !== 'member' && $memberRole !== 'owner')
                                 <button type="button" class="listbox-option justify-start!"
                                     wire:click="makeReadonly" @click="open = false">
                                     {{ __('Make member') }}
                                 </button>
                             @endif
                         @elseif (Auth::user()->isAdmin())
-                            @if (data_get($member, 'pivot.role') === 'admin')
+                            @if ($memberRole === 'admin')
                                 <button type="button" class="listbox-option justify-start!"
                                     wire:click="makeReadonly" @click="open = false">
                                     {{ __('Make member') }}
                                 </button>
-                            @elseif (data_get($member, 'pivot.role') === 'member')
+                            @elseif ($memberRole === 'member')
                                 <button type="button" class="listbox-option justify-start!" wire:click="makeAdmin"
                                     @click="open = false">
                                     {{ __('Make admin') }}
                                 </button>
                             @endif
                         @endif
-                        @if (! (currentTeam()?->isGetOdooPlanTeam() && data_get($member, 'pivot.role') === 'owner'))
+                        @if (! (currentTeam()?->isGetOdooPlanTeam() && $memberRole === 'owner'))
                             <div class="my-1 border-t border-neutral-200 dark:border-white/[0.08]"></div>
                             <button type="button" class="listbox-option justify-start! text-error! hover:text-error!"
                                 wire:click="remove" @click="open = false">
@@ -96,9 +97,22 @@
         @endcan
     </div>
 </div>
+@if ($canEditLimits || $canGrantOdoo || $environmentChoices !== null)
+    <div class="flex flex-wrap gap-2 px-4 pb-3 sm:pl-[3.25rem]">
+        @if ($canEditLimits)
+            <x-team.member-section-toggle section="limits" title="{{ __('Limits') }}" :summary="$limitsSummary" />
+        @endif
+        @if ($canGrantOdoo)
+            <x-team.member-section-toggle section="odoo" title="{{ __('Odoo permissions') }}" :summary="$odooSummary" />
+        @endif
+        @if ($environmentChoices !== null)
+            <x-team.member-section-toggle section="environments" title="{{ __('Environments') }}" :summary="$environmentSummary" />
+        @endif
+    </div>
+@endif
 @if ($canEditLimits)
-    <form wire:submit="saveCreationLimits"
-        class="flex flex-col gap-3 border-b border-neutral-200 px-4 py-3 last:border-b-0 dark:border-white/[0.07]">
+    <form wire:submit="saveCreationLimits" x-show="section === 'limits'" x-cloak
+        class="flex flex-col gap-3 border-t border-neutral-200 px-4 py-4 sm:pl-[3.25rem] dark:border-white/[0.07]">
         <p class="text-[12px] text-neutral-500 dark:text-fg-dim">
             {{ __('These limits belong to this admin. Leave a field empty for no limit. A member never receives servers or S3.') }}
         </p>
@@ -136,7 +150,7 @@
                 <p class="text-[12px] text-neutral-500 dark:text-fg-dim">{{ __('Off unless you turn it on. A member cannot receive it.') }}</p>
             </div>
             <div class="flex items-end">
-                <x-forms.button type="submit" defaultClass="button button-highlighted">
+                <x-forms.button type="submit">
                     {{ __('Save limits') }}
                 </x-forms.button>
             </div>
@@ -144,7 +158,8 @@
     </form>
 @endif
 @if ($canGrantOdoo)
-    <form wire:submit="saveOdooAbilities" class="flex flex-col gap-2 px-4 py-3">
+    <form wire:submit="saveOdooAbilities" x-show="section === 'odoo'" x-cloak
+        class="flex flex-col items-start gap-2 border-t border-neutral-200 px-4 py-4 sm:pl-[3.25rem] dark:border-white/[0.07]">
         <p class="text-[12px] text-neutral-500 dark:text-fg-dim">{{ __('What this member can do in Odoo. Servers and S3 stay with the owner.') }}</p>
         @foreach ($grantableOdooAbilities as $ability)
             <label class="flex items-center gap-2 text-[13px]">
@@ -152,11 +167,12 @@
                 <span>{{ \App\Domain\Odoo\OdooAbilities::label($ability) }}</span>
             </label>
         @endforeach
-        <x-forms.button type="submit" defaultClass="button button-highlighted">{{ __('Save Odoo abilities') }}</x-forms.button>
+        <x-forms.button type="submit" class="mt-1">{{ __('Save Odoo abilities') }}</x-forms.button>
     </form>
 @endif
 @if ($environmentChoices !== null)
-    <form wire:submit="saveEnvironmentAccess" class="flex flex-col items-start gap-3 border-b border-neutral-200 px-4 py-3 last:border-b-0 dark:border-white/[0.07]">
+    <form wire:submit="saveEnvironmentAccess" x-show="section === 'environments'" x-cloak
+        class="flex flex-col items-start gap-3 border-t border-neutral-200 px-4 py-4 sm:pl-[3.25rem] dark:border-white/[0.07]">
         <x-team.environment-access :choices="$environmentChoices" />
         <x-forms.button type="submit">{{ __('Save access') }}</x-forms.button>
     </form>

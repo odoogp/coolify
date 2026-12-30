@@ -214,6 +214,34 @@ it('lets the platform owner limit a member and undo it', function () {
     expect(EnvironmentAccess::restrictions($this->member->fresh()))->toBe([]);
 });
 
+it('keeps the member settings closed behind buttons that show what is saved', function () {
+    signIn($this->platformOwner);
+    $this->member->teams()->updateExistingPivot($this->team->id, ['odoo_abilities' => json_encode(['odoo.staging.deploy', 'odoo.backup.create'])]);
+    $total = Environment::query()->whereRelation('project', 'team_id', $this->team->id)->count();
+
+    $html = Livewire::test(Member::class, ['member' => $this->member->fresh()])
+        ->assertSeeHtml('x-data="{ section: null }"')
+        ->assertSeeHtml('wire:submit="saveOdooAbilities" x-show="section === \'odoo\'" x-cloak')
+        ->assertSeeHtml('wire:submit="saveEnvironmentAccess" x-show="section === \'environments\'" x-cloak')
+        ->assertSee(__(':count of :total on', ['count' => 2, 'total' => 5]))
+        ->assertSee(__('Sees all'))
+        ->html();
+    expect(substr_count($html, 'data-member-section-toggle='))->toBe(2);
+
+    $chosen = __('Sees :count of :total', ['count' => 1, 'total' => $total]);
+    Livewire::test(Member::class, ['member' => $this->member->fresh()])
+        ->set('limitEnvironments', true)
+        ->set('environmentIds', [(string) $this->contagp['environment']->id])
+        ->assertSee(__('Sees all'))->assertDontSee($chosen)
+        ->call('saveEnvironmentAccess')
+        ->assertSee($chosen)
+        ->assertViewHas('memberRole', 'member')
+        ->assertSeeHtml('wire:click="makeAdmin"');
+
+    signIn($this->clientOwner);
+    Livewire::test(Member::class, ['member' => $this->platformOwner])->assertDontSeeHtml('data-member-section-toggle=');
+});
+
 it('rejects an empty choice and environments of another team', function () {
     $foreign = Project::factory()->create(['team_id' => Team::factory()->create()->id])->environments()->create(['name' => 'ajeno']);
     signIn($this->platformOwner);

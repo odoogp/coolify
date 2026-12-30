@@ -2,6 +2,7 @@
 
 namespace App\Actions\Service;
 
+use App\Jobs\SyncDomainBridgeJob;
 use App\Models\Service;
 use App\Notifications\Internal\GeneralNotification;
 use App\Support\OdooGit;
@@ -41,6 +42,10 @@ class StartService
         }
         if ($this->shouldStopBeforeStarting($pullLatestImages, $stopBeforeStart)) {
             StopService::run(service: $service, dockerCleanup: false);
+        }
+        // The address of an Odoo on another server is served through the main one.
+        if ($service->supportsOdooJupyter() && (int) $service->server_id !== 0) {
+            SyncDomainBridgeJob::dispatch((int) $service->id);
         }
         $service->saveComposeConfigs();
         $service->isConfigurationChanged(save: true);

@@ -64,7 +64,12 @@ class ServiceOpenGate
      */
     public static function mustWait(Service $service, string $url): bool
     {
-        return OdooGit::isCopyingData($service) || self::isWaiting($url);
+        $waiting = self::isWaiting($url);
+        if ($waiting) {
+            DomainBridge::requestSync($service);
+        }
+
+        return $waiting || OdooGit::isCopyingData($service);
     }
 
     /**
@@ -74,7 +79,8 @@ class ServiceOpenGate
     {
         $copying = OdooGit::isCopyingData($service);
         // Without the DNS record the certificate never arrives, so waiting alone does not help.
-        $lost = ! $copying && PlatformDomain::reaches($service->server, (string) parse_url($url, PHP_URL_HOST)) === false;
+        $host = (string) parse_url($url, PHP_URL_HOST);
+        $lost = ! $copying && PlatformDomain::reaches($service->server, $host) === false && DomainBridge::hostFor($service) !== $host;
 
         return OdooJupyter::waitingPageMarkup(
             message: (string) match (true) {

@@ -353,12 +353,15 @@ test('the platform owner can set an admin quota and an admin cannot', function (
 
     Livewire::test(TeamMember::class, ['member' => $this->admin])
         ->assertSee('Save limits')
+        ->assertSeeHtml('wire:submit="saveCreationLimits" x-show="section === \'limits\'" x-cloak')
+        ->assertSee('No limit')
         ->set('maxProjects', 2)
         ->set('maxEnvironments', '')
         ->set('maxMembers', 0)
         ->call('saveCreationLimits')
         ->assertHasNoErrors()
-        ->assertDispatched('success');
+        ->assertDispatched('success')
+        ->assertSee('2 set');
 
     $pivot = DB::table('team_user')->where('user_id', $this->admin->id)->where('team_id', $this->team->id)->first();
     expect((int) $pivot->max_projects)->toBe(2);

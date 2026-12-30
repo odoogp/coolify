@@ -3,6 +3,7 @@
 namespace App\Actions\Shared;
 
 use App\Models\Server;
+use App\Support\DomainBridge;
 use Lorisleiva\Actions\Concerns\AsAction;
 use PurplePixie\PhpDns\DNSQuery;
 use PurplePixie\PhpDns\DNSTypes;
@@ -97,6 +98,10 @@ class CheckDomainDns
             } catch (\Throwable) {
                 continue;
             }
+        }
+
+        if (DomainBridge::covers($server, $host)) {
+            return $this->result('ok', 'This address reaches the server through GetCloud. No DNS record is needed.', $expectedIp);
         }
 
         return $this->result('failed', dnsMismatchGuidanceMessage($expectedIp, $expectedIp), $expectedIp);

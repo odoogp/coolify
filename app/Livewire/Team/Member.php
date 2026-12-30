@@ -289,7 +289,15 @@ class Member extends Component
             && auth()->user()?->can('updateCreationLimits', $team)
             && $this->getMemberRole() === Role::ADMIN->value;
 
+        $environmentChoices = $this->canLimitEnvironments() ? EnvironmentAccess::options((int) $team->id) : null;
+        $pivot = $team === null ? null : $this->member->teams()->where('teams.id', $team->id)->first()?->pivot;
+
         return view('livewire.team.member', [
+            // El modelo pierde el pivot al volver del navegador; el rol se lee siempre de la base.
+            'memberRole' => $pivot?->role,
+            'limitsSummary' => $this->limitsSummary($pivot),
+            'odooSummary' => $this->odooSummary($pivot),
+            'environmentSummary' => $this->environmentSummary($pivot, $environmentChoices ?? []),
             'canEditLimits' => $canEditLimits,
             'usage' => $canEditLimits
                 ? app(AdminCreationQuota::class)->usage($this->member, $team->id)
@@ -301,7 +309,44 @@ class Member extends Component
                 && auth()->user()?->can('updateCreationLimits', $team)
                 && $this->getMemberRole() === Role::MEMBER->value,
             'grantableOdooAbilities' => OdooAbilities::GRANTABLE,
-            'environmentChoices' => $this->canLimitEnvironments() ? EnvironmentAccess::options((int) $team->id) : null,
+            'environmentChoices' => $environmentChoices,
+        ]);
+    }
+
+    /**
+     * Los resúmenes salen de lo guardado, no de lo que se está editando.
+     */
+    private function limitsSummary(mixed $pivot): string
+    {
+        $limits = collect(['max_projects', 'max_environments', 'max_members', 'max_production_branches', 'max_staging_branches', 'max_services'])
+            ->filter(fn (string $column): bool => data_get($pivot, $column) !== null)
+            ->count();
+
+        return $limits === 0 ? __('No limit') : trans_choice('{1} :count set|[2,*] :count set', $limits);
+    }
+
+    private function odooSummary(mixed $pivot): string
+    {
+        $raw = data_get($pivot, 'odoo_abilities');
+        $decoded = is_string($raw) ? json_decode($raw, true) : $raw;
+        $granted = is_array($decoded) ? OdooAbilities::onlyGrantable(array_map('strval', $decoded)) : [];
+
+        return __(':count of :total on', ['count' => count($granted), 'total' => count(OdooAbilities::GRANTABLE)]);
+    }
+
+    /**
+     * @param  list<array{id: int, label: string}>  $choices
+     */
+    private function environmentSummary(mixed $pivot, array $choices): string
+    {
+        $allowed = EnvironmentAccess::decode(data_get($pivot, 'environment_ids'));
+        if ($allowed === null) {
+            return __('Sees all');
+        }
+
+        return __('Sees :count of :total', [
+            'count' => count(array_intersect($allowed, array_column($choices, 'id'))),
+            'total' => count($choices),
         ]);
     }
 

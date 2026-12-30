@@ -20,6 +20,7 @@ use App\Models\StandaloneMongodb;
 use App\Models\StandaloneMysql;
 use App\Models\StandalonePostgresql;
 use App\Models\StandaloneRedis;
+use App\Support\DomainBridge;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -52,6 +53,10 @@ class DeleteResourceJob implements ShouldBeEncrypted, ShouldQueue
             });
 
             return;
+        }
+
+        if ($this->resource instanceof Service) {
+            DomainBridge::remove($this->resource);
         }
 
         try {
