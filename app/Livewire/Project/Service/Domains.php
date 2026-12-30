@@ -180,7 +180,7 @@ class Domains extends Component
             ? OdooGit::environmentSubdomain($project, $environment)
             : (string) ($profile?->subdomain ?? '');
         $this->odooWorkers = (int) ($branch?->workers ?? $profile?->workers ?? 0);
-        $this->odooBaseDomain = OdooGit::baseDomain();
+        $this->odooBaseDomain = OdooGit::environmentBaseDomain($environment);
         $this->odooProductionHost = $project !== null && $environment !== null && $environment->isProduction()
             ? OdooGit::projectHost($this->odooSubdomain, $this->odooBaseDomain, $environment->name, (int) $environment->id, true)
             : ($project !== null
@@ -216,7 +216,7 @@ class Domains extends Component
 
             $previewHost = OdooGit::projectHost(
                 $subdomain,
-                OdooGit::baseDomain(),
+                OdooGit::environmentBaseDomain($environment),
                 $environment->name,
                 (int) $environment->id,
                 $environment->isProduction(),

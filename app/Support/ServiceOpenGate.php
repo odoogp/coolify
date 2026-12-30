@@ -64,9 +64,16 @@ class ServiceOpenGate
      */
     public static function waitingPage(Service $service, string $url): string
     {
+        // Without the DNS record the certificate never arrives, so waiting alone does not help.
+        $lost = PlatformDomain::reaches($service->server, (string) parse_url($url, PHP_URL_HOST)) === false;
+
         return OdooJupyter::waitingPageMarkup(
-            message: (string) __('We are preparing the secure address of your site.'),
-            sub: (string) __('It usually takes less than a minute. This page opens it on its own.'),
+            message: (string) ($lost
+                ? __('The address of your site does not point to its server yet.')
+                : __('We are preparing the secure address of your site.')),
+            sub: (string) ($lost
+                ? __('Add the DNS record shown in Domains. This page opens your site on its own when it is ready.')
+                : __('It usually takes less than a minute. This page opens it on its own.')),
             readySub: (string) __('Opening your site…'),
             pollUrl: route('project.service.open.status', array_filter([
                 'project_uuid' => $service->environment->project->uuid,
@@ -74,7 +81,7 @@ class ServiceOpenGate
                 'service_uuid' => $service->uuid,
                 'to' => $url === OdooGit::publicHttpsUrl($service) ? null : $url,
             ])),
-            skipUrl: $url,
+            skipUrl: $lost ? null : $url,
         );
     }
 }

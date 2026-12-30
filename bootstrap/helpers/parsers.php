@@ -2926,10 +2926,11 @@ function serviceParser(Service $resource): Collection
         convertToArray($parsedServices),
         $odooDatabase,
         OdooGit::publicHttpsUrl($resource),
-        OdooGit::runtimeValue($resource, 'ODOO_LOGIN_TOKEN'),
+        OdooGit::loginKey($resource),
         OdooGit::runtimeValue($resource, 'ODOO_ADMIN_PASSWORD'),
         GpshOwnerModule::names(),
         OdooGit::workerCount($resource),
+        PlatformDomain::reaches($server, (string) parse_url(OdooGit::publicHttpsUrl($resource), PHP_URL_HOST)) !== false,
     )));
     $topLevel->put('services', $parsedServices);
 

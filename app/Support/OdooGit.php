@@ -9,6 +9,7 @@ use App\Domain\Odoo\OdooMail;
 use App\Domain\Odoo\OdooStaging;
 use App\Enums\ApplicationDeploymentStatus;
 use App\Enums\ProcessStatus;
+use App\Enums\ProxyTypes;
 use App\Jobs\SyncOdooAddonsJob;
 use App\Models\Application;
 use App\Models\ApplicationDeploymentQueue;
@@ -614,9 +615,57 @@ class OdooGit
         if ($service->environment_variables()->where('key', 'ODOO_ADMIN_PASSWORD')->doesntExist()) {
             self::rememberVariable($service, 'ODOO_ADMIN_PASSWORD', Str::password(20, symbols: false), false);
         }
-        if ($service->environment_variables()->where('key', 'ODOO_LOGIN_TOKEN')->doesntExist()) {
+        if ($service->environment_variables()->whereIn('key', ['ODOO_LOGIN_TOKEN', 'ODOO_LOGIN_SECRET'])->doesntExist()) {
             self::rememberVariable($service, 'ODOO_LOGIN_TOKEN', Str::password(40, symbols: false), false);
         }
+    }
+
+    /**
+     * Moves a service from the old reusable login token to signed one-time links. Only a start may call
+     * this: a container that is already running knows the old token until it is created again.
+     */
+    public static function ensureLoginSecret(Service $service): void
+    {
+        if (self::databaseName($service) === null) {
+            return;
+        }
+
+        self::rememberVariable($service, 'ODOO_LOGIN_SECRET', Str::password(64, symbols: false), false);
+        $service->environment_variables()->where('key', 'ODOO_LOGIN_TOKEN')->get()->each->delete();
+    }
+
+    /**
+     * The key this Odoo checks its login links with. It depends on the service, so a copied secret opens nothing else.
+     */
+    public static function loginKey(Service $service): string
+    {
+        $secret = self::runtimeValue($service, 'ODOO_LOGIN_SECRET');
+
+        return $secret === '' ? '' : hash_hmac('sha256', 'odoo-login|'.$service->uuid, $secret);
+    }
+
+    /**
+     * Permission for one request to Odoo: it lasts a minute and Odoo accepts it once.
+     *
+     * @return array<string, string>
+     */
+    private static function loginPermission(Service $service, string $purpose, string $subject = ''): array
+    {
+        $key = self::loginKey($service);
+        if ($key === '') {
+            $token = self::runtimeValue($service, 'ODOO_LOGIN_TOKEN');
+
+            return $token === '' ? [] : ['token' => $token];
+        }
+
+        $expires = (string) now()->addMinute()->getTimestamp();
+        $nonce = Str::random(32);
+
+        return [
+            'expires' => $expires,
+            'nonce' => $nonce,
+            'signature' => hash_hmac('sha256', implode('|', [$purpose, $subject, $expires, $nonce]), $key),
+        ];
     }
 
     public static function assignCopiedBranch(Service $service): void
@@ -628,7 +677,8 @@ class OdooGit
 
         $service->loadMissing('environment');
         self::rememberVariable($service, 'ODOO_DATABASE', $database, true);
-        self::rememberVariable($service, 'ODOO_LOGIN_TOKEN', Str::password(40, symbols: false), true);
+        self::rememberVariable($service, 'ODOO_LOGIN_SECRET', Str::password(64, symbols: false), true);
+        $service->environment_variables()->where('key', 'ODOO_LOGIN_TOKEN')->get()->each->delete();
         if ($service->environment_variables()->where('key', 'ODOO_ADMIN_PASSWORD')->doesntExist()) {
             self::rememberVariable($service, 'ODOO_ADMIN_PASSWORD', Str::password(20, symbols: false), false);
         }
@@ -771,8 +821,8 @@ class OdooGit
     public static function applyAdminPasswordViaHttp(Service $service, string $password): bool
     {
         $base = rtrim(self::publicHttpsUrl($service), '/');
-        $token = self::runtimeValue($service, 'ODOO_LOGIN_TOKEN');
-        if ($base === '' || $token === '') {
+        $permission = self::loginPermission($service, 'password', hash('sha256', trim($password)));
+        if ($base === '' || $permission === []) {
             return false;
         }
 
@@ -781,7 +831,7 @@ class OdooGit
                 ->withOptions(['verify' => false])
                 ->asJson()
                 ->post($base.'/_odoo/paas/set_admin_password', [
-                    'token' => $token,
+                    ...$permission,
                     'password' => $password,
                 ]);
         } catch (Throwable) {
@@ -1078,8 +1128,7 @@ class OdooGit
         }
 
         instant_remote_process([self::containersReadyCommand($service)], $server);
-        $host = parse_url(self::publicHttpsUrl($service), PHP_URL_HOST);
-        $command = is_string($host) ? self::httpsReadyCommand($host) : null;
+        $command = self::openReadyCommand($service);
         if ($command === null) {
             throw new RuntimeException('The staging service did not start.');
         }
@@ -1288,17 +1337,13 @@ BASH;
     public static function enterUrl(Service $service, ?string $login = null): string
     {
         $base = self::publicHttpsUrl($service);
-        $token = self::runtimeValue($service, 'ODOO_LOGIN_TOKEN');
-        if ($base === '' || $token === '') {
+        $login = is_string($login) && preg_match('/^[A-Za-z0-9.@+_-]{1,128}$/', $login) === 1 ? $login : '';
+        $permission = self::loginPermission($service, 'connect', $login);
+        if ($base === '' || $permission === []) {
             return $base;
         }
 
-        $url = $base.'/_odoo/paas/connect?token='.urlencode($token);
-        if (is_string($login) && preg_match('/^[A-Za-z0-9.@+_-]{1,128}$/', $login) === 1) {
-            $url .= '&login='.urlencode($login);
-        }
-
-        return $url;
+        return $base.'/_odoo/paas/connect?'.http_build_query($login === '' ? $permission : [...$permission, 'login' => $login]);
     }
 
     /**
@@ -1412,15 +1457,13 @@ BASH;
     private static function internalUsersFromHttp(Service $service): array
     {
         $base = self::publicHttpsUrl($service);
-        $token = self::runtimeValue($service, 'ODOO_LOGIN_TOKEN');
-        if ($base === '' || $token === '') {
+        $permission = self::loginPermission($service, 'users');
+        if ($base === '' || $permission === []) {
             return [];
         }
 
         try {
-            $response = Http::timeout(8)->withOptions(['verify' => false])->get($base.'/_odoo/paas/users', [
-                'token' => $token,
-            ]);
+            $response = Http::timeout(8)->withOptions(['verify' => false])->get($base.'/_odoo/paas/users', $permission);
         } catch (Throwable) {
             return [];
         }
@@ -1510,11 +1553,35 @@ BASH;
         return $mainId === null || (int) $mainId === (int) $environment->id;
     }
 
+    /**
+     * The domain the address of this environment ends in. A staging environment on a server with its own
+     * wildcard domain uses that one, which already points there. An address that exists is never moved.
+     */
+    public static function environmentBaseDomain(?Environment $environment): string
+    {
+        $base = self::baseDomain();
+        if ($base === '' || ! $environment instanceof Environment || $environment->isProduction()) {
+            return $base;
+        }
+        $service = $environment->services()->with('server.settings')->get()->first(
+            fn (Service $service): bool => OdooJupyter::isOdooCompose((string) $service->docker_compose_raw)
+        );
+        $server = $service?->server;
+        // An external proxy (EasyPanel) only issues certificates for the platform's own domain.
+        if ($server === null || $server->proxyType() === ProxyTypes::NONE->value) {
+            return $base;
+        }
+        $own = self::normalizedBaseDomain((string) data_get($server, 'settings.wildcard_domain'));
+        $current = (string) parse_url(self::publicHttpsUrl($service), PHP_URL_HOST);
+
+        return $own === '' || str_ends_with($current, '-'.$environment->id.'.'.$base) ? $base : $own;
+    }
+
     public static function hostFor(Project $project, ?Environment $environment = null): string
     {
         return self::projectHost(
             self::environmentSubdomain($project, $environment),
-            self::normalizedBaseDomain((string) (instanceSettings()->odoo_base_domain ?? '')),
+            self::environmentBaseDomain($environment),
             $environment?->name,
             (int) ($environment->id ?? 0),
             $environment instanceof Environment ? $environment->isProduction() : true,
@@ -2052,13 +2119,25 @@ BASH;
     /**
      * One remote command. The deploy stays running until this host has a real certificate and Odoo answers.
      */
-    public static function httpsReadyCommand(string $host): ?string
+    /**
+     * Waits for the certificate only when it can arrive: Let's Encrypt has to reach this server through the address.
+     */
+    public static function openReadyCommand(Service $service): ?string
+    {
+        $host = parse_url(self::publicHttpsUrl($service), PHP_URL_HOST);
+
+        return is_string($host)
+            ? self::httpsReadyCommand($host, PlatformDomain::reaches($service->server, $host) !== false)
+            : null;
+    }
+
+    public static function httpsReadyCommand(string $host, bool $needsCertificate = true): ?string
     {
         if (preg_match('/^[a-z0-9.-]+$/', $host) !== 1) {
             return null;
         }
 
-        $script = 'host='.escapeshellarg($host).'; ready=0; for i in $(seq 1 120); do issuer=$(echo | openssl s_client -connect 127.0.0.1:443 -servername "$host" 2>/dev/null | openssl x509 -noout -issuer 2>/dev/null || true); code=$(curl -skL --resolve "$host:443:127.0.0.1" --max-time 8 -o /tmp/gpsh-https-body -w "%{http_code}" "https://$host/web/login" || true); if printf "%s" "$issuer" | grep -qi encrypt && printf "%s" "$issuer" | grep -qiv traefik && case "$code" in 2*|3*) true ;; *) false ;; esac && ! grep -q "no available server" /tmp/gpsh-https-body && ! grep -q "se actualiza sola" /tmp/gpsh-https-body && grep -Eqi "oe_login|/web/login|odoo" /tmp/gpsh-https-body; then echo "Odoo is ready for $host"; ready=1; break; fi; echo "Waiting until Odoo can be opened on $host ($code)"; sleep 5; done; rm -f /tmp/gpsh-https-body; test "$ready" = 1';
+        $script = 'host='.escapeshellarg($host).'; ready=0; for i in $(seq 1 120); do issuer=$(echo | openssl s_client -connect 127.0.0.1:443 -servername "$host" 2>/dev/null | openssl x509 -noout -issuer 2>/dev/null || true); code=$(curl -skL --resolve "$host:443:127.0.0.1" --max-time 8 -o /tmp/gpsh-https-body -w "%{http_code}" "https://$host/web/login" || true); if '.($needsCertificate ? 'printf "%s" "$issuer" | grep -qi encrypt && printf "%s" "$issuer" | grep -qiv traefik && ' : '').'case "$code" in 2*|3*) true ;; *) false ;; esac && ! grep -q "no available server" /tmp/gpsh-https-body && ! grep -q "se actualiza sola" /tmp/gpsh-https-body && grep -Eqi "oe_login|/web/login|odoo" /tmp/gpsh-https-body; then echo "Odoo is ready for $host"; ready=1; break; fi; echo "Waiting until Odoo can be opened on $host ($code)"; sleep 5; done; rm -f /tmp/gpsh-https-body; test "$ready" = 1';
 
         return 'bash -c '.escapeshellarg($script);
     }

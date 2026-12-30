@@ -2167,7 +2167,7 @@ it('turns an existing odoo link into https', function () {
         'environment_id' => $production->id,
         'docker_compose_raw' => "services:\n  odoo:\n    image: odoo:20\n",
     ]);
-    $application = ServiceApplication::factory()->create([
+    $application = ServiceApplication::create([
         'service_id' => $service->id,
         'name' => 'odoo',
         'image' => 'odoo:20',
@@ -2183,7 +2183,10 @@ it('turns an existing odoo link into https', function () {
     $this->project->update(['name' => 'Mi Empresa']);
     OdooGit::prepareInstance($service);
 
-    expect(OdooGit::enterUrl($service->fresh()))->toStartWith('https://odoo.example.test/_odoo/paas/connect?token=')
+    OdooGit::ensureLoginSecret($service);
+    config(['cache.default' => 'array', 'app.maintenance.driver' => 'file']);
+
+    expect(OdooGit::enterUrl($service->fresh()))->toStartWith('https://odoo.example.test/_odoo/paas/connect?expires=')
         ->and(OdooGit::databaseList($service->fresh()))->toBe([
             ['name' => 'mi_empresa_production', 'disabled' => false],
         ]);
@@ -2192,7 +2195,7 @@ it('turns an existing odoo link into https', function () {
         'project_uuid' => $this->project->uuid,
         'environment_uuid' => $production->uuid,
         'service_uuid' => $service->uuid,
-    ]))->assertRedirect(OdooGit::enterUrl($service->fresh()));
+    ]))->assertRedirectContains('https://odoo.example.test/_odoo/paas/connect?expires=');
 });
 
 it('turns a non-odoo catalog service fqdn into https so Traefik can terminate TLS', function () {
@@ -2628,6 +2631,7 @@ it('builds the odoo mail env from the instance smtp and not from the project', f
 });
 
 it('gives production and staging their own hosts and connects as a chosen user', function () {
+    config(['cache.default' => 'array', 'app.maintenance.driver' => 'file']);
     instanceSettings()->update(['odoo_base_domain' => 'dev.odoo.com']);
     $this->project->odooProfile->update(['subdomain' => 'arielmim97-20demo', 'workers' => 2]);
     $production = $this->project->environments()->where('name', 'production')->first();
@@ -2641,7 +2645,7 @@ it('gives production and staging their own hosts and connects as a chosen user',
         'environment_id' => $production->id,
         'docker_compose_raw' => "services:\n  odoo:\n    image: odoo:20\n",
     ]);
-    $application = ServiceApplication::factory()->create([
+    $application = ServiceApplication::create([
         'service_id' => $service->id,
         'name' => 'odoo',
         'image' => 'odoo:20',
@@ -2674,7 +2678,7 @@ it('gives production and staging their own hosts and connects as a chosen user',
         'project_uuid' => $this->project->uuid,
         'environment_uuid' => $production->uuid,
         'service_uuid' => $service->uuid,
-    ]).'?login=demo')->assertRedirect(OdooGit::enterUrl($service->fresh(), 'demo'));
+    ]).'?login=demo')->assertRedirectContains('login=demo');
 });
 
 it('copies the production database and files into staging and neutralizes only that copy', function () {
@@ -3101,8 +3105,8 @@ it('assigns the odoo admin password over the paas http endpoint', function () {
         'fqdn' => 'https://odoo-keys.example.test',
         'exclude_from_status' => false,
     ]);
-    $token = OdooGit::runtimeValue($service->fresh(), 'ODOO_LOGIN_TOKEN');
-    expect($token)->not->toBe('');
+    OdooGit::ensureLoginSecret($service);
+    $key = OdooGit::loginKey($service->fresh());
 
     Http::fake([
         'odoo-keys.example.test/_odoo/paas/set_admin_password' => Http::response('gpsh-password-set', 200),
@@ -3110,9 +3114,10 @@ it('assigns the odoo admin password over the paas http endpoint', function () {
 
     expect(OdooGit::applyAdminPasswordViaHttp($service->fresh(), 'AssignedPass99'))->toBeTrue();
 
-    Http::assertSent(function ($request) use ($token) {
+    Http::assertSent(function ($request) use ($key) {
         return str_contains($request->url(), '/_odoo/paas/set_admin_password')
-            && $request['token'] === $token
+            && ! isset($request['token'])
+            && $request['signature'] === hash_hmac('sha256', implode('|', ['password', hash('sha256', 'AssignedPass99'), $request['expires'], $request['nonce']]), $key)
             && $request['password'] === 'AssignedPass99';
     });
 });

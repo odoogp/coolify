@@ -46,9 +46,13 @@ class GpshNotice extends Model
         }
 
         if ($this->kind === 'accessible') {
-            $open = OdooGit::enterUrl($service);
-            if ($open !== '') {
-                return $open;
+            // Through the panel, which checks access and makes a login link that lasts a minute.
+            if (OdooGit::publicHttpsUrl($service) !== '') {
+                return route('project.service.odoo.enter', [
+                    'project_uuid' => $project->uuid,
+                    'environment_uuid' => $environment->uuid,
+                    'service_uuid' => $service->uuid,
+                ]);
             }
         }
 
@@ -64,7 +68,7 @@ class GpshNotice extends Model
             return (string) $this->action_label;
         }
 
-        if ($this->kind === 'accessible' && is_string($this->href()) && ! str_starts_with((string) $this->href(), url('/'))) {
+        if ($this->kind === 'accessible' && str_ends_with((string) $this->href(), '/enter')) {
             return __('Open Odoo');
         }
 

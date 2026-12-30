@@ -37,6 +37,6 @@ class OdooEnterController extends Controller
             ]);
         }
 
-        return redirect()->away($url);
+        return redirect()->away($url)->header('Cache-Control', 'no-store');
     }
 }

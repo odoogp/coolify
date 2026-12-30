@@ -182,7 +182,7 @@ it('announces when the instance is up and when it can be opened', function () {
         'status' => 'running:healthy',
     ]);
 
-    expect($accessible->fresh()->href())->toStartWith('https://odoo.example.test');
+    expect($accessible->fresh()->href())->toEndWith('/service/'.$service->uuid.'/enter');
 
     $this->actingAs($this->client);
     Livewire::test(GpshNoticeBell::class)

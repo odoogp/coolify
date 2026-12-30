@@ -25,6 +25,7 @@ class StartService
         OdooGit::ensureLaunchAllowed($service);
         OdooGit::cloneIntoService($service);
         OdooGit::reinstallOwnerPackageIntoService($service);
+        OdooGit::ensureLoginSecret($service);
         OdooGit::prepareInstance($service);
         $service->parse();
         if ($service->jupyter_enabled) {
@@ -69,8 +70,7 @@ class StartService
             $commands[] = "echo 'Waiting until the service containers are running.'";
             $commands[] = OdooGit::containersReadyCommand($service);
         }
-        $host = parse_url(OdooGit::publicHttpsUrl($service), PHP_URL_HOST);
-        $httpsReady = is_string($host) && $service->supportsOdooJupyter() ? OdooGit::httpsReadyCommand($host) : null;
+        $httpsReady = $service->supportsOdooJupyter() ? OdooGit::openReadyCommand($service) : null;
         if ($httpsReady !== null) {
             $commands[] = "echo 'Waiting until HTTPS is applied and Odoo answers.'";
             $commands[] = $httpsReady;

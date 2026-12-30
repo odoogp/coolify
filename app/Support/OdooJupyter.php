@@ -1589,7 +1589,7 @@ try:
     token = "__ODOO_TOKEN__"
     admin_password = "__ODOO_PASSWORD__" or "admin"
     (root / "controllers" / "enter.py").write_text(
-        "import hmac\n"
+        "import hashlib, hmac, os, re, time\n"
         "import odoo\n"
         "from odoo import http\n"
         "from odoo.http import request\n"
@@ -1597,9 +1597,29 @@ try:
         "ADMIN_PASSWORD = " + repr(admin_password) + "\n"
         "DATABASE = " + repr(database) + "\n"
         "class GpshEnter(http.Controller):\n"
-        "    def _ok(self, token):\n"
-        "        given = token or ''\n"
-        "        return bool(TOKEN) and len(given) == len(TOKEN) and hmac.compare_digest(given, TOKEN)\n"
+        "    def _ok(self, purpose, subject, sent):\n"
+        "        expires, nonce, given = (str(sent.get(name) or '') for name in ('expires', 'nonce', 'signature'))\n"
+        "        if not TOKEN or not re.fullmatch('[0-9]{10}', expires) or not re.fullmatch('[A-Za-z0-9]{32}', nonce):\n"
+        "            return False\n"
+        "        if not time.time() <= int(expires) <= time.time() + 300:\n"
+        "            return False\n"
+        "        wanted = hmac.new(TOKEN.encode(), '|'.join((purpose, subject, expires, nonce)).encode(), hashlib.sha256).hexdigest()\n"
+        "        return hmac.compare_digest(given.encode(), wanted.encode()) and self._first_use(nonce)\n"
+        "    def _first_use(self, nonce):\n"
+        "        # A file, not memory: every Odoo worker has to know that the link was already used.\n"
+        "        folder = '/tmp/gpsh_used'\n"
+        "        try:\n"
+        "            os.makedirs(folder, mode=0o700, exist_ok=True)\n"
+        "            os.close(os.open(os.path.join(folder, nonce), os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))\n"
+        "        except OSError:\n"
+        "            return False\n"
+        "        for name in os.listdir(folder):\n"
+        "            try:\n"
+        "                if os.path.getmtime(os.path.join(folder, name)) < time.time() - 900:\n"
+        "                    os.remove(os.path.join(folder, name))\n"
+        "            except OSError:\n"
+        "                pass\n"
+        "        return True\n"
         "    def _open(self):\n"
         "        registry = odoo.modules.registry.Registry(DATABASE)\n"
         "        cr = registry.cursor()\n"
@@ -1617,9 +1637,9 @@ try:
         "            '<details><summary>Ver detalle t\u00e9cnico</summary><pre>' + detail + '</pre></details></main></body></html>')\n"
         "        return request.make_response(page, status=500, headers=[('Content-Type', 'text/html; charset=utf-8')])\n"
         "    @http.route('/_odoo/paas/users', type='http', auth='none', csrf=False, sitemap=False)\n"
-        "    def users(self, token=None, **kwargs):\n"
+        "    def users(self, **kwargs):\n"
         "        import json\n"
-        "        if not self._ok(token):\n"
+        "        if not self._ok('users', '', kwargs):\n"
         "            return request.make_response('[]', headers=[('Content-Type', 'application/json')])\n"
         "        cr, env = self._open()\n"
         "        try:\n"
@@ -1629,8 +1649,8 @@ try:
         "            cr.close()\n"
         "        return request.make_response(json.dumps(payload), headers=[('Content-Type', 'application/json')])\n"
         "    @http.route('/_odoo/paas/connect', type='http', auth='none', csrf=False, sitemap=False)\n"
-        "    def enter(self, token=None, login=None, **kwargs):\n"
-        "        if not self._ok(token):\n"
+        "    def enter(self, login=None, **kwargs):\n"
+        "        if not self._ok('connect', login or '', kwargs):\n"
         "            return request.redirect('/web/login')\n"
         "        wanted = login or 'admin'\n"
         "        try:\n"
@@ -1659,9 +1679,8 @@ try:
         "            payload = {}\n"
         "        if not isinstance(payload, dict):\n"
         "            payload = {}\n"
-        "        tip = str(payload.get('password') or request.params.get('password') or '').strip()\n"
-        "        token = str(payload.get('token') or request.params.get('token') or '')\n"
-        "        if not self._ok(token) or not tip or len(tip) > 128:\n"
+        "        tip = str(payload.get('password') or '').strip()\n"
+        "        if not tip or len(tip) > 128 or not self._ok('password', hashlib.sha256(tip.encode()).hexdigest(), payload):\n"
         "            return request.make_response('denied', status=403)\n"
         "        cr, env = self._open()\n"
         "        try:\n"
@@ -2146,7 +2165,7 @@ BASH));
      * @param  list<string>  $modules
      * @return array<string, mixed>
      */
-    public static function alignParsedServices(array $services, ?string $database = null, string $url = '', string $token = '', string $password = '', array $modules = [], int $workers = 0): array
+    public static function alignParsedServices(array $services, ?string $database = null, string $url = '', string $token = '', string $password = '', array $modules = [], int $workers = 0, bool $sharedCertificate = true): array
     {
         foreach ($services as $name => &$service) {
             if (! is_array($service) || $name === self::STDLIB_SERVICE_NAME || $name === self::OWNER_SERVICE_NAME) {
@@ -2238,7 +2257,9 @@ BASH));
             }
         }
 
-        return self::shareOdooCertificate($services);
+        // One certificate covers Odoo and Jupyter, so it fails for both when Odoo's address does not reach
+        // the server. Then Jupyter asks for its own.
+        return $sharedCertificate ? self::shareOdooCertificate($services) : $services;
     }
 
     /**

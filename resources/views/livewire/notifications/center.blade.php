@@ -112,7 +112,7 @@
                             </div>
                             @php($noticeHref = $notice->href())
                             @if ($noticeHref)
-                                <a href="{{ $noticeHref }}" @unless (str_starts_with($noticeHref, url('/'))) target="_blank" rel="noopener" @endunless
+                                <a href="{{ $noticeHref }}" @unless (str_starts_with($noticeHref, url('/')) && ! str_ends_with($noticeHref, '/enter')) target="_blank" rel="noopener" @endunless
                                     class="mt-1 block text-sm font-medium hover:underline">{{ $notice->title }}</a>
                             @else
                                 <p class="mt-1 text-sm font-medium">{{ $notice->title }}</p>

@@ -113,6 +113,34 @@ class PlatformDomain
         return $known ? $base : null;
     }
 
+    /**
+     * Whether this host already leads to the server. Null when it cannot be told (no public IP, or Cloudflare in front).
+     */
+    public static function reaches(?Server $server, string $host): ?bool
+    {
+        if (! $server instanceof Server || $host === '' || (self::$resolver === null && app()->runningUnitTests())) {
+            return null;
+        }
+        $address = $server->public_ip ?: serverDnsTargetIp($server);
+        if (filter_var($address, FILTER_VALIDATE_IP) === false) {
+            return null;
+        }
+
+        $key = 'host-reaches:'.$host.':'.$address;
+        $known = Cache::get($key);
+        if (is_bool($known)) {
+            return $known;
+        }
+        $addresses = self::addresses($host);
+        if (! in_array($address, $addresses, true) && collect($addresses)->contains(fn (string $ip): bool => isCloudflareIp($ip))) {
+            return null;
+        }
+        $known = in_array($address, $addresses, true);
+        Cache::put($key, $known, $known ? 600 : 30);
+
+        return $known;
+    }
+
     private static function prefix(Service $service, string $app): string
     {
         $project = self::slug((string) $service->environment?->project?->name, 40);

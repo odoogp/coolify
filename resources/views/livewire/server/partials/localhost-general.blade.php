@@ -100,7 +100,7 @@
                                 ])->all()" :disabled="$isValidating || !auth()->user()->can('update', $server)" />
                             <x-forms.input canGate="update" :canResource="$server"
                                 placeholder="https://example.com" id="wildcardDomain" label="{{ __('Wildcard domain') }}"
-                                helper="{{ __('New resources can receive generated subdomains from this domain.') }}"
+                                helper="{{ __('New resources and Odoo staging environments can receive generated subdomains from this domain.') }}"
                                 :disabled="$isValidating" />
                         </div>
                     </x-application.settings-section>
