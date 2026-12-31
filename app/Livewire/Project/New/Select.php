@@ -339,7 +339,7 @@ class Select extends Component
         if ($fetchedAt instanceof CarbonImmutable) {
             return $fetchedAt
                 ->timezone(config('app.timezone'))
-                ->format('M j, Y H:i');
+                ->translatedFormat(__('M j, Y H:i'));
         }
 
         return $this->formatLastModified($this->serviceTemplatesPath());
@@ -366,7 +366,7 @@ class Select extends Component
         try {
             return CarbonImmutable::parse($timestamp)
                 ->timezone(config('app.timezone'))
-                ->format('M j, Y H:i');
+                ->translatedFormat(__('M j, Y H:i'));
         } catch (\Throwable) {
             return null;
         }
@@ -398,7 +398,7 @@ class Select extends Component
 
         return CarbonImmutable::createFromTimestamp(filemtime($path))
             ->timezone(config('app.timezone'))
-            ->format('M j, Y H:i');
+            ->translatedFormat(__('M j, Y H:i'));
     }
 
     public function setType(string $type)

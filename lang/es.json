@@ -1,4 +1,6 @@
 {
+    "M j, Y H:i": "j M Y",
+    "Select": "Elegir",
     "Loading resources...": "Cargando recursos…",
     "category.proxy": "Proxy",
     "category.email": "Correo",
