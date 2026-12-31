@@ -121,7 +121,7 @@
         {{-- Quick day/night switch; the user menu keeps the full theme list. --}}
         <button type="button" data-theme-toggle
             x-data="{ dark: document.documentElement.classList.contains('dark') }"
-            @click="dark = ! dark; localStorage.setItem('theme', dark ? 'dark' : 'light'); window.applyStoredTheme?.()"
+            @click="dark = ! dark; localStorage.setItem('theme', dark ? 'dark' : 'light'); window.changeTheme($el)"
             :title="dark ? @js(__('Light mode')) : @js(__('Dark mode'))"
             :aria-label="dark ? @js(__('Light mode')) : @js(__('Dark mode'))"
             class="menu-item w-8 shrink-0 justify-center px-0">

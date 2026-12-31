@@ -10,10 +10,10 @@
             localStorage.setItem('theme', this.theme);
             window.applyStoredTheme();
         },
-        setTheme(type) {
+        setTheme(type, button = null) {
             this.theme = type;
             localStorage.setItem('theme', type);
-            window.applyStoredTheme();
+            window.changeTheme(button);
         },
         previewAccent(color) {
             this.themeColor = color;
@@ -59,7 +59,7 @@
                     ['value' => 'custom', 'label' => __('Custom Dark'), 'description' => __('Original dark accent.'), 'preview' => 'bg-[#2a1848]'],
                 ] as $option)
                     <div role="button" tabindex="0"
-                        @click="setTheme('{{ $option['value'] }}')"
+                        @click="setTheme('{{ $option['value'] }}', $el)"
                         @keydown.enter.prevent="setTheme('{{ $option['value'] }}')"
                         class="group relative overflow-hidden rounded-[10px] border border-neutral-200 bg-white text-left transition-[border-color,box-shadow] hover:border-neutral-300 hover:shadow-sm dark:border-white/[0.07] dark:bg-white/[0.025] dark:hover:border-white/[0.12]"
                         :class="theme === '{{ $option['value'] }}'

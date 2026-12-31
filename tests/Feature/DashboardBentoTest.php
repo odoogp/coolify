@@ -58,9 +58,9 @@ it('shows projects, plan and backup boxes to the owner', function () {
         ->assertSee(__('It was saved correctly.'));
 });
 
-it('says when the plan expired', function () {
+it('says when the plan expired, even with the team still cached', function () {
+    $this->owner->currentTeam();
     $this->team->forceFill(['getodoo_plan_paid_until' => '2026-12-10'])->save();
-    session(['currentTeam' => $this->team->fresh()]);
 
     Livewire::test(Dashboard::class)->assertSee(__('It expired on :date', ['date' => '10 Dec']));
 });
@@ -86,7 +86,7 @@ it('hides plan, servers and backups from a member limited to some environments',
     Livewire::test(Dashboard::class)
         ->assertDontSee('Plan Inicio')
         ->assertDontSee(__('Last backup'))
-        ->assertDontSee(__('View all servers'));
+        ->assertDontSee(__('View servers'));
 });
 
 it('puts a failing backup before a newer good one', function () {

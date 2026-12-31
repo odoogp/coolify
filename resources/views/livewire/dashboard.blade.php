@@ -87,7 +87,7 @@
                 $statCards[] = [
                     'label' => __('Servers'), 'value' => $readyServers, 'suffix' => '/ '.$servers->count().' '.__('ready'),
                     'icon' => 'servers', 'tone' => 'slate', 'detail' => null,
-                    'href' => route('server.index'), 'link' => __('View all servers'),
+                    'href' => route('server.index'), 'link' => __('View servers'),
                 ];
             }
             if ($planTeam) {
@@ -202,7 +202,7 @@
                                     $firstEnvironment = $project->environments->first();
                                     $projectRows = $resourceRowsByProject[$project->id] ?? collect();
                                 @endphp
-                                <article class="relative -mx-2 flex min-w-0 items-center gap-3 rounded-lg px-2 py-3 hover:bg-neutral-900/[0.03] dark:hover:bg-white/[0.04]"
+                                <article class="group relative flex min-w-0 items-center gap-3 py-3"
                                     wire:key="dashboard-project-{{ $project->uuid }}">
                                     <a href="{{ $project->navigateTo() }}" {{ wireNavigate() }} class="absolute inset-0 rounded-lg"
                                         aria-label="Open {{ $project->name }}"></a>
@@ -215,7 +215,7 @@
                                         @endif
                                     </span>
                                     <div class="min-w-0 flex-1">
-                                        <h3 class="text-[14px]! leading-5! font-semibold! feature-tile-title break-words text-black dark:text-fg">{{ $project->name }}</h3>
+                                        <h3 class="text-[14px]! leading-5! font-semibold! group-hover:underline feature-tile-title break-words text-black dark:text-fg">{{ $project->name }}</h3>
                                         <p class="text-[12px] feature-tile-copy break-words text-neutral-500 dark:text-fg-faint">{{ $project->description ?: __('No description') }}</p>
                                     </div>
                                     @if ($projectRows->isNotEmpty())

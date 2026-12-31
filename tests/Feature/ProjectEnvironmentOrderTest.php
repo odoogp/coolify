@@ -70,7 +70,10 @@ test('an empty or unknown order changes nothing', function () {
 
 test('the list shows a drag handle and the custom order option', function () {
     Livewire::test(ProjectShow::class, ['project_uuid' => $this->project->uuid])
-        ->assertSeeHtml('draggable="true"')
+        ->assertSeeHtml('data-drag-handle')
+        ->assertSeeHtml(':data-drag-item="environment.uuid"')
+        // The browser's own drag only carries the dots of the handle, not the row.
+        ->assertDontSeeHtml('draggable="true"')
         ->assertSeeHtml('startDrag($event, environment.uuid)')
         ->assertSeeHtml("value: 'manual'");
 });

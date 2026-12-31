@@ -76,7 +76,8 @@ class Dashboard extends Component
 
         return view('livewire.dashboard', [
             'showServers' => ! $isRestricted,
-            'planTeam' => ! $isRestricted && $this->canSeePlan($team) ? $team : null,
+            // The current team is cached for an hour; a payment must show right away.
+            'planTeam' => ! $isRestricted && $this->canSeePlan($team) ? Team::query()->with('getodooPlan')->find($team->id) : null,
             // Backups name things from every environment, so a limited member does not see them.
             'showBackup' => ! $isRestricted,
             'lastBackup' => ! $isRestricted && $team instanceof Team ? LastBackup::for($team) : null,

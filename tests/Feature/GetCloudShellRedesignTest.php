@@ -64,7 +64,7 @@ it('shows the sidebar as one flat list with a day and night switch', function ()
         ->not->toContain("{{ __('Work') }}")
         ->not->toContain("{{ __('Infrastructure') }}")
         ->toContain('data-theme-toggle')
-        ->toContain('window.applyStoredTheme')
+        ->toContain('window.changeTheme($el)')
         ->toContain('WorkspaceNavigation::sidebar()');
 });
 
@@ -149,7 +149,7 @@ it('shows four stat boxes on the dashboard with where to go next', function () {
         ->assertSeeHtml('data-status-strip')
         ->assertSeeHtml('gc-stat')
         ->assertSee(__('View all projects'))
-        ->assertSee(__('View all servers'))
+        ->assertSee(__('View servers'))
         ->assertSee(__('See which ones'))
         ->assertSeeHtml('id="needs-attention"');
 });

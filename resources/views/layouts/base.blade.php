@@ -54,6 +54,74 @@
 
             document.querySelector('meta[name=theme-color]')?.setAttribute('content', isDark ? '#0B1220' : '#F8FAFC');
         };
+        /**
+         * Applies the stored theme; going from day to night (or back) it is animated from `origin`,
+         * the element that was pressed. Without browser support or with reduced motion it just changes.
+         */
+        window.changeTheme = (origin = null) => {
+            const root = document.documentElement;
+            const theme = localStorage.theme || 'light';
+            const toDark = !['light', 'crystal-light'].includes(theme) && (theme !== 'system' || matchMedia('(prefers-color-scheme: dark)').matches);
+
+            if (root.classList.contains('dark') === toDark || !document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                window.applyStoredTheme();
+
+                return;
+            }
+
+            const box = origin?.getBoundingClientRect?.();
+            const x = box?.width ? box.left + box.width / 2 : innerWidth / 2;
+            const y = box?.width ? box.top + box.height / 2 : innerHeight;
+            const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+            const astro = document.createElement('div');
+            const size = 120;
+            const duration = 1350;
+
+            window.themeTransition?.skipTransition();
+            astro.className = toDark ? 'gc-astro is-moon' : 'gc-astro';
+            astro.setAttribute('aria-hidden', 'true');
+            root.classList.add('gc-theme-switch');
+
+            const transition = window.themeTransition = document.startViewTransition(() => {
+                window.applyStoredTheme();
+                document.body.append(astro);
+            });
+
+            transition.ready.then(() => {
+                const at = (left, top, scale) => `translate(${left - size / 2}px, ${top - size / 2}px) scale(${scale})`;
+                const topY = Math.max(110, innerHeight * 0.26);
+
+                root.animate(
+                    { clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
+                    { duration, easing: 'cubic-bezier(.5, 0, .25, 1)', fill: 'both', pseudoElement: '::view-transition-new(root)' },
+                );
+                root.animate(
+                    [
+                        { transform: at(x, y, 0.15), opacity: 0 },
+                        { transform: at(x + (innerWidth / 2 - x) * 0.45, y + (topY - y) * 0.78, 0.9), opacity: 1, offset: 0.3 },
+                        { transform: at(innerWidth / 2, topY, 1), opacity: 1, offset: 0.62 },
+                        { transform: at(innerWidth / 2, topY - 6, 1.02), opacity: 1, offset: 0.86 },
+                        { transform: at(innerWidth / 2, topY - 26, 1.12), opacity: 0 },
+                    ],
+                    { duration, easing: 'linear', fill: 'both', pseudoElement: '::view-transition-group(gc-astro)' },
+                );
+                astro.animate(
+                    { background: toDark ? ['#ffd34d', '#f3f5fb'] : ['#f3f5fb', '#ffd34d'] },
+                    { duration: duration * 0.6, fill: 'both' },
+                );
+                astro.animate(
+                    { '--gc-shade': toDark ? ['140px', '40px'] : ['40px', '140px'] },
+                    { duration: duration * 0.7, easing: 'ease-in-out', fill: 'both' },
+                );
+            }).catch(() => {});
+
+            transition.finished.catch(() => {}).finally(() => {
+                astro.remove();
+                if (window.themeTransition === transition) {
+                    root.classList.remove('gc-theme-switch');
+                }
+            });
+        };
         window.previewThemeAccent = (color) => {
             const theme = localStorage.theme === 'purple' ? 'custom' : (localStorage.theme || 'light');
             const accents = window.readThemeAccents();

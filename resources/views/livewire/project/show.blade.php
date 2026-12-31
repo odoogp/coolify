@@ -432,8 +432,8 @@
                 <div class="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
                     <template x-for="environment in paginatedEnvironments" :key="environment.uuid">
                         <article
-                            x-on:dragover.prevent="dragOver(environment.uuid)" x-on:drop.prevent="endDrag()"
-                            :class="dragging === environment.uuid ? 'opacity-50 ring-2 ring-accent/60' : ''"
+                            :data-drag-item="environment.uuid"
+                            :class="dragging === environment.uuid ? 'is-drag-slot' : ''"
                             class="group relative flex min-h-28 flex-col rounded-xl border border-neutral-200 bg-white p-3 shadow-sm transition-all hover:-translate-y-px hover:border-neutral-300 hover:shadow-md dark:border-white/[0.08] dark:bg-white/[0.025] dark:hover:border-white/[0.14]">
                             <a x-show="!environment.odoo" :href="environment.href" {{ wireNavigate() }} class="absolute inset-0 rounded-xl"
                                 :aria-label="`Open ${environment.name}`"></a>
@@ -517,8 +517,8 @@
                 <template x-for="environment in paginatedEnvironments" :key="environment.uuid">
                     <div
                         class="environments-table-grid group relative min-h-14 cursor-pointer items-center border-b border-neutral-200 px-4 py-2.5 transition-colors last:border-b-0 hover:bg-neutral-50 dark:border-white/[0.07] dark:hover:bg-white/[0.025]"
-                        :class="[selected === environment.uuid ? 'bg-neutral-100 dark:bg-white/[0.06]' : '', dragging === environment.uuid ? 'opacity-50' : '']"
-                        x-on:dragover.prevent="dragOver(environment.uuid)" x-on:drop.prevent="endDrag()"
+                        :class="[selected === environment.uuid ? 'bg-neutral-100 dark:bg-white/[0.06]' : '', dragging === environment.uuid ? 'is-drag-slot' : '']"
+                        :data-drag-item="environment.uuid"
                         x-on:click="selectEnvironment(environment.uuid)">
                         <div class="flex min-w-0 items-center gap-3">
                             @include('livewire.project.environment-drag-handle')
@@ -821,27 +821,166 @@
 
                 return uuids;
             },
+            /**
+             * Drags the whole row (or card): a copy follows the pointer, the others open a gap and
+             * it drops into place. The real rows only move when it is released, so nothing jumps.
+             */
             startDrag(event, uuid) {
-                this.order = this.currentOrder();
-                this.sortBy = 'manual';
-                this.dragging = uuid;
-                event.dataTransfer.effectAllowed = 'move';
-                event.dataTransfer.setData('text/plain', uuid);
-            },
-            dragOver(uuid) {
-                if (!this.dragging || this.dragging === uuid) {
+                if (event.button !== 0 || this.dragging) {
                     return;
                 }
-                const order = this.order.filter((item) => item !== this.dragging);
-                order.splice(order.indexOf(uuid), 0, this.dragging);
-                this.order = order;
-            },
-            endDrag() {
-                if (!this.dragging) {
+                const source = event.target.closest('[data-drag-item]');
+                const items = [...source.parentElement.querySelectorAll(':scope > [data-drag-item]')];
+                const from = items.indexOf(source);
+                if (items.length < 2 || from === -1) {
                     return;
                 }
-                this.dragging = null;
-                this.$wire.saveEnvironmentOrder(this.order);
+                event.preventDefault();
+                event.target.closest('button')?.focus({ preventScroll: true });
+
+                const isGrid = this.viewMode === 'grid';
+                const ease = matchMedia('(prefers-reduced-motion: reduce)').matches ? '0s' : '.2s cubic-bezier(.22, 1, .36, 1)';
+                const boxOf = (element) => {
+                    const box = element.getBoundingClientRect();
+
+                    return { left: box.left + scrollX, top: box.top + scrollY, width: box.width, height: box.height };
+                };
+                const slots = items.map(boxOf);
+                const start = { x: event.clientX, y: event.clientY };
+                const grip = { x: start.x + scrollX - slots[from].left, y: start.y + scrollY - slots[from].top };
+                const pointer = { ...start };
+                let ghost = null;
+                let to = from;
+                let frame = 0;
+
+                const sequence = () => {
+                    const order = items.map((item, index) => index).filter((index) => index !== from);
+                    order.splice(to, 0, from);
+
+                    return order;
+                };
+                /** Where each row goes: cards take the cell of their new turn, rows stack by height. */
+                const targets = () => {
+                    const result = [];
+                    let top = slots[0].top;
+                    sequence().forEach((index, turn) => {
+                        result[index] = isGrid ? slots[turn] : { left: slots[index].left, top };
+                        top += slots[index].height;
+                    });
+
+                    return result;
+                };
+                const openGap = () => targets().forEach((target, index) => {
+                    items[index].style.transition = `transform ${ease}`;
+                    items[index].style.transform = `translate(${target.left - slots[index].left}px, ${target.top - slots[index].top}px)`;
+                });
+                const lift = () => {
+                    ghost = source.cloneNode(true);
+                    ghost.setAttribute('x-ignore', '');
+                    ghost.setAttribute('aria-hidden', 'true');
+                    ghost.inert = true;
+                    ghost.classList.add('gc-drag-ghost');
+                    Object.assign(ghost.style, { width: `${slots[from].width}px`, height: `${slots[from].height}px` });
+                    document.body.append(ghost);
+                    document.documentElement.classList.add('gc-dragging');
+                    this.dragging = uuid;
+                };
+                const follow = () => {
+                    const left = isGrid ? pointer.x - grip.x : slots[from].left - scrollX;
+                    const top = pointer.y - grip.y;
+                    ghost.style.transform = `translate(${left}px, ${top}px)`;
+
+                    const x = left + scrollX + slots[from].width / 2;
+                    const y = top + scrollY + slots[from].height / 2;
+                    let next = to;
+                    if (isGrid) {
+                        const cell = slots.findIndex((slot) => x > slot.left && x < slot.left + slot.width && y > slot.top && y < slot.top + slot.height);
+                        next = cell === -1 ? to : cell;
+                    } else {
+                        // Half of a neighbour's height is enough to swap with it.
+                        next = slots.filter((slot, index) => index !== from && (index < from
+                            ? y - slots[from].height / 2 > slot.top + slot.height / 2
+                            : y + slots[from].height / 2 > slot.top + slot.height / 2)).length;
+                    }
+                    if (next !== to) {
+                        to = next;
+                        openGap();
+                    }
+                };
+                /** Near the top or bottom of the window the page scrolls by itself. */
+                const tick = () => {
+                    const edge = 90;
+                    const speed = pointer.y < edge ? pointer.y - edge : Math.max(0, pointer.y - (innerHeight - edge));
+                    if (speed !== 0) {
+                        scrollBy({ top: speed / 6, behavior: 'instant' });
+                    }
+                    follow();
+                    frame = requestAnimationFrame(tick);
+                };
+                const move = (moveEvent) => {
+                    if (moveEvent.pointerId !== event.pointerId) {
+                        return;
+                    }
+                    pointer.x = moveEvent.clientX;
+                    pointer.y = moveEvent.clientY;
+                    if (!ghost && Math.hypot(pointer.x - start.x, pointer.y - start.y) > 4) {
+                        lift();
+                        tick();
+                    }
+                };
+                const finish = async (save) => {
+                    cancelAnimationFrame(frame);
+                    removeEventListener('pointermove', move);
+                    removeEventListener('pointerup', drop);
+                    removeEventListener('pointercancel', cancel);
+                    removeEventListener('keydown', escape, true);
+                    if (!ghost) {
+                        return;
+                    }
+                    // Releasing also fires a click on the row below the pointer, which would select it.
+                    const swallow = (clickEvent) => {
+                        clickEvent.preventDefault();
+                        clickEvent.stopPropagation();
+                    };
+                    addEventListener('click', swallow, { capture: true, once: true });
+                    setTimeout(() => removeEventListener('click', swallow, true), 50);
+                    if (!save) {
+                        to = from;
+                        openGap();
+                    }
+                    const target = targets()[from];
+                    ghost.classList.add('is-landing');
+                    ghost.style.transform = `translate(${target.left - scrollX}px, ${target.top - scrollY}px)`;
+                    await new Promise((resolve) => setTimeout(resolve, ease === '0s' ? 0 : 200));
+
+                    if (to !== from) {
+                        const uuids = items.map((item) => item.dataset.dragItem);
+                        const visible = sequence().map((index) => uuids[index]);
+                        // Rows on other pages, or hidden by the search, keep their place.
+                        const order = this.currentOrder().map((item) => uuids.includes(item) ? visible.shift() : item);
+                        this.sortBy = 'manual';
+                        this.order = order;
+                        this.$wire.saveEnvironmentOrder(order);
+                    }
+                    this.dragging = null;
+                    await this.$nextTick();
+                    items.forEach((item) => Object.assign(item.style, { transition: '', transform: '' }));
+                    ghost.remove();
+                    document.documentElement.classList.remove('gc-dragging');
+                };
+                const drop = (upEvent) => upEvent.pointerId === event.pointerId && finish(true);
+                const cancel = (cancelEvent) => cancelEvent.pointerId === event.pointerId && finish(false);
+                const escape = (keyEvent) => {
+                    if (keyEvent.key === 'Escape') {
+                        keyEvent.preventDefault();
+                        keyEvent.stopPropagation();
+                        finish(false);
+                    }
+                };
+                addEventListener('pointermove', move);
+                addEventListener('pointerup', drop);
+                addEventListener('pointercancel', cancel);
+                addEventListener('keydown', escape, true);
             },
             moveBy(uuid, step) {
                 const order = this.sortBy === 'manual' && this.order.length ? [...this.order] : this.currentOrder();

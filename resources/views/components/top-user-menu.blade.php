@@ -37,7 +37,7 @@
             this.closePanel();
         }
 
-        window.applyStoredTheme();
+        window.changeTheme(this.$root);
     },
     previewAccent(color) {
         this.themeColor = color;
