@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\LocalFileVolume;
 use App\Models\LocalPersistentVolume;
+use App\Models\OdooBackup;
 use App\Models\Project;
 use App\Models\ScheduledDatabaseBackup;
 use App\Models\ScheduledDatabaseBackupExecution;
@@ -26,6 +27,7 @@ class LastBackup
     {
         $runs = self::latestRuns($team, ScheduledDatabaseBackup::class, ScheduledDatabaseBackupExecution::class, 'scheduled_database_backup_id')
             ->concat(self::latestRuns($team, ScheduledVolumeBackup::class, ScheduledVolumeBackupExecution::class, 'scheduled_volume_backup_id'))
+            ->concat(self::latestOdooRuns($team))
             ->sortByDesc('at');
 
         $run = $runs->firstWhere('failed', true) ?? $runs->first();
@@ -33,7 +35,7 @@ class LastBackup
             return null;
         }
 
-        return ['failed' => $run['failed'], 'at' => $run['at'], 'project' => self::project($run['schedule'])];
+        return ['failed' => $run['failed'], 'at' => $run['at'], 'project' => $run['project'] ?? self::project($run['schedule'])];
     }
 
     /**
@@ -66,6 +68,29 @@ class LastBackup
             // A schedule that was turned off no longer needs fixing.
             ->reject(fn (array $run): bool => $run['failed'] && ! $run['schedule']->enabled)
             ->values()
+            ->toBase();
+    }
+
+    /**
+     * Odoo keeps its own backups per environment, outside the schedules above.
+     */
+    private static function latestOdooRuns(Team $team): Collection
+    {
+        $latestIds = OdooBackup::query()
+            ->selectRaw('max(id)')
+            ->whereHas('environment.project', fn ($query) => $query->where('team_id', $team->id))
+            ->whereIn('status', ['complete', 'success', 'partial', 'failed'])
+            ->groupBy('environment_id');
+
+        return OdooBackup::query()
+            ->with('environment.project')
+            ->whereIn('id', $latestIds)
+            ->get()
+            ->map(fn (OdooBackup $backup): array => [
+                'failed' => in_array($backup->status, ['partial', 'failed'], true),
+                'at' => $backup->created_at,
+                'project' => $backup->environment?->project,
+            ])
             ->toBase();
     }
 

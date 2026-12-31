@@ -65,14 +65,14 @@
                             description="{{ __('Create a template for each Odoo version clients can launch.') }}"
                             icon-name="server" />
                     @else
-                        <div class="data-table">
-                            <div class="data-table-header grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_max-content] gap-3">
+                        <div class="data-table data-table-shared grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_max-content] gap-3">
+                            <div class="data-table-header">
                                 <span>{{ __('Odoo version') }}</span>
                                 <span>{{ __('PostgreSQL') }}</span>
                                 <span></span>
                             </div>
                             @foreach ($templates as $template)
-                                <div class="data-table-row grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_max-content] gap-3 border-b border-neutral-200 last:border-b-0 dark:border-white/[0.07]"
+                                <div class="data-table-row border-b border-neutral-200 last:border-b-0 dark:border-white/[0.07]"
                                     wire:key="odoo-template-{{ $template->id }}">
                                     <div class="truncate text-[13px] font-medium">{{ $template->version }}</div>
                                     <div class="truncate text-[12px] text-neutral-500 dark:text-fg-dim">{{ $template->postgres_version }}</div>

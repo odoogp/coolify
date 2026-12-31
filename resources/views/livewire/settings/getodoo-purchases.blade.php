@@ -324,8 +324,8 @@
                                     icon-name="servers" />
                             @else
                                 <div class="overflow-x-auto rounded-[10px] ring-1 ring-neutral-200/80 dark:ring-white/[0.08]">
-                                    <div class="data-table">
-                                        <div class="data-table-header getodoo-owner-billing-servers-grid">
+                                    <div class="data-table data-table-shared getodoo-owner-billing-servers-grid">
+                                        <div class="data-table-header">
                                             <span>{{ __('Server') }}</span>
                                             <span>{{ __('Your cost') }}</span>
                                             <span>{{ __('Client pays') }}</span>
@@ -339,7 +339,7 @@
                                                 $server = $row['server'];
                                                 $isRecurring = $server->prefersRecurringBilling();
                                             @endphp
-                                            <div class="data-table-row getodoo-owner-billing-servers-grid border-b border-neutral-200 last:border-b-0 dark:border-white/[0.07]"
+                                            <div class="data-table-row border-b border-neutral-200 last:border-b-0 dark:border-white/[0.07]"
                                                 wire:key="getodoo-sold-{{ $server->id }}">
                                                 <div class="min-w-0">
                                                     <div class="truncate text-[13px] font-medium">{{ $server->name }}</div>

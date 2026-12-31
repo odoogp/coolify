@@ -230,8 +230,8 @@
                         <x-empty size="sm" title="{{ __('No members yet.') }}"
                             description="{{ __('Nobody has signed up for this plan yet.') }}" icon-name="teams" />
                     @else
-                        <div class="data-table">
-                            <div class="data-table-header grid grid-cols-[minmax(0,1.1fr)_minmax(0,1.2fr)_minmax(0,1fr)_7rem_max-content] gap-3">
+                        <div class="data-table data-table-shared grid grid-cols-[minmax(0,1.1fr)_minmax(0,1.2fr)_minmax(0,1fr)_7rem_max-content] gap-3">
+                            <div class="data-table-header">
                                 <span>{{ __('Name') }}</span>
                                 <span>{{ __('Email') }}</span>
                                 <span>{{ __('Organization') }}</span>
@@ -239,7 +239,7 @@
                                 <span></span>
                             </div>
                             @foreach ($planMembers as $row)
-                                <div class="data-table-row grid grid-cols-[minmax(0,1.1fr)_minmax(0,1.2fr)_minmax(0,1fr)_7rem_max-content] gap-3 border-b border-neutral-200 last:border-b-0 dark:border-white/[0.07]"
+                                <div class="data-table-row border-b border-neutral-200 last:border-b-0 dark:border-white/[0.07]"
                                     wire:key="plan-member-{{ $row->user->id }}-{{ $row->team_name }}">
                                     <div class="truncate text-[13px] font-medium">{{ $row->user->name }}</div>
                                     <div class="truncate text-[12px] text-neutral-500 dark:text-fg-dim">{{ $row->user->email }}</div>

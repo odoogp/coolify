@@ -89,8 +89,8 @@
                         description="{{ __('Plan purchases and renewals appear here.') }}" icon-name="calendar" />
                 @else
                     <div class="overflow-x-auto">
-                        <div class="data-table">
-                            <div class="data-table-header getodoo-plan-billing-table-grid">
+                        <div class="data-table data-table-shared getodoo-plan-billing-table-grid">
+                            <div class="data-table-header">
                                 <span>{{ __('Date') }}</span>
                                 <span>{{ __('Plan') }}</span>
                                 <span>{{ __('Amount') }}</span>
@@ -98,7 +98,7 @@
                                 <span></span>
                             </div>
                             @foreach ($planOrders as $order)
-                                <div class="data-table-row getodoo-plan-billing-table-grid border-b border-neutral-200 last:border-b-0 dark:border-white/[0.08]"
+                                <div class="data-table-row border-b border-neutral-200 last:border-b-0 dark:border-white/[0.08]"
                                     wire:key="getodoo-plan-order-{{ $order->id }}">
                                     <div class="text-[13px] text-neutral-700 dark:text-fg">
                                         {{ $order->created_at?->timezone(config('app.timezone'))->isoFormat('D MMM YYYY') }}
@@ -220,15 +220,15 @@
                             description="{{ __('Payments for this server appear here.') }}" icon-name="calendar" />
                     @else
                         <div class="overflow-x-auto">
-                            <div class="data-table">
-                                <div class="data-table-header getodoo-billing-table-grid">
+                            <div class="data-table data-table-shared getodoo-billing-table-grid">
+                                <div class="data-table-header">
                                     <span>{{ __('Date') }}</span>
                                     <span>{{ __('Amount') }}</span>
                                     <span>{{ __('Status') }}</span>
                                     <span></span>
                                 </div>
                                 @foreach ($group['orders'] as $order)
-                                    <div class="data-table-row getodoo-billing-table-grid border-b border-neutral-200 last:border-b-0 dark:border-white/[0.08]"
+                                    <div class="data-table-row border-b border-neutral-200 last:border-b-0 dark:border-white/[0.08]"
                                         wire:key="getodoo-order-{{ $order->id }}">
                                         <div class="text-[13px] text-neutral-700 dark:text-fg">
                                             {{ $order->created_at?->timezone(config('app.timezone'))->isoFormat('D MMM YYYY') }}

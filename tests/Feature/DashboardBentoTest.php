@@ -3,6 +3,7 @@
 use App\Livewire\Dashboard;
 use App\Models\GetOdooPlan;
 use App\Models\InstanceSettings;
+use App\Models\OdooBackup;
 use App\Models\Project;
 use App\Models\ScheduledDatabaseBackup;
 use App\Models\ScheduledDatabaseBackupExecution;
@@ -115,4 +116,25 @@ it('never reads the backups of another team', function () {
 
     expect(LastBackup::for($this->team))->toBeNull();
     Livewire::test(Dashboard::class)->assertSee(__('None yet'));
+});
+
+it('counts the backups Odoo keeps in each environment', function () {
+    $project = Project::query()->create(['name' => 'Gestion', 'team_id' => $this->team->id]);
+    $environment = $project->environments()->first();
+    $save = fn (string $status, string $at) => OdooBackup::query()->forceCreate([
+        'environment_id' => $environment->id, 'status' => $status, 'kind' => OdooBackup::KIND_AUTOMATIC, 'created_at' => $at,
+    ]);
+
+    $save('failed', '2026-12-15 03:00:00');
+    $save('complete', '2026-12-16 03:00:00');
+    $save('running', '2026-12-16 11:59:00');
+
+    $last = LastBackup::for($this->team);
+    expect($last['failed'])->toBeFalse()
+        ->and($last['at']->toDateTimeString())->toBe('2026-12-16 03:00:00')
+        ->and($last['project']->is($project))->toBeTrue();
+
+    $save('partial', '2026-12-16 11:59:30');
+    expect(LastBackup::for($this->team)['failed'])->toBeTrue()
+        ->and(LastBackup::for(Team::factory()->create()))->toBeNull();
 });
