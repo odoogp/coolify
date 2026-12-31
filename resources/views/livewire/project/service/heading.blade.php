@@ -146,7 +146,7 @@
                 <div id="service-mobile-actions" class="application-heading-actions relative mb-3"
                     x-data="{ open: false }" @click.outside="open = false"
                     @keydown.escape.window="open = false">
-                    <button type="button" class="button w-full justify-between" x-bind:disabled="deploying"
+                    <button type="button" class="button w-full justify-between sm:w-auto" x-bind:disabled="deploying"
                         @click="open = !open"
                         :aria-expanded="open" aria-haspopup="menu">
                         <span class="inline-flex items-center gap-2">
@@ -159,7 +159,7 @@
                     </button>
 
                     <div x-cloak x-show="open" x-transition.origin.top.left
-                        class="listbox-panel top-full! left-0! right-0! mt-1! w-full! min-w-0!" role="menu">
+                        class="listbox-panel top-full! left-0! right-0! mt-1! w-full! min-w-0! sm:right-auto! sm:w-64!" role="menu">
                         @if ($serviceStatus->contains('running') || $serviceStatus->contains('degraded'))
                             @can('deploy', $service)
                                 @if ($odooHeading)

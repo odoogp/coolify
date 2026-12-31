@@ -71,7 +71,7 @@
                     <div @class([
                         'nav-section col-span-full hidden xl:block',
                         'mt-5 border-t border-neutral-200 pt-4 dark:border-white/[0.06]' => !$loop->first,
-                    ])>{{ $section }}</div>
+                    ])>{{ __($section) }}</div>
                     @foreach ($menuItems as $menuItem)
                         <a wire:key="instance-settings-{{ str($menuItem['label'])->slug() }}"
                             @class(['menu-item', 'menu-item-active' => request()->routeIs($menuItem['route'])])

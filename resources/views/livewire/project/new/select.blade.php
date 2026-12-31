@@ -369,7 +369,7 @@
                         filterOpen: false,
                         categoryOpen: false,
                         categorySearch: '',
-                        categoryLabels: @js(\App\Livewire\Project\New\Select::categoryLabels()),
+                        categoryLabels: @js(\App\Support\ServiceTemplateCatalog::categoryLabels()),
                         categoryLabel(category) {
                             return this.categoryLabels[String(category).toLowerCase()] || category;
                         },

@@ -566,65 +566,7 @@
                     </x-application.settings-section>
                 @endif
 
-                <x-application.settings-section title="{{ __('Invoices') }}" flush>
-                    <p class="border-b border-neutral-200 px-4 py-3 text-[13px] leading-5 text-neutral-500 dark:border-white/[0.08] dark:text-fg-dim">
-                        {{ __('Server and plan charges. Pending rows are what the client sees under Billing.') }}
-                    </p>
-                    @php
-                        $invoiceRows = collect()
-                            ->merge($orders->map(fn ($order) => [
-                                'key' => 'server-'.$order->id,
-                                'date' => $order->created_at,
-                                'team' => $order->team?->name,
-                                'item' => $order->description ?: ($order->server?->name ?: $order->server_name),
-                                'amount' => $order->amount,
-                                'status' => $order->statusLabel(),
-                                'statusType' => $order->statusType(),
-                                'kind' => __('Server'),
-                            ]))
-                            ->merge($planOrders->map(fn ($order) => [
-                                'key' => 'plan-'.$order->id,
-                                'date' => $order->created_at,
-                                'team' => $order->team?->name,
-                                'item' => $order->description ?: $order->plan?->name,
-                                'amount' => $order->amount,
-                                'status' => $order->statusLabel(),
-                                'statusType' => $order->statusType(),
-                                'kind' => __('Organization plan'),
-                            ]))
-                            ->sortByDesc(fn ($row) => $row['date']?->timestamp ?? 0)
-                            ->take(100)
-                            ->values();
-                    @endphp
-                    @if ($invoiceRows->isEmpty())
-                        <x-empty size="sm" title="{{ __('No invoices yet.') }}"
-                            description="{{ __('Create an invoice from Clients or Purchases.') }}" icon-name="calendar" />
-                    @else
-                        <div class="overflow-x-auto">
-                            <div class="data-table">
-                                <div class="data-table-header getodoo-owner-billing-invoices-grid">
-                                    <span>{{ __('Date') }}</span>
-                                    <span>{{ __('Team') }}</span>
-                                    <span>{{ __('Item') }}</span>
-                                    <span>{{ __('Type') }}</span>
-                                    <span>{{ __('Amount') }}</span>
-                                    <span>{{ __('Status') }}</span>
-                                </div>
-                                @foreach ($invoiceRows as $row)
-                                    <div class="data-table-row getodoo-owner-billing-invoices-grid border-b border-neutral-200 last:border-b-0 dark:border-white/[0.07]"
-                                        wire:key="getodoo-invoice-{{ $row['key'] }}">
-                                        <div class="text-[13px]">{{ $row['date']?->timezone(config('app.timezone'))->isoFormat('D MMM YYYY') }}</div>
-                                        <div class="truncate text-[13px]">{{ $row['team'] }}</div>
-                                        <div class="truncate text-[13px]">{{ $row['item'] }}</div>
-                                        <div class="text-[13px] text-neutral-500 dark:text-fg-dim">{{ $row['kind'] }}</div>
-                                        <div class="text-[13px]">${{ number_format((float) $row['amount'], 2) }}</div>
-                                        <div><x-status-badge :status="$row['status']" :type="$row['statusType']" /></div>
-                                    </div>
-                                @endforeach
-                            </div>
-                        </div>
-                    @endif
-                </x-application.settings-section>
+                <livewire:settings.get-odoo-invoices key="getodoo-invoices" />
             @endif
         </div>
     </x-settings.layout>

@@ -253,12 +253,13 @@ class AddEmpty extends Component
 
     public function render()
     {
+        $categories = ServiceTemplateCatalog::categoryLabels();
         $options = collect(ServiceTemplateCatalog::launchOptionsForTeam())
             ->map(fn (array $row): array => [
                 'value' => $row['value'],
                 'label' => $row['label'],
-                'description' => $row['description'] ?? null,
-                'category' => $row['category'] ?? null,
+                'description' => filled($row['description'] ?? null) ? __($row['description']) : null,
+                'category' => $categories[strtolower($row['category'] ?? '')] ?? $row['category'] ?? null,
                 'logo' => $row['logo'] ?? null,
                 'popular' => (bool) ($row['popular'] ?? false),
             ])

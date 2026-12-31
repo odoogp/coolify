@@ -463,8 +463,6 @@ class GetOdooPurchases extends Component
             'instanceHost' => $instanceHost,
             'instanceTeams' => $instanceTeams,
             'instancePrincipals' => $this->principalsByTeam($instanceTeams),
-            'orders' => $orders,
-            'planOrders' => $planOrders,
             'metrics' => $this->metrics($allPlanTeams, $soldServers, $connectedServers, $instanceTeams, $orders, $planOrders),
             'invoiceSubject' => $invoiceSubject,
             'currentMonthly' => $currentMonthly,
@@ -779,6 +777,7 @@ class GetOdooPurchases extends Component
         $this->attachServerPaymentLink($order, $checkout);
         $this->notifyClientInvoice($server->team_id, $description !== '' ? $description : $server->name);
         $this->dispatch('success', __('Invoice created. The client can pay it in Billing.'));
+        $this->dispatch('getodoo-invoice-created');
     }
 
     private function submitPlanInvoice(GetOdooCheckout $checkout, float $amount, string $description): void
@@ -824,6 +823,7 @@ class GetOdooPurchases extends Component
         $this->attachPlanPaymentLink($order, $checkout);
         $this->notifyClientInvoice($team->id, $description);
         $this->dispatch('success', __('Invoice created. The client can pay it in Billing.'));
+        $this->dispatch('getodoo-invoice-created');
     }
 
     private function attachServerPaymentLink(GetOdooServerOrder $order, GetOdooCheckout $checkout): void

@@ -43,7 +43,7 @@
                 <div id="application-mobile-actions" class="relative mb-3"
                     x-data="{ open: false }" @click.outside="open = false"
                     @keydown.escape.window="open = false">
-                    <button type="button" class="button w-full justify-between" @click="open = !open"
+                    <button type="button" class="button w-full justify-between sm:w-auto" @click="open = !open"
                         :aria-expanded="open" aria-haspopup="menu">
                         <span class="inline-flex items-center gap-2">
                             {{ __('Actions') }}
@@ -54,7 +54,7 @@
                     </button>
 
                     <div x-cloak x-show="open" x-transition.origin.top.left
-                        class="listbox-panel top-full! left-0! right-0! mt-1! w-full! min-w-0!" role="menu">
+                        class="listbox-panel top-full! left-0! right-0! mt-1! w-full! min-w-0! sm:right-auto! sm:w-64!" role="menu">
                         @if (!str($application->status)->startsWith('exited'))
                             @if (!$application->destination->server->isSwarm())
                                 @can('deploy', $application)

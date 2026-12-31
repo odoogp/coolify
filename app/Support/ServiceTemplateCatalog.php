@@ -8,6 +8,7 @@ use App\Models\Team;
 use App\Services\GetOdoo\GetOdooAreaEntitlements;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -286,6 +287,19 @@ class ServiceTemplateCatalog
             self::launchOptions(),
             $team ?? currentTeam(),
         );
+    }
+
+    /**
+     * The catalog keeps its categories in English; this is what the person reads.
+     *
+     * @return array<string, string>
+     */
+    public static function categoryLabels(): array
+    {
+        return collect(['proxy', 'email', 'mail', 'devtools', 'developer-tools', 'development', 'messaging', 'mcp', 'monitoring', 'communication', 'vpn', 'cms', 'ai', 'git', 'networking', 'storage', 'finance', 'games', 'health', 'media', 'api', 'family', 'analytics', 'automation', 'observability', 'databases', 'database', 'helpdesk', 'auth', 'security', 'productivity', 'search', 'documentation', 'rss', 'backend', 'ci'])
+            ->filter(fn (string $category) => Lang::has('category.'.$category))
+            ->mapWithKeys(fn (string $category) => [$category => __('category.'.$category)])
+            ->all();
     }
 
     public static function includesJupyter(string $name): bool
