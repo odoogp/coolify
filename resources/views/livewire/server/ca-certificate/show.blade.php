@@ -42,7 +42,7 @@
             <x-application.settings-section id="server-ca-content-section" title="{{ __('Certificate content') }}"
                 helper="{{ __('Review or replace the PEM certificate stored on this server.') }}">
                 <x-slot:actions>
-                    <div class="flex items-center gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
                         @can('view', $server)
                             <x-forms.button wire:click="toggleCertificate" type="button">
                                 {{ $showCertificate ? __('Hide certificate') : __('Show certificate') }}

@@ -4,23 +4,37 @@
         theme: localStorage.getItem('theme') === 'purple' ? 'custom' : (localStorage.getItem('theme') || 'light'),
         themeColor: localStorage.getItem('themeColor') || '#2563EB',
         accents: {},
+        background: 'original',
+        backgroundColor: /^#/.test(localStorage.getItem('background') || '') ? localStorage.getItem('background') : '#0EA5A4',
         pageWidth: localStorage.getItem('pageWidth') || 'full',
         init() {
             this.accents = window.readThemeAccents();
             localStorage.setItem('theme', this.theme);
             window.applyStoredTheme();
+            this.background = window.storedBackground();
         },
         setTheme(type, button = null) {
             this.theme = type;
             localStorage.setItem('theme', type);
             window.changeTheme(button);
+            this.background = window.storedBackground();
+        },
+        foldsPreview(color) {
+            return `background: linear-gradient(155deg, color-mix(in srgb, ${color} 12%, white) 38%, color-mix(in srgb, ${color} 70%, white) 39%, color-mix(in srgb, ${color} 22%, white) 74%)`;
+        },
+        setBackground(value) {
+            localStorage.setItem('background', value);
+            this.background = value;
+            window.applyStoredTheme();
         },
         previewAccent(color) {
             this.themeColor = color;
             this.accents = window.previewThemeAccent(color);
+            this.background = window.storedBackground();
         },
         resetAccent(type) {
             this.accents = window.resetThemeAccent(type);
+            this.background = window.storedBackground();
         },
         setWidth(width) {
             this.pageWidth = width;
@@ -93,6 +107,49 @@
                             </p>
                         </div>
                     </div>
+                @endforeach
+            </div>
+        </section>
+
+        <section class="application-settings-section" x-show="['light', 'dark', 'system'].includes(theme)">
+            <div class="application-settings-section-header">
+                <div>
+                    <h2>{{ __('Background') }}</h2>
+                    <p>{{ __('Choose the color of the folds behind your pages.') }}</p>
+                </div>
+            </div>
+            <div class="application-settings-section-body grid gap-3 sm:grid-cols-3">
+                @foreach ([
+                    ['value' => 'original', 'label' => __('Original'), 'description' => __('Almost white by day, midnight blue at night.'), 'color' => "'#dfe7f5'"],
+                    ['value' => 'accent', 'label' => __('Accent color'), 'description' => __('The same color as your buttons.'), 'color' => 'themeColor'],
+                    ['value' => 'custom', 'label' => __('Another color'), 'description' => __('Pick any color, only for the background.'), 'color' => 'backgroundColor'],
+                ] as $option)
+                    @php($isPicker = $option['value'] === 'custom')
+                    <label
+                        class="group relative cursor-pointer overflow-hidden rounded-[10px] border border-neutral-200 bg-white text-left transition-[border-color,box-shadow] focus-within:ring-2 focus-within:ring-coollabs hover:border-neutral-300 hover:shadow-sm dark:border-white/[0.07] dark:bg-white/[0.03] dark:hover:border-white/15"
+                        :class="{{ $isPicker ? "background.startsWith('#')" : "background === '{$option['value']}'" }}
+                            ? 'ring-1 ring-coollabs/30 border-coollabs/40 dark:ring-warning/30 dark:border-warning/40'
+                            : ''">
+                        @if ($isPicker)
+                            <input type="color" class="absolute inset-0 z-10 size-full cursor-pointer opacity-0"
+                                :value="backgroundColor" aria-label="{{ __('Background color') }}"
+                                @click="setBackground(backgroundColor)"
+                                @input="backgroundColor = $event.target.value; setBackground(backgroundColor)" />
+                        @else
+                            <input type="radio" name="background" class="sr-only" :checked="background === '{{ $option['value'] }}'"
+                                @change="setBackground('{{ $option['value'] }}')" />
+                        @endif
+                        <span class="block h-16 border-b border-neutral-200 dark:border-white/[0.07]"
+                            :style="foldsPreview({!! $option['color'] !!})"></span>
+                        <span class="block p-3">
+                            <span class="flex items-center justify-between gap-2">
+                                <span class="text-sm font-semibold text-black dark:text-fg">{{ $option['label'] }}</span>
+                                <x-reicon name="check-circle" class="size-4 text-coollabs dark:text-warning"
+                                    x-show="{{ $isPicker ? "background.startsWith('#')" : "background === '{$option['value']}'" }}" x-cloak />
+                            </span>
+                            <span class="mt-1 block text-xs leading-5 text-neutral-500 dark:text-fg-dim">{{ $option['description'] }}</span>
+                        </span>
+                    </label>
                 @endforeach
             </div>
         </section>

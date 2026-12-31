@@ -31,15 +31,17 @@
             'starting' => __('Starting'),
             'attention' => __('Needs a look'),
         ];
-        $hour = (int) now()->timezone(auth()->user()?->timezone ?? config('app.timezone'))->format('G');
-        $greeting = $hour < 12 ? __('Good morning') : ($hour < 19 ? __('Good afternoon') : __('Good evening'));
     @endphp
 
     <div class="flex min-w-0 flex-col gap-8" data-dashboard-overview>
         <div class="flex flex-wrap items-end justify-between gap-4">
             <div class="min-w-0">
-                <h1 class="text-2xl! leading-tight! font-semibold! tracking-tight text-black dark:text-fg">
-                    {{ $greeting }}, {{ str(auth()->user()?->name)->before(' ') }}
+                {{-- The hour comes from the visitor's device; the server only knows UTC. --}}
+                <h1 x-data="{ hour: new Date().getHours() }"
+                    x-on:visibilitychange.document="hour = new Date().getHours()"
+                    class="text-2xl! leading-tight! font-semibold! tracking-tight text-black dark:text-fg">
+                    <span
+                        x-text="hour >= 5 && hour < 12 ? @js(__('Good morning')) : (hour >= 12 && hour < 19 ? @js(__('Good afternoon')) : @js(__('Good evening')))">{{ __('Hello') }}</span>, {{ str(auth()->user()?->name)->before(' ') }}
                 </h1>
                 <p class="mt-1 text-[13px] text-neutral-500 dark:text-fg-faint">
                     @if ($needsLookCount > 0 && $needsLookCount === $resourceRows->count())

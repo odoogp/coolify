@@ -6,6 +6,7 @@ use App\Models\Project;
 use App\Models\Server;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Lang;
 use Livewire\Component;
 
 class Select extends Component
@@ -142,6 +143,7 @@ class Select extends Component
                     ? 'https://raw.githubusercontent.com/coollabsio/coolify/refs/heads/main/public/'.$logo
                     : asset($default_logo),
                 'templateLastUpdated' => $templateLastUpdatedMap[$serviceKey] ?? null,
+                'slogan' => __((string) data_get($service, 'slogan', '')),
             ] + (array) $service;
         })->all();
 
@@ -178,7 +180,7 @@ class Select extends Component
             [
                 'id' => 'public',
                 'name' => 'Public Git Repository',
-                'description' => 'Deploy any public Git repository. Coolify builds it from source, no credentials required.',
+                'description' => 'Deploy any public Git repository. It is built from source, no credentials required.',
                 'documentation' => 'https://coolify.io/docs/applications/ci-cd',
                 'logo' => asset('svgs/resources/public-repo.svg'),
             ],
@@ -286,10 +288,36 @@ class Select extends Component
             'serviceTemplatesLastUpdated' => $this->serviceTemplatesLastUpdated(),
             'services' => $services,
             'categories' => $categories,
-            'gitBasedApplications' => $gitBasedApplications,
-            'dockerBasedApplications' => $dockerBasedApplications,
-            'databases' => $databases,
+            'gitBasedApplications' => $this->translated($gitBasedApplications),
+            'dockerBasedApplications' => $this->translated($dockerBasedApplications),
+            'databases' => $this->translated($databases),
         ];
+    }
+
+    /**
+     * The catalog keeps its categories in English; this is what the person reads.
+     *
+     * @return array<string, string>
+     */
+    public static function categoryLabels(): array
+    {
+        return collect(['proxy', 'email', 'mail', 'devtools', 'developer-tools', 'development', 'messaging', 'mcp', 'monitoring', 'communication', 'vpn', 'cms', 'ai', 'git', 'networking', 'storage', 'finance', 'games', 'health', 'media', 'api', 'family', 'analytics', 'automation', 'observability', 'databases', 'database', 'helpdesk', 'auth', 'security', 'productivity', 'search', 'documentation', 'rss', 'backend', 'ci'])
+            ->filter(fn (string $category) => Lang::has('category.'.$category))
+            ->mapWithKeys(fn (string $category) => [$category => __('category.'.$category)])
+            ->all();
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $resources
+     * @return array<int, array<string, mixed>>
+     */
+    private function translated(array $resources): array
+    {
+        return array_map(fn (array $resource) => [
+            ...$resource,
+            'name' => __($resource['name']),
+            'description' => __($resource['description']),
+        ], $resources);
     }
 
     public function instantSave()

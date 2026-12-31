@@ -576,7 +576,7 @@ class GlobalSearch extends Component
                     // Build description with project context
                     $descriptionParts = [];
                     if ($environment->project) {
-                        $descriptionParts[] = "Project: {$environment->project->name}";
+                        $descriptionParts[] = $environment->project->name;
                     }
                     if ($environment->description) {
                         $descriptionParts[] = $environment->description;
@@ -747,6 +747,30 @@ class GlobalSearch extends Component
 
             return $items->toArray();
         });
+
+        // Translated after the cache: the whole team shares it, each person has their own language.
+        $this->allSearchableItems = collect($this->allSearchableItems)
+            ->map(fn (array $item) => $item['type'] === 'navigation' ? $this->translated($item) : $item)
+            ->all();
+    }
+
+    /**
+     * Name and description in the person's language, still found by the English words.
+     *
+     * @param  array<string, mixed>  $item
+     * @return array<string, mixed>
+     */
+    private function translated(array $item): array
+    {
+        $name = __($item['name']);
+        $description = __((string) ($item['description'] ?? ''));
+
+        return [
+            ...$item,
+            'name' => $name,
+            'description' => $description,
+            'search_text' => strtolower(implode(' ', [$item['search_text'] ?? '', $item['name'], $item['description'] ?? '', $name, $description])),
+        ] + (isset($item['category']) ? ['category_label' => __($item['category'])] : []);
     }
 
     private function search()
@@ -1136,7 +1160,7 @@ class GlobalSearch extends Component
         // Merge with services
         $items = $items->merge(collect($this->services));
 
-        $this->creatableItems = $items->toArray();
+        $this->creatableItems = $items->map(fn (array $item) => $this->translated($item))->all();
     }
 
     public function navigateToResource($type)

@@ -47,9 +47,9 @@
                                 @click="categoryOpen = !categoryOpen; $nextTick(() => categoryOpen && $refs.categorySearchInput.focus())"
                                 aria-haspopup="listbox" aria-controls="resource-category-options"
                                 :aria-expanded="categoryOpen"
-                                :title="selectedCategory === '' ? '{{ __('All categories') }}' : selectedCategory">
-                                <span class="listbox-trigger-label capitalize"
-                                    x-text="selectedCategory === '' ? @js(__('All categories')) : selectedCategory"></span>
+                                :title="selectedCategory === '' ? '{{ __('All categories') }}' : categoryLabel(selectedCategory)">
+                                <span class="listbox-trigger-label block first-letter:uppercase"
+                                    x-text="selectedCategory === '' ? @js(__('All categories')) : categoryLabel(selectedCategory)"></span>
                                 <svg class="size-3.5 shrink-0 opacity-60" fill="none" stroke="currentColor"
                                     viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -75,12 +75,12 @@
                                             x-show="selectedCategory === ''" />
                                     </button>
                                     <template
-                                        x-for="category in categories.filter(category => categorySearch === '' || category.toLowerCase().includes(categorySearch.toLowerCase()))"
+                                        x-for="category in categories.filter(category => categorySearch === '' || categoryLabel(category).toLowerCase().includes(categorySearch.toLowerCase()))"
                                         :key="category">
-                                        <button type="button" class="listbox-option capitalize" role="option"
+                                        <button type="button" class="listbox-option" role="option"
                                             :aria-selected="selectedCategory === category"
                                             @click="selectedCategory = category; categorySearch = ''; categoryOpen = false">
-                                            <span class="truncate" x-text="category"></span>
+                                            <span class="block truncate first-letter:uppercase" x-text="categoryLabel(category)"></span>
                                             <x-reicon name="check-circle" class="size-3.5 text-accent"
                                                 x-show="selectedCategory === category" />
                                         </button>
@@ -93,7 +93,7 @@
             </x-application.settings-section>
 
             <div x-show="loading" class="flex items-center justify-center py-8">
-                <x-loading text="Loading resources..." />
+                <x-loading :text="__('Loading resources...')" />
             </div>
             <div x-show="!loading" class="mt-6 flex flex-col gap-6">
                 <section
@@ -267,7 +267,7 @@
                         <div class="flex flex-wrap items-center gap-2">
                             <div x-show="serviceTemplatesLastUpdated"
                                 class="text-[11px] text-neutral-500 dark:text-fg-faint">
-                                Updated <span x-text="serviceTemplatesLastUpdated"></span>
+                                {{ __('Updated') }} <span x-text="serviceTemplatesLastUpdated"></span>
                             </div>
                         </div>
                     </div>
@@ -301,7 +301,7 @@
                                             <h3 class="truncate text-[13px] font-semibold text-black dark:text-fg"
                                                 x-text="service.name"></h3>
                                             <p class="mt-0.5 truncate text-[11px] text-neutral-500 dark:text-fg-faint">
-                                                <span x-show="service.templateLastUpdated">Updated </span>
+                                                <span x-show="service.templateLastUpdated">{{ __('Updated') }} </span>
                                                 <span x-text="service.templateLastUpdated || @js(__('Template ready'))"></span>
                                             </p>
                                         </div>
@@ -369,6 +369,10 @@
                         filterOpen: false,
                         categoryOpen: false,
                         categorySearch: '',
+                        categoryLabels: @js(\App\Livewire\Project\New\Select::categoryLabels()),
+                        categoryLabel(category) {
+                            return this.categoryLabels[String(category).toLowerCase()] || category;
+                        },
                         selectedCategory: '',
                         categories: [],
                         loading: false,

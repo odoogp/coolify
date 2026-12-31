@@ -138,3 +138,16 @@ it('counts the backups Odoo keeps in each environment', function () {
     expect(LastBackup::for($this->team)['failed'])->toBeTrue()
         ->and(LastBackup::for(Team::factory()->create()))->toBeNull();
 });
+
+it('greets with the hour of the device, not the hour of the server', function (string $serverTime) {
+    $this->travelTo($serverTime);
+
+    $html = Livewire::test(Dashboard::class)->html();
+
+    expect($html)
+        ->toContain('new Date().getHours()')
+        ->toContain('Good morning')
+        ->toContain('Good afternoon')
+        ->toContain('Good evening')
+        ->toMatch('/<span[^>]*x-text="hour [^"]*">Hello<\/span>/');
+})->with(['2026-12-16 08:00:00', '2026-12-16 22:00:00']);

@@ -147,3 +147,20 @@ test('navigation colors meet WCAG AA contrast requirements', function () {
         }
     }
 });
+
+it('lets the background follow the accent, its own color or stay original', function () {
+    $page = file_get_contents(resource_path('views/livewire/profile/appearance.blade.php'));
+    $layout = file_get_contents(resource_path('views/layouts/base.blade.php'));
+    $styles = file_get_contents(resource_path('css/app.css'));
+
+    expect($page)
+        ->toContain('setBackground(')
+        ->toContain("['value' => 'accent'")
+        ->and($layout)
+        ->toContain('window.storedBackground')
+        ->toContain("root.dataset.tint = tint ? 'on' : 'off'")
+        ->and($styles)
+        ->toContain('html[data-tint="on"][data-theme="light"]')
+        ->toContain('html[data-tint="on"][data-theme="dark"]')
+        ->toContain('background-blend-mode: color, normal;');
+});

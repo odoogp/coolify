@@ -33,6 +33,15 @@
         this.closeModal();
     },
 
+    normalize(text) {
+        return (text || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+    },
+
+    // `nuevo servidor`, `nueva base` and `crear` open the same create list as `new`
+    get normalizedQuery() {
+        return this.normalize(this.searchQuery).replace(/^(nuevo|nueva|crear)(?=\s|$)/, 'new');
+    },
+
     // Client-side search function
     get searchResults() {
         if (!this.searchQuery || this.searchQuery.length < 1) {
@@ -44,11 +53,11 @@
             return [];
         }
 
-        const query = this.searchQuery.toLowerCase().trim();
+        const query = this.normalize(this.searchQuery);
 
         const results = this.allSearchableItems.filter(item => {
             if (!item.search_text) return false;
-            return item.search_text.toLowerCase().includes(query);
+            return this.normalize(item.search_text).includes(query);
         }).slice(0, 20);
 
         return results;
@@ -64,14 +73,14 @@
             return [];
         }
 
-        const query = this.searchQuery.toLowerCase().trim();
+        const query = this.normalizedQuery;
 
         if (query === 'new') {
             return this.creatableItems;
         }
 
         return this.creatableItems.filter(item => {
-            const searchText = `${item.name} ${item.description} ${item.type} ${item.category}`.toLowerCase();
+            const searchText = this.normalize(`${item.search_text} ${item.type} ${item.category} ${item.category_label}`);
 
             if (query.startsWith('new ')) {
                 const queryWithoutNew = query.substring(4);
@@ -85,7 +94,7 @@
     get groupedCreatableItems() {
         const grouped = {};
         this.filteredCreatableItems.forEach(item => {
-            const category = item.category || 'Other';
+            const category = item.category_label || item.category || @js(__('Other'));
             if (!grouped[category]) {
                 grouped[category] = [];
             }
@@ -119,7 +128,7 @@
             this.showLoadingSpinner = false;
             // The top bar New button opens straight into create mode.
             if (preset) {
-                this.searchQuery = preset;
+                this.searchQuery = preset === 'new' ? @js(__('new')) : preset;
             }
             setTimeout(() => this.$refs.searchInput?.focus(), 50);
         }).catch(() => {
@@ -192,7 +201,7 @@
 
         this.$watch('searchQuery', (value) => {
             this.selectedIndex = -1;
-            const trimmed = value.trim().toLowerCase();
+            const trimmed = this.normalizedQuery;
 
             if (trimmed === '') {
                 if (typeof $wire !== 'undefined' && $wire && $wire.isSelectingResource) {
@@ -396,7 +405,7 @@
                     @endif
                     <div x-show="isPaletteTransitioning" x-cloak
                         class="absolute inset-0 z-30 flex items-center justify-center bg-white/50 backdrop-blur-[2px] dark:bg-black/40">
-                        <x-loading text="Loading…" />
+                        <x-loading :text="__('Loading…')" />
                     </div>
                     @if ($isSelectingResource)
                         <!-- Resource selection flow -->
@@ -415,7 +424,7 @@
                                             <div class="command-palette-step-title">{{ __('Select server') }}</div>
                                             @if ($this->selectedResourceName)
                                                 <div class="command-palette-step-subtitle">
-                                                    for {{ $this->selectedResourceName }}
+                                                    {{ __('for :name', ['name' => $this->selectedResourceName]) }}
                                                 </div>
                                             @endif
                                         </div>
@@ -462,7 +471,7 @@
                                             <div class="command-palette-step-title">{{ __('Select destination') }}</div>
                                             @if ($this->selectedResourceName)
                                                 <div class="command-palette-step-subtitle">
-                                                    for {{ $this->selectedResourceName }}
+                                                    {{ __('for :name', ['name' => $this->selectedResourceName]) }}
                                                 </div>
                                             @endif
                                         </div>
@@ -487,7 +496,7 @@
                                                 <div class="command-palette-item-main">
                                                     <div class="command-palette-item-name">{{ $destination['name'] }}</div>
                                                     <div class="command-palette-item-meta">
-                                                        Network: {{ $destination['network'] }}
+                                                        {{ __('Network: :name', ['name' => $destination['network']]) }}
                                                     </div>
                                                 </div>
                                                 <x-reicon name="arrow-right" class="command-palette-item-chevron" />
@@ -510,7 +519,7 @@
                                             <div class="command-palette-step-title">{{ __('Select project') }}</div>
                                             @if ($this->selectedResourceName)
                                                 <div class="command-palette-step-subtitle">
-                                                    for {{ $this->selectedResourceName }}
+                                                    {{ __('for :name', ['name' => $this->selectedResourceName]) }}
                                                 </div>
                                             @endif
                                         </div>
@@ -558,7 +567,7 @@
                                             <div class="command-palette-step-title">{{ __('Select environment') }}</div>
                                             @if ($this->selectedResourceName)
                                                 <div class="command-palette-step-subtitle">
-                                                    for {{ $this->selectedResourceName }}
+                                                    {{ __('for :name', ['name' => $this->selectedResourceName]) }}
                                                 </div>
                                             @endif
                                         </div>
@@ -600,7 +609,7 @@
                             <div wire:loading.flex
                                 wire:target="selectServer,selectDestination,selectProject,selectEnvironment"
                                 class="absolute inset-0 z-10 hidden items-center justify-center bg-white/40 backdrop-blur-[1px] dark:bg-black/30">
-                                <x-loading text="Loading selection…" />
+                                <x-loading :text="__('Loading selection…')" />
                             </div>
                         </div>
                     @endif
@@ -617,14 +626,14 @@
                                         <div class="command-palette-item-title">
                                             <span class="command-palette-item-name" x-text="result.name"></span>
                                             <span class="command-palette-type-badge">
-                                                <span x-show="result.type === 'navigation'">Navigation</span>
-                                                <span x-show="result.type === 'application'">Application</span>
-                                                <span x-show="result.type === 'service'">Service</span>
+                                                <span x-show="result.type === 'navigation'">{{ __('Navigation') }}</span>
+                                                <span x-show="result.type === 'application'">{{ __('Application') }}</span>
+                                                <span x-show="result.type === 'service'">{{ __('Service') }}</span>
                                                 <span x-show="result.type === 'database'"
                                                     x-text="result.subtype ? result.subtype.charAt(0).toUpperCase() + result.subtype.slice(1) : @js(__('Database'))"></span>
-                                                <span x-show="result.type === 'server'">Server</span>
-                                                <span x-show="result.type === 'project'">Project</span>
-                                                <span x-show="result.type === 'environment'">Environment</span>
+                                                <span x-show="result.type === 'server'">{{ __('Server') }}</span>
+                                                <span x-show="result.type === 'project'">{{ __('Project') }}</span>
+                                                <span x-show="result.type === 'environment'">{{ __('Environment') }}</span>
                                             </span>
                                         </div>
                                         <template x-if="result.project && result.environment">
@@ -687,9 +696,6 @@
                                                             {{ __('ARM only') }}
                                                         </span>
                                                     </template>
-                                                    <span class="command-palette-quickcommand"
-                                                        x-text="(item.quickcommand || '').replace(/^\(type:\s*/i, '').replace(/\)$/, '')"
-                                                        x-show="item.quickcommand"></span>
                                                 </div>
                                                 <div class="command-palette-item-meta" x-text="item.description"></div>
                                             </div>
@@ -710,7 +716,7 @@
                             <div class="command-palette-empty">
                                 <p class="command-palette-empty-title">{{ __('No results found') }}</p>
                                 <p class="command-palette-empty-desc">
-                                    Try different keywords, or type <span class="font-medium">new</span> to create a resource.
+                                    {{ __('Try other words, or type “:word” to create something.', ['word' => __('new')]) }}
                                 </p>
                             </div>
                         </template>

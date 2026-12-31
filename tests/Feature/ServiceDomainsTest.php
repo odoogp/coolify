@@ -150,10 +150,10 @@ it('gives the www direction control enough room for its label', function () {
 
     expect($styles)
         ->toContain('.domains-table-grid {
-    grid-template-columns: minmax(0, 1.8fr) 8.5rem 10rem 15.5rem 6.5rem;
+    grid-template-columns: minmax(0, 1.8fr) 8.5rem 10rem 13rem 7rem;
 }')
         ->toContain('.domains-table-grid-compose {
-    grid-template-columns: minmax(0, 1.6fr) minmax(6rem, 0.8fr) 8.5rem 10rem 15.5rem 6.5rem;
+    grid-template-columns: minmax(0, 1.6fr) minmax(5rem, 0.8fr) 8.5rem 10rem 13rem 7rem;
 }');
 });
 

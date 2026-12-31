@@ -31,6 +31,18 @@
                 return {};
             }
         };
+        /** 'original', 'accent' or a #rrggbb color. Until one is chosen it follows the accent of the theme. */
+        window.storedBackground = () => {
+            const stored = localStorage.background || '';
+
+            if (stored === 'original' || stored === 'accent' || /^#[a-f\d]{6}$/i.test(stored)) {
+                return stored;
+            }
+
+            const theme = localStorage.theme === 'purple' ? 'custom' : (localStorage.theme || 'light');
+
+            return window.readThemeAccents()[theme] === true ? 'accent' : 'original';
+        };
         window.applyStoredTheme = () => {
             const theme = localStorage.theme === 'purple' ? 'custom' : (localStorage.theme || 'light');
             const themeColor = localStorage.themeColor || '#2563EB';
@@ -51,6 +63,12 @@
                 root.style.removeProperty('--theme-base-color');
                 root.style.removeProperty('--theme-accent-foreground');
             }
+
+            const background = window.storedBackground();
+            const tint = background === 'accent' ? themeColor : (background === 'original' ? null : background);
+
+            root.dataset.tint = tint ? 'on' : 'off';
+            tint ? root.style.setProperty('--gc-tint', tint) : root.style.removeProperty('--gc-tint');
 
             document.querySelector('meta[name=theme-color]')?.setAttribute('content', isDark ? '#0B1220' : '#F8FAFC');
         };
