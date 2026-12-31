@@ -17,5 +17,5 @@
     @else
         <x-reicon name="x" class="size-4 shrink-0" />
     @endif
-    <span class="sr-only">Two-factor authentication is {{ $enabled ? 'enabled' : 'disabled' }}</span>
+    <span class="sr-only">{{ $enabled ? __('Two-factor authentication is enabled') : __('Two-factor authentication is disabled') }}</span>
 </span>

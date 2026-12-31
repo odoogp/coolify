@@ -120,7 +120,7 @@
             </div>
             <div class="application-settings-section-body grid gap-3 sm:grid-cols-3">
                 @foreach ([
-                    ['value' => 'original', 'label' => __('Original'), 'description' => __('Almost white by day, midnight blue at night.'), 'color' => "'#dfe7f5'"],
+                    ['value' => 'original', 'label' => __('Original'), 'description' => __('White with blue folds by day, midnight blue at night.'), 'color' => "'#dfe7f5'"],
                     ['value' => 'accent', 'label' => __('Accent color'), 'description' => __('The same color as your buttons.'), 'color' => 'themeColor'],
                     ['value' => 'custom', 'label' => __('Another color'), 'description' => __('Pick any color, only for the background.'), 'color' => 'backgroundColor'],
                 ] as $option)

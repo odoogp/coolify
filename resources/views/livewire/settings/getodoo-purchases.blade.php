@@ -393,7 +393,7 @@
                                                         <span class="text-neutral-500 dark:text-fg-dim">{{ __('Not billed yet') }}</span>
                                                     @endif
                                                 </div>
-                                                <div class="flex flex-wrap justify-end gap-2">
+                                                <div class="flex flex-col items-stretch gap-1.5">
                                                     <button type="button" class="button" wire:click="savePrice({{ $server->id }})"
                                                         wire:loading.attr="disabled" wire:target="savePrice,openServerInvoiceForm">
                                                         {{ __('Save price') }}
