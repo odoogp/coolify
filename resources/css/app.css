@@ -7077,13 +7077,45 @@ html[data-theme="light"] .gc-main [data-service-tabs] {
         0 24px 60px -12px rgb(0 0 0 / 0.65);
 }
 
+/* Notices and the update window: almost solid, so the text reads over any background. */
+.notice-surface {
+    background: rgb(255 255 255 / 0.96);
+    border: 1px solid rgb(255 255 255 / 0.95);
+    box-shadow:
+        0 0 0 1px rgb(15 23 42 / 0.08),
+        0 24px 56px -16px rgb(15 23 42 / 0.34);
+    -webkit-backdrop-filter: blur(26px) saturate(170%);
+    backdrop-filter: blur(26px) saturate(170%);
+}
+
+.dark .notice-surface {
+    background: rgb(17 28 54 / 0.96);
+    border-color: rgb(148 178 255 / 0.18);
+    box-shadow:
+        inset 0 1px 0 rgb(200 216 255 / 0.1),
+        0 24px 60px -12px rgb(0 0 0 / 0.65);
+}
+
+/* Opens inside the header, which already blurs, so its own blur does nothing there. */
+.notice-panel.notice-surface { background: #ffffff; }
+.dark .notice-panel.notice-surface { background: #111c36; }
+
+@media (min-width: 1024px) {
+    .notice-panel.notice-surface {
+        width: 24rem;
+        max-width: 24rem;
+    }
+}
+
 /* One main action per card: the other buttons stay clear. */
+html[data-theme="light"] .notice-surface .button:not(.button-highlighted):not([isHighlighted]):not(:disabled),
 html[data-theme="light"] .gc-glass .button:not(.button-highlighted):not(:disabled) {
     background: rgb(255 255 255 / 0.55);
     color: #0b1220;
     box-shadow: inset 0 0 0 1px rgb(15 23 42 / 0.14);
 }
 
+html[data-theme="light"] .notice-surface .button:not(.button-highlighted):not([isHighlighted]):hover:not(:disabled),
 html[data-theme="light"] .gc-glass .button:not(.button-highlighted):hover:not(:disabled) {
     background: rgb(255 255 255 / 0.95);
 }

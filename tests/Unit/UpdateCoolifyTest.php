@@ -329,6 +329,11 @@ it('parses a local git revision', function () {
         'upstream' => 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
     ]);
     expect(UpdateCoolify::parseLocalGitRevision('not-a-revision'))->toBeNull();
+
+    $commits = "main\t".str_repeat('a', 40)."\t".str_repeat('b', 40);
+    expect(UpdateCoolify::parseLocalGitRevision($commits."\t1.2.0\n")['version'])->toBe('1.2.0')
+        ->and(UpdateCoolify::parseLocalGitRevision($commits."\t\n"))->not->toHaveKey('version')
+        ->and(UpdateCoolify::parseLocalGitRevision($commits."\tnot a version"))->not->toHaveKey('version');
 });
 
 it('runs the local upgrade script instead of the official image update', function () {

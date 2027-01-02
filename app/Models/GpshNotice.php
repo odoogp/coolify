@@ -75,6 +75,20 @@ class GpshNotice extends Model
         return filled($this->action_url) ? __('Open') : null;
     }
 
+    /** How the notice looks: success, warning, error, progress or info. */
+    public function tone(): string
+    {
+        if ($this->progress !== null) {
+            return 'progress';
+        }
+
+        return match ($this->kind) {
+            'mounted', 'accessible' => 'success',
+            'expiration', 'deletion' => 'warning',
+            default => 'info',
+        };
+    }
+
     public function audienceLabel(): string
     {
         return $this->audience === 'owner' ? __('For the owner') : __('For clients');

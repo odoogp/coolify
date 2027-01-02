@@ -93,6 +93,7 @@ class GpshNoticeBell extends Component
                     title: $latest->title,
                     body: (string) str($latest->body)->limit(180),
                     seconds: max(3, (int) $settings->toast_seconds),
+                    tone: $latest->tone(),
                 );
             }
             session(['gpsh_notice_seen' => $latest->id]);

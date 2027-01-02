@@ -4,26 +4,26 @@
         2 => __('Fetching repository'),
         3 => __('Pulling changes'),
         4 => __('Building image'),
-        5 => __('Recreating Coolify'),
+        5 => __('Starting the new version'),
         6 => __('Health check'),
     ];
 @endphp
 
 <div class="w-full">
-    <ul class="flex flex-col gap-1.5">
+    <ul class="flex flex-col gap-3">
         @foreach ($steps as $stepNumber => $label)
-            <li class="flex items-center gap-2 text-[13px] leading-5"
+            <li class="flex items-center gap-3 text-[13px] leading-5"
                 :class="{
-                    'text-emerald-600 dark:text-emerald-400': stagePosition() > {{ $stepNumber }},
-                    'text-neutral-900 dark:text-fg': stagePosition() === {{ $stepNumber }},
+                    'text-neutral-700 dark:text-fg-dim': stagePosition() > {{ $stepNumber }},
+                    'font-semibold text-neutral-950 dark:text-white': stagePosition() === {{ $stepNumber }},
                     'text-neutral-500 dark:text-fg-dim': stagePosition() < {{ $stepNumber }}
                 }">
                 <span class="flex size-4 shrink-0 items-center justify-center">
                     <template x-if="stagePosition() > {{ $stepNumber }}">
-                        <x-reicon name="check-circle" class="size-4" />
+                        <x-reicon name="check-circle" class="size-4 text-emerald-600 dark:text-emerald-400" />
                     </template>
                     <template x-if="stagePosition() === {{ $stepNumber }}">
-                        <svg class="size-4 animate-spin" xmlns="http://www.w3.org/2000/svg" fill="none"
+                        <svg class="spinner-current size-4 animate-spin motion-reduce:animate-none" xmlns="http://www.w3.org/2000/svg" fill="none"
                             viewBox="0 0 24 24" aria-hidden="true">
                             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4">
                             </circle>

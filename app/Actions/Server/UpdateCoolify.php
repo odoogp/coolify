@@ -124,16 +124,17 @@ class UpdateCoolify
     }
 
     /**
-     * @return array{branch: string, head: string, upstream: string}|null
+     * @return array{branch: string, head: string, upstream: string, version?: string}|null
      */
     public static function parseLocalGitRevision(string $output): ?array
     {
         $parts = explode("\t", trim($output));
-        if (count($parts) !== 3) {
+        if (! in_array(count($parts), [3, 4], true)) {
             return null;
         }
 
         [$branch, $head, $upstream] = $parts;
+        $version = $parts[3] ?? '';
         if ($branch === '' || ! preg_match('/\A[0-9a-f]{40}\z/', $head) || ! preg_match('/\A[0-9a-f]{40}\z/', $upstream)) {
             return null;
         }
@@ -142,6 +143,7 @@ class UpdateCoolify
             'branch' => $branch,
             'head' => $head,
             'upstream' => $upstream,
+            ...(preg_match('/\A\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?\z/', $version) ? ['version' => $version] : []),
         ];
     }
 
@@ -183,7 +185,7 @@ class UpdateCoolify
     }
 
     /**
-     * @return array{branch: string, head: string, upstream: string}|null
+     * @return array{branch: string, head: string, upstream: string, version?: string}|null
      */
     private function localGitRevision(): ?array
     {

@@ -42,145 +42,111 @@
                         x-transition:leave="ease-in duration-100"
                         x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100"
                         x-transition:leave-end="opacity-0 -translate-y-2 sm:scale-95"
-                        class="application-settings-form application-settings-section relative flex max-h-[calc(100dvh-2rem)] w-full flex-col lg:min-w-[36rem] lg:max-w-2xl"
-                        style="box-shadow: 0 0 0 1px var(--coollabs-hairline), var(--shadow-modal)">
+                        role="dialog" aria-modal="true" aria-labelledby="update-dialog-title"
+                        class="application-settings-form notice-surface relative flex max-h-[calc(100dvh-2rem)] w-full max-w-[30rem] flex-col overflow-hidden rounded-3xl">
 
-                        <header class="flex-nowrap!">
+                        <div class="flex shrink-0 items-start gap-4 px-6 pt-6">
+                            <img src="{{ asset('brand/icono-app.svg') }}" alt="" class="size-12 shrink-0 rounded-[13px]">
                             <div class="min-w-0 flex-1">
-                                <h3 class="truncate"
-                                    x-text="upgradeComplete ? @js(__('Upgrade complete')) : (showProgress ? @js(__('Upgrading…')) : @js(__('Upgrade available')))">
-                                    {{ __('Upgrade available') }}
+                                <h3 id="update-dialog-title" class="text-[19px] font-semibold leading-6 tracking-[-0.01em] text-neutral-950 dark:text-white"
+                                    x-text="upgradeError ? @js(__('Update failed.')) : (upgradeComplete ? @js(__('Your panel is up to date')) : (showProgress ? @js(__('Updating your panel')) : @js(__('New version available'))))">
+                                    {{ __('New version available') }}
                                 </h3>
-                                <p class="mt-0.5 text-[12px] leading-4"
-                                    style="color: var(--coollabs-subtle)">
-                                    {{ $currentVersion }} <span class="mx-0.5">&rarr;</span>
-                                    {{ $latestVersion }}
+                                <p class="mt-1 break-words text-[12px] leading-[1.125rem] text-neutral-600 dark:text-fg-dim">
+                                    {{ $currentVersion }} <span class="mx-0.5" aria-hidden="true">&rarr;</span> {{ $latestVersion }}
                                 </p>
                             </div>
                             <button type="button" x-show="!showProgress || upgradeError"
                                 @click="upgradeError ? closeErrorModal() : modalOpen=false"
-                                class="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-neutral-500 outline-0 transition-colors hover:bg-neutral-100 hover:text-black focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent dark:text-fg-faint dark:hover:bg-white/[0.06] dark:hover:text-fg"
+                                class="-mr-2 -mt-1 flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-neutral-600 transition-colors hover:bg-black/5 hover:text-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent dark:text-fg-dim dark:hover:bg-white/[0.08] dark:hover:text-white"
                                 aria-label="{{ __('Close') }}">
                                 <x-reicon name="x" class="size-4" />
                             </button>
-                        </header>
+                        </div>
 
-                        <div class="application-settings-section-body min-h-0 flex-1 overflow-y-auto"
+                        <div class="min-h-0 flex-1 overflow-y-auto px-6 pb-6 pt-5"
                             style="-webkit-overflow-scrolling: touch;">
                             {{-- Progress View --}}
-                            <div x-show="showProgress" x-cloak class="flex flex-col gap-4">
-                                    <div class="flex items-center justify-between gap-3">
-                                        <span class="min-w-0 text-[13px] leading-5 text-neutral-700 dark:text-fg"
-                                            x-text="updateSummary()"></span>
-                                        <div class="flex shrink-0 gap-2">
-                                            <button type="button" @click="toggleUpdateSteps()" class="button">
-                                                <span x-text="showUpdateSteps ? @js(__('Hide steps')) : @js(__('Show steps'))"></span>
-                                            </button>
-                                            <button type="button" @click="toggleUpgradeLog()" class="button">
-                                                <span x-text="showUpgradeLog ? @js(__('Hide log')) : @js(__('Show log'))"></span>
-                                            </button>
-                                        </div>
+                            <div x-show="showProgress" x-cloak class="flex flex-col gap-5">
+                                <div>
+                                    <div class="flex items-baseline justify-between gap-4">
+                                        <p role="status" class="min-w-0 break-words text-[14px] font-medium leading-5 text-neutral-900 dark:text-fg"
+                                            x-text="currentStatus"></p>
+                                        <span x-show="!upgradeComplete && !upgradeError"
+                                            class="shrink-0 text-[13px] tabular-nums text-neutral-600 dark:text-fg-dim"
+                                            title="{{ __('Elapsed time') }}" x-text="formatElapsedTime()"></span>
                                     </div>
+                                    <div class="mt-3 h-2 overflow-hidden rounded-full bg-black/[0.08] dark:bg-white/[0.1]"
+                                        role="progressbar" aria-valuemin="0" aria-valuemax="100"
+                                        aria-label="{{ __('Update in progress...') }}" :aria-valuenow="progressPercent()">
+                                        <div class="h-full rounded-full transition-[width] duration-700 ease-motion-out motion-reduce:transition-none"
+                                            :class="upgradeError ? 'bg-red-600 dark:bg-red-400' : (upgradeComplete ? 'bg-emerald-600 dark:bg-emerald-400' : 'bg-coollabs dark:bg-warning')"
+                                            :style="`width: ${progressPercent()}%`"></div>
+                                    </div>
+                                    <p x-show="!upgradeComplete && !upgradeError"
+                                        class="mt-3 text-[13px] leading-5 text-neutral-600 dark:text-fg-dim">
+                                        {{ __('It takes a few minutes. Keep this page open, it will reload by itself.') }}
+                                    </p>
+                                    <p x-show="upgradeError" class="mt-3 text-[13px] leading-5 text-neutral-600 dark:text-fg-dim">
+                                        {{ __('Open the log to see what happened. You can try again afterwards.') }}
+                                    </p>
+                                    <p x-show="upgradeComplete" class="mt-3 text-[13px] leading-5 text-neutral-600 dark:text-fg-dim">
+                                        {{ __('Reloading in') }}
+                                        <span x-text="successCountdown" class="font-semibold tabular-nums"></span>
+                                        {{ __('seconds') }}…
+                                        {{ __('If the page does not reload automatically, reload it manually.') }}
+                                    </p>
+                                </div>
 
-                                    <div x-show="showUpdateSteps" x-cloak class="flex flex-col gap-4 border-t border-neutral-200 pt-4 dark:border-white/[0.08]">
+                                <div x-show="showUpdateSteps" x-cloak
+                                    class="border-t border-black/[0.07] pt-5 dark:border-white/[0.08]">
                                     <x-upgrade-progress />
+                                </div>
 
-                                    <div class="flex items-center justify-center gap-1.5 text-[12px]"
-                                        style="color: var(--coollabs-subtle)">
-                                        <span>{{ __('Elapsed time') }}</span>
-                                        <span class="font-mono text-neutral-700 dark:text-fg"
-                                            x-text="formatElapsedTime()"></span>
+                                <pre x-show="showUpgradeLog" x-cloak x-ref="upgradeLogView" x-text="upgradeLogText()" tabindex="0"
+                                    class="max-h-60 overflow-auto whitespace-pre-wrap break-words rounded-xl bg-[#0b1220] p-3.5 font-mono text-[12px] leading-[1.125rem] text-[#dbe5f8]"></pre>
+
+                                <div class="flex flex-wrap items-center justify-between gap-x-5 gap-y-3 border-t border-black/[0.07] pt-4 dark:border-white/[0.08]">
+                                    <div class="flex gap-5 text-[13px] font-medium text-coollabs dark:text-warning">
+                                        <button type="button" @click="toggleUpdateSteps()" :aria-expanded="showUpdateSteps" class="py-1 hover:underline">
+                                            <span x-text="showUpdateSteps ? @js(__('Hide steps')) : @js(__('Show steps'))"></span>
+                                        </button>
+                                        <button type="button" @click="toggleUpgradeLog()" :aria-expanded="showUpgradeLog" class="py-1 hover:underline">
+                                            <span x-text="showUpgradeLog ? @js(__('Hide log')) : @js(__('Show log'))"></span>
+                                        </button>
                                     </div>
-
-                                    <div
-                                        class="flex items-center gap-2.5 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 dark:border-white/[0.08] dark:bg-white/[0.03]">
-                                        <template x-if="!upgradeComplete && !upgradeError">
-                                            <svg class="loading-indicator size-4 shrink-0 animate-spin"
-                                                xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
-                                                aria-hidden="true">
-                                                <circle class="opacity-25" cx="12" cy="12" r="10"
-                                                    stroke="currentColor" stroke-width="4"></circle>
-                                                <path class="opacity-75" fill="currentColor"
-                                                    d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z">
-                                                </path>
-                                            </svg>
-                                        </template>
-                                        <template x-if="upgradeComplete">
-                                            <x-reicon name="check-circle"
-                                                class="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                                        </template>
-                                        <template x-if="upgradeError">
-                                            <x-reicon name="alert-circle"
-                                                class="size-4 shrink-0 text-red-600 dark:text-red-400" />
-                                        </template>
-                                        <span x-text="currentStatus"
-                                            class="min-w-0 text-[13px] leading-5 text-neutral-700 dark:text-fg"></span>
-                                    </div>
-                                    </div>
-
-                                    <pre x-show="showUpgradeLog" x-cloak x-ref="upgradeLogView" x-text="upgradeLogText()"
-                                        class="max-h-72 overflow-auto whitespace-pre-wrap rounded-lg border border-neutral-200 bg-neutral-50 p-3 font-mono text-[11px] leading-4 text-neutral-800 dark:border-white/[0.08] dark:bg-white/[0.03] dark:text-fg"></pre>
-
                                     <template x-if="upgradeComplete">
-                                        <div class="flex flex-col items-center gap-3">
-                                            <p class="text-[12px]" style="color: var(--coollabs-subtle)">
-                                                {{ __('Reloading in') }}
-                                                <span x-text="successCountdown"
-                                                    class="font-semibold text-coollabs dark:text-warning"></span>
-                                                seconds…
-                                            </p>
-                                            <p class="text-center text-[11px] leading-4"
-                                                style="color: var(--coollabs-subtle)">
-                                                {{ __('If the page does not reload automatically, reload it manually.') }}
-                                            </p>
-                                            <x-forms.button @click="reloadNow()" type="button" isHighlighted>
-                                                {{ __('Reload now') }}
-                                            </x-forms.button>
-                                        </div>
+                                        <x-forms.button @click="reloadNow()" type="button" isHighlighted>
+                                            {{ __('Reload now') }}
+                                        </x-forms.button>
                                     </template>
-
                                     <template x-if="upgradeError">
-                                        <div class="flex flex-col gap-3">
-                                            <p class="text-[12px] leading-5" style="color: var(--coollabs-subtle)">
-                                                {{ __('Check the logs on the server at') }}
-                                                <span class="font-mono text-neutral-700 dark:text-fg">/data/coolify/source/upgrade*</span>.
-                                            </p>
-                                            <div
-                                                class="flex flex-wrap justify-end gap-2 border-t border-neutral-200 pt-4 dark:border-white/[0.08]">
-                                                <x-forms.button @click="closeErrorModal()" type="button">
-                                                    {{ __('Close') }}
-                                                </x-forms.button>
-                                            </div>
-                                        </div>
+                                        <x-forms.button @click="closeErrorModal()" type="button">
+                                            {{ __('Close') }}
+                                        </x-forms.button>
                                     </template>
+                                </div>
                             </div>
 
                             {{-- Confirmation View --}}
-                            <div x-show="!showProgress" class="flex flex-col gap-4">
-                                    <x-callout type="warning" title="{{ __('Caution') }}">
-                                        <p>{{ __('Any deployments running during the update process will fail.') }}</p>
-                                    </x-callout>
-
-                                    <p class="text-[12px] leading-5" style="color: var(--coollabs-subtle)">
-                                        {{ __('If something goes wrong, check the') }}
-                                        <a class="font-medium text-coollabs underline decoration-coollabs/30 underline-offset-2 hover:decoration-coollabs dark:text-warning dark:decoration-warning/30 dark:hover:decoration-warning"
-                                            href="https://coolify.io/docs/upgrade" target="_blank"
-                                            rel="noopener noreferrer">upgrade guide</a>
-                                        or the logs on the server at
-                                        <span class="font-mono text-neutral-700 dark:text-fg">/data/coolify/source/upgrade*</span>.
-                                    </p>
-
-                                    <div
-                                        class="flex flex-wrap items-center justify-end gap-2 border-t border-neutral-200 pt-4 dark:border-white/[0.08]">
-                                        <template x-if="devMode">
-                                            <x-forms.button @click="simulateUpgrade" type="button">
-                                                {{ __('Simulate') }}
-                                            </x-forms.button>
-                                        </template>
-                                        <x-forms.button @click="confirmed" isHighlighted type="button">
-                                            {{ __('Upgrade now') }}
+                            <div x-show="!showProgress" class="flex flex-col gap-6">
+                                <div class="flex flex-col gap-3 text-[14px] leading-[1.35rem] text-neutral-700 dark:text-fg-dim">
+                                    <p>{{ __('The panel restarts and is back in a few minutes. Your apps keep working.') }}</p>
+                                    <p>{{ __('Wait for running launches to finish first: the update would stop them.') }}</p>
+                                </div>
+                                <div class="flex flex-wrap items-center justify-end gap-2">
+                                    <template x-if="devMode">
+                                        <x-forms.button @click="simulateUpgrade" type="button">
+                                            {{ __('Simulate') }}
                                         </x-forms.button>
-                                    </div>
+                                    </template>
+                                    <x-forms.button @click="modalOpen=false" type="button">
+                                        {{ __('Not now') }}
+                                    </x-forms.button>
+                                    <x-forms.button @click="confirmed" isHighlighted type="button">
+                                        {{ __('Upgrade now') }}
+                                    </x-forms.button>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -222,15 +188,9 @@
             simulationInterval: null,
             upgradeTickRunning: false,
 
-            updateSummary() {
-                if (this.upgradeError) {
-                    return @js(__('Update failed.'));
-                }
-                if (this.upgradeComplete) {
-                    return @js(__('Update completed successfully.'));
-                }
-
-                return @js(__('Update in progress...'));
+            progressPercent() {
+                // The first stage already shows some bar, so it never looks stopped.
+                return this.upgradeComplete ? 100 : Math.max(6, Math.round(((this.stagePosition() - 1) / 6) * 100));
             },
 
             toggleUpdateSteps() {
@@ -308,7 +268,7 @@
                 const steps = [
                     { step: 1, status: '[DEV] Preparing upgrade environment...' },
                     { step: 2, status: '[DEV] Pulling helper image...' },
-                    { step: 3, status: '[DEV] Pulling Coolify image...' },
+                    { step: 3, status: '[DEV] Pulling image...' },
                     { step: 4, status: '[DEV] Restarting services...' },
                 ];
 
@@ -332,7 +292,7 @@
                 this.showUpgradeLog = true;
                 this.currentStep = 1;
                 this.backendStep = 0;
-                this.currentStatus = 'Starting upgrade...';
+                this.currentStatus = @js(__('Preparing update'));
                 this.startTimer();
                 document.documentElement.dataset.upgrading = '1';
                 try {
@@ -429,7 +389,7 @@
                         // A failed health probe followed by a healthy response proves the restart completed.
                         this.showSuccess();
                     } else {
-                        this.currentStatus = data.message ?? this.getReviveStatusMessage(elapsedMinutes, this.healthCheckAttempts);
+                        this.currentStatus = this.stepMessage(data.step);
                     }
                 } catch (error) {
                     console.error('Health check failed:', error);
@@ -441,17 +401,26 @@
             },
 
             getReviveStatusMessage(elapsedMinutes, attempts) {
-                if (elapsedMinutes === 0) {
-                    return `Waiting for Coolify to come back online... (attempt ${attempts})`;
-                } else if (elapsedMinutes < 2) {
-                    return `Waiting for Coolify to come back online... (${elapsedMinutes} minute${elapsedMinutes !== 1 ? 's' : ''} elapsed)`;
-                } else if (elapsedMinutes < 5) {
-                    return `Update in progress, this may take several minutes... (${elapsedMinutes} minutes elapsed)`;
-                } else if (elapsedMinutes < 10) {
-                    return `Large updates can take 10+ minutes. Please be patient... (${elapsedMinutes} minutes elapsed)`;
-                } else {
-                    return `Still updating. If this takes longer than 15 minutes, please check server logs... (${elapsedMinutes} minutes elapsed)`;
+                if (elapsedMinutes < 2) {
+                    return @js(__('Waiting for the new version to start...'));
                 }
+                if (elapsedMinutes < 10) {
+                    return @js(__('Update in progress, this may take several minutes...'));
+                }
+
+                return @js(__('It is taking longer than usual. Check the log.'));
+            },
+
+            stepMessage(step) {
+                return [
+                    @js(__('Preparing update')),
+                    @js(__('Fetching repository')),
+                    @js(__('Pulling changes')),
+                    @js(__('Building image')),
+                    @js(__('Starting the new version')),
+                    @js(__('Health check')),
+                    @js(__('Health check')),
+                ][Number(step) || 0] ?? @js(__('Update in progress...'));
             },
 
             revive() {
@@ -484,7 +453,7 @@
                 this.upgradeComplete = true;
                 this.currentStep = 5;
                 this.backendStep = 6;
-                this.currentStatus = `Successfully upgraded to ${this.latestVersion}`;
+                this.currentStatus = @js(__('Update completed successfully.'));
                 this.successCountdown = 3;
 
                 const countdownInterval = setInterval(() => {
@@ -525,7 +494,7 @@
                 delete document.documentElement.dataset.upgrading;
 
                 this.upgradeError = true;
-                this.currentStatus = `Error: ${message}`;
+                this.currentStatus = message;
             },
 
             closeErrorModal() {
@@ -548,6 +517,7 @@
                         title: data.notice.title,
                         body: data.notice.body,
                         seconds: 8,
+                        tone: 'error',
                     },
                 }));
             },
@@ -576,7 +546,7 @@
                     if (data.status === 'in_progress') {
                         this.currentStep = this.mapStepToUI(data.step);
                         this.backendStep = Number(data.step) || 0;
-                        this.currentStatus = data.message;
+                        this.currentStatus = this.stepMessage(data.step);
                     } else if (data.status === 'complete') {
                         this.showSuccess();
                     } else if (data.status === 'error') {
@@ -588,14 +558,14 @@
                 } catch (error) {
                     this.livewireFailures++;
                     if (this.livewireFailures < 3) {
-                        this.currentStatus = 'Reconnecting. This is expected during an upgrade...';
+                        this.currentStatus = @js(__('Reconnecting. This is expected during an upgrade...'));
                     } else if (!this.serviceDown) {
                         console.log('Livewire unavailable, switching to health check mode');
                         this.serviceDown = true;
                         this.instanceWentDown = true;
                         this.currentStep = 4;
                         this.backendStep = 5;
-                        this.currentStatus = 'Coolify is restarting with the new version...';
+                        this.currentStatus = @js(__('Starting the new version'));
                         if (this.checkUpgradeStatusInterval) {
                             clearInterval(this.checkUpgradeStatusInterval);
                             this.checkUpgradeStatusInterval = null;
@@ -612,7 +582,7 @@
                 if (this.checkUpgradeStatusInterval) return true;
                 this.currentStep = 1;
                 this.backendStep = 0;
-                this.currentStatus = 'Starting upgrade...';
+                this.currentStatus = @js(__('Preparing update'));
                 this.serviceDown = false;
                 this.instanceWentDown = false;
                 this.livewireFailures = 0;

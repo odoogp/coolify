@@ -2,10 +2,13 @@
 
 use App\Livewire\Upgrade;
 use App\Models\InstanceSettings;
+use App\Models\PrivateKey;
+use App\Models\Server;
 use App\Models\Team;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Process;
 use Livewire\Livewire;
 
 uses(RefreshDatabase::class);
@@ -100,7 +103,7 @@ it('supports a full size update button for settings', function () {
         ->toContain('$fullButton')
         ->toContain('Upgrade now')
         ->and($settingsView)
-        ->toContain('Update Coolify')
+        ->toContain('Update :name')
         ->toContain(':full-button="true"')
         ->toContain('key="settings-upgrade"');
 });
@@ -232,7 +235,8 @@ it('hides the update steps without changing how the upgrade runs', function () {
         ->toContain('Preparing update')
         ->toContain('Fetching repository')
         ->toContain('Building image')
-        ->toContain('Recreating Coolify')
+        ->toContain('Starting the new version')
+        ->not->toContain('Coolify')
         ->toContain('Health check');
 });
 
@@ -284,4 +288,52 @@ it('shows the upgrade log from the running job', function () {
         ->toContain("printf '%s\\n' \"\$line\"")
         ->toContain('tee -a "$LOGFILE"')
         ->toContain('Starting local upgrade');
+});
+
+it('finishes after the panel container is replaced, even when the status file is gone', function (string $log, string $expected) {
+    InstanceSettings::forceCreate(['id' => 0]);
+    $root = Team::factory()->create(['id' => 0]);
+    $admin = User::factory()->create();
+    $admin->teams()->attach($root, ['role' => 'owner']);
+    $key = PrivateKey::factory()->create(['team_id' => 0]);
+    Server::factory()->create(['id' => 0, 'team_id' => 0, 'private_key_id' => $key->id]);
+    // The process that wrote the activity died with the old container.
+    activity()
+        ->withProperties(['command' => 'bash /data/coolify/source/upgrade-local.sh', 'status' => 'in_progress'])
+        ->log(json_encode([
+            ['order' => 1, 'output' => "Starting container recreate in the background\n", 'type' => 'out', 'timestamp' => 1, 'batch' => 0],
+        ], JSON_THROW_ON_ERROR));
+    Process::fake(['*upgrade-status*' => Process::result(''), '*upgrade-2*' => Process::result($log), '*' => Process::result('')]);
+
+    $this->actingAs($admin);
+    session(['currentTeam' => $root]);
+
+    InstanceSettings::find(0)->update(['new_version_available' => true]);
+
+    expect((new Upgrade)->getUpgradeStatus()['status'])->toBe($expected);
+    expect((bool) InstanceSettings::find(0)->new_version_available)->toBe($expected !== 'complete');
+})->with([
+    'finished' => ["[x] Waiting for health\n[x] Local upgrade completed", 'complete'],
+    'failed' => ['[x] ERROR: The new container did not start.', 'error'],
+    'still working' => ['[x] Recreating the coolify service', 'in_progress'],
+]);
+
+it('does not take the result of the previous update when a new one starts', function () {
+    InstanceSettings::forceCreate(['id' => 0]);
+    $root = Team::factory()->create(['id' => 0]);
+    $admin = User::factory()->create();
+    $admin->teams()->attach($root, ['role' => 'owner']);
+    $this->travelTo(now()->subMinutes(5), function () {
+        activity()
+            ->withProperties(['command' => 'bash /data/coolify/source/upgrade-local.sh', 'status' => 'finished'])
+            ->log(json_encode([
+                ['order' => 1, 'output' => "Starting container recreate in the background\n", 'type' => 'out', 'timestamp' => 1, 'batch' => 0],
+            ], JSON_THROW_ON_ERROR));
+    });
+    Cache::put('getcloud:upgrade-requested-at', now()->getTimestamp(), 600);
+
+    $this->actingAs($admin);
+    session(['currentTeam' => $root]);
+
+    expect((new Upgrade)->getUpgradeStatus())->toMatchArray(['status' => 'in_progress', 'step' => 0]);
 });

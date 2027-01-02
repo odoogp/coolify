@@ -427,3 +427,12 @@ it('allows twenty emails a day for one team and refuses a neutralized send path'
         ->and($command)->toContain('GPSH_MAIL_LIMIT')
         ->and(OdooMail::mailEnvironmentLines(instanceSettings(), (int) $this->clientTeam->id))->toContain('GPSH_MAIL_LIMIT="2"');
 });
+
+it('gives each notice the look of what it tells', function (string $kind, ?int $progress, string $tone) {
+    expect((new GpshNotice(['kind' => $kind, 'progress' => $progress]))->tone())->toBe($tone);
+})->with([
+    'ready' => ['accessible', null, 'success'],
+    'expires soon' => ['expiration', null, 'warning'],
+    'still working' => ['custom', 40, 'progress'],
+    'message' => ['custom', null, 'info'],
+]);

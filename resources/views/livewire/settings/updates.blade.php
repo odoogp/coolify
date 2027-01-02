@@ -8,8 +8,8 @@
             {{-- Exclude is_auto_update_enabled (instantSave) so the bar does not flash. --}}
             <x-unsaved-bar action="submit" targets="update_check_frequency,auto_update_frequency" />
 
-            <x-application.settings-section title="{{ __('Update Coolify') }}"
-                helper="{{ __('Install the latest Coolify version manually when an update is available.') }}">
+            <x-application.settings-section title="{{ __('Update :name', ['name' => product_name()]) }}"
+                helper="{{ __('Install the latest version manually when an update is available.') }}">
                 <livewire:upgrade :full-button="true" key="settings-upgrade" />
             </x-application.settings-section>
 

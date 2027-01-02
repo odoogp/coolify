@@ -96,12 +96,11 @@
                     x-transition:leave-start="translate-y-0 opacity-100"
                     x-transition:leave-end="-translate-y-2 opacity-0"
                     @mouseenter="pauseToast(toast)" @mouseleave="resumeToast(toast)"
-                    class="relative flex w-full items-start rounded-lg group"
-                    style="background: var(--coollabs-elevated); box-shadow: 0 0 0 1px var(--coollabs-line), var(--shadow-modal);"
+                    class="notice-surface relative flex w-full items-start rounded-2xl group"
                     :class="{ 'p-3.5 pr-20': !toast.html, 'p-0': toast.html }">
                     <template x-if="!toast.html">
                         <div class="flex min-w-0 items-start gap-3">
-                            <div class="flex size-8 shrink-0 items-center justify-center rounded-lg"
+                            <div class="flex size-9 shrink-0 items-center justify-center rounded-[10px]"
                                 :class="{
                                     'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400': toast.type === 'success',
                                     'bg-coollabs/10 text-coollabs dark:bg-warning/10 dark:text-warning': toast.type === 'info',
@@ -120,11 +119,11 @@
                                     class="size-4" />
                             </div>
 
-                            <div class="min-w-0 flex-1 pt-0.5">
+                            <div class="min-w-0 flex-1 self-center">
                                 <p class="text-sm font-semibold leading-5 text-neutral-950 dark:text-fg"
                                     x-text="toast.message"></p>
                                 <div x-show="toast.description"
-                                    class="mt-0.5 w-full whitespace-pre-wrap break-words text-xs leading-5 text-neutral-600 dark:text-fg-dim"
+                                    class="mt-0.5 w-full whitespace-pre-wrap break-words text-[13px] leading-[1.15rem] text-neutral-600 dark:text-fg-dim"
                                     x-html="window.sanitizeHTML(toast.description)"></div>
                             </div>
                         </div>

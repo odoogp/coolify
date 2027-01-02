@@ -181,6 +181,19 @@ Coolify seeds **instance-owned** rows at primary key `0`. That value is a sentin
 - Check sibling files for conventions before creating new files
 - When adding remote shell commands, account for servers using non-root SSH users: commands pass through `parseCommandsByLineForSudo()`, so test pipelines, redirects, substitutions, and `sh -c`/`bash -c` scripts with the non-root sudo parser.
 
+## GetCloud version (SemVer)
+
+GetCloud has its own version in `config/getcloud.php`, separate from `constants.coolify.version` (the Coolify base, used by compatibility checks: do not change it for GetCloud releases).
+
+- Every important change raises the version in the same change, before handing it over:
+  - **MAJOR** (2.0.0): breaks something people rely on, such as an API response, a removed feature, or an update that needs manual steps.
+  - **MINOR** (1.2.0): a new feature or a visible improvement that keeps everything working.
+  - **PATCH** (1.1.1): only fixes.
+- Changes with no effect for the user (tests, comments, internal cleanup) do not raise it.
+- Several changes not yet pushed share one version, with the highest level among them. Never reuse or lower a version already pushed.
+- Add what changed at the top of `GETCLOUD_CHANGELOG.md`, in simple Spanish, with the date. `tests/Feature/GetCloudVersionTest.php` fails if both files do not match.
+- Git tags, when the user asks for them, use `getcloud-v1.1.0`: plain `v4.x` tags belong to Coolify.
+
 ## Git Workflow
 
 - Production branch: `main`

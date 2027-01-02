@@ -371,7 +371,7 @@ restart_new_image() {
     log "Waiting for health"
 
     if ! wait_for_health; then
-        restore_previous_image "Coolify did not become healthy."
+        restore_previous_image "The new version did not become healthy."
         exit 1
     fi
 
@@ -399,7 +399,10 @@ if [ "${1:-}" = "--status" ]; then
 
     HEAD_SHA=$(git -C "$CONTEXT" rev-parse HEAD)
     UPSTREAM_SHA=$(git -C "$CONTEXT" rev-parse "origin/${BRANCH}")
-    printf '%s\t%s\t%s\n' "$BRANCH" "$HEAD_SHA" "$UPSTREAM_SHA"
+    # Empty when the branch has no GetCloud version yet.
+    UPSTREAM_VERSION=$(git -C "$CONTEXT" show "origin/${BRANCH}:config/getcloud.php" 2>/dev/null \
+        | sed -n "s/^ *'version' => '\([^']*\)'.*/\1/p" | head -n 1 || true)
+    printf '%s\t%s\t%s\t%s\n' "$BRANCH" "$HEAD_SHA" "$UPSTREAM_SHA" "$UPSTREAM_VERSION"
     exit 0
 fi
 

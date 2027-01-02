@@ -115,23 +115,23 @@
                 </div>
                 <div class="divide-y divide-neutral-200 dark:divide-white/[0.06]">
                     @forelse ($notices as $notice)
-                        <div class="py-3" wire:key="notice-{{ $notice->id }}">
-                            <div class="flex flex-wrap items-center gap-2 text-[11px] text-neutral-500 dark:text-fg-faint">
-                                @if ($loop->first)
-                                    <span class="rounded-full bg-coollabs/15 px-1.5 py-0.5 text-[10px] font-medium text-coollabs dark:bg-warning/15 dark:text-warning">{{ __('Latest') }}</span>
-                                @endif
-                                <span>{{ $notice->kindLabel() }}</span>
-                                <span>{{ $notice->audienceLabel() }}</span>
-                                <span>{{ $notice->created_at?->diffForHumans() }}</span>
-                            </div>
+                        <div class="flex gap-3 py-3.5" wire:key="notice-{{ $notice->id }}">
+                            <x-notice-icon :tone="$notice->tone()" />
+                            <div class="min-w-0 flex-1">
                             @php($noticeHref = $notice->href())
                             @if ($noticeHref)
                                 <a href="{{ $noticeHref }}" @unless (str_starts_with($noticeHref, url('/')) && ! str_ends_with($noticeHref, '/enter')) target="_blank" rel="noopener" @endunless
-                                    class="mt-1 block text-sm font-medium hover:underline">{{ $notice->title }}</a>
+                                    class="block break-words text-sm font-semibold hover:underline">{{ $notice->title }}</a>
                             @else
-                                <p class="mt-1 text-sm font-medium">{{ $notice->title }}</p>
+                                <p class="break-words text-sm font-semibold">{{ $notice->title }}</p>
                             @endif
-                            <p class="mt-1 text-sm text-neutral-600 dark:text-fg-dim">{{ $notice->body }}</p>
+                            <p class="mt-0.5 break-words text-[13px] leading-5 text-neutral-600 dark:text-fg-dim">{{ $notice->body }}</p>
+                                <p class="mt-1.5 flex flex-wrap gap-x-3 text-[12px] text-neutral-500 dark:text-fg-dim">
+                                    <span>{{ $notice->created_at?->diffForHumans() }}</span>
+                                    <span>{{ $notice->kindLabel() }}</span>
+                                    <span>{{ $notice->audienceLabel() }}</span>
+                                </p>
+                            </div>
                         </div>
                     @empty
                         <p class="text-sm text-neutral-500 dark:text-fg-faint">{{ __('No notices') }}</p>

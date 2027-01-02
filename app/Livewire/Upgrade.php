@@ -5,9 +5,9 @@ namespace App\Livewire;
 use App\Actions\CoolifyTask\RunRemoteProcess;
 use App\Actions\Server\UpdateCoolify;
 use App\Enums\ProcessStatus;
+use App\Models\GpshNotice;
 use App\Models\InstanceSettings;
 use App\Models\Server;
-use App\Models\GpshNotice;
 use App\Services\CoolifyUpgradeStatus;
 use App\Support\GpshNotices;
 use Illuminate\Support\Facades\Cache;
@@ -16,6 +16,11 @@ use Spatie\Activitylog\Models\Activity;
 
 class Upgrade extends Component
 {
+    private const REQUESTED_AT = 'getcloud:upgrade-requested-at';
+
+    /** The panel container is replaced in less than this; later, nobody will write the result. */
+    private const RECREATE_MINUTES = 10;
+
     public bool $updateInProgress = false;
 
     public bool $isUpgradeAvailable = false;
@@ -82,13 +87,19 @@ class Upgrade extends Component
         $revision = Cache::get('coolify:local-git');
 
         if (is_array($revision) && isset($revision['branch'], $revision['head'], $revision['upstream'])) {
-            $this->currentVersion = $revision['branch'].'@'.substr((string) $revision['head'], 0, 12);
-            $this->latestVersion = $revision['branch'].'@'.substr((string) $revision['upstream'], 0, 12);
+            $this->currentVersion = (string) config('getcloud.version');
+            $this->latestVersion = (string) ($revision['version'] ?? '');
+            if ($this->latestVersion === '' || $this->latestVersion === $this->currentVersion) {
+                // Small changes that did not get a new number: the commit tells them apart.
+                $this->latestVersion = $this->currentVersion.' ('.substr((string) $revision['upstream'], 0, 7).')';
+            }
             $this->isUpgradeAvailable = $revision['head'] !== $revision['upstream'];
 
             return;
         }
 
+        $this->currentVersion = (string) config('getcloud.version');
+        $this->latestVersion = __('New version');
         $this->isUpgradeAvailable = (bool) data_get($settings, 'new_version_available', false);
     }
 
@@ -108,6 +119,7 @@ class Upgrade extends Component
                 return;
             }
             $this->updateInProgress = true;
+            Cache::put(self::REQUESTED_AT, now()->getTimestamp(), now()->addHours(6));
             $this->announceUpgradeStarted();
             dispatch(function () {
                 try {
@@ -133,7 +145,7 @@ class Upgrade extends Component
             return;
         }
 
-        $this->dispatch('gpsh-toast', title: $notice->title, body: $notice->body, seconds: 8);
+        $this->dispatch('gpsh-toast', title: $notice->title, body: $notice->body, seconds: 8, tone: 'progress');
     }
 
     public function getUpgradeStatus(): array
@@ -143,9 +155,15 @@ class Upgrade extends Component
         }
 
         $activity = $this->latestUpgradeActivity();
+        if ($activity === null && $this->wasJustRequested()) {
+            return $this->upgradeVersions() + ['status' => 'in_progress', 'step' => 0, 'message' => 'Preparing update'];
+        }
+
         $processStatus = (string) data_get($activity?->properties, 'status');
         $running = in_array($processStatus, [ProcessStatus::QUEUED->value, ProcessStatus::IN_PROGRESS->value], true);
-        if ($running) {
+        // From here the activity stops: the container that writes it is the one being replaced.
+        $recreating = str_contains(RunRemoteProcess::decodeOutput($activity), 'Starting container recreate');
+        if ($running && ! $recreating) {
             return $this->withFailureNotice($this->statusFromActivity($activity) ?? $this->upgradeVersions() + [
                 'status' => 'in_progress',
                 'step' => 0,
@@ -155,7 +173,11 @@ class Upgrade extends Component
 
         $fromFile = $this->statusFromFile();
         if ($fromFile['status'] !== 'none') {
-            return $this->withFailureNotice($fromFile);
+            return $this->finished($this->withFailureNotice($fromFile));
+        }
+
+        if ($recreating) {
+            return $this->finished($this->withFailureNotice($this->statusAfterRecreate($activity)));
         }
 
         $inferred = $this->statusFromActivity($activity);
@@ -164,6 +186,53 @@ class Upgrade extends Component
         }
 
         return $this->withFailureNotice($fromFile);
+    }
+
+    /**
+     * The status file is deleted seconds after the end, so the result is read from the log of the server.
+     *
+     * @return array<string, mixed>
+     */
+    private function statusAfterRecreate(Activity $activity): array
+    {
+        $versions = $this->upgradeVersions();
+        $log = $this->upgradeFileLog();
+
+        if (str_contains($log, 'Local upgrade completed')) {
+            return $versions + ['status' => 'complete', 'step' => 6, 'message' => 'Upgrade complete'];
+        }
+
+        if (preg_match('/\] ERROR: (.+)/', $log, $match) === 1) {
+            return $versions + ['status' => 'error', 'step' => 0, 'message' => trim($match[1])];
+        }
+
+        if ($activity->updated_at?->lt(now()->subMinutes(self::RECREATE_MINUTES))) {
+            return $versions + ['status' => 'error', 'step' => 0, 'message' => __('The server did not confirm the end of the update. Check the log.')];
+        }
+
+        return $versions + ['status' => 'in_progress', 'step' => 4, 'message' => 'Starting the new version'];
+    }
+
+    /**
+     * @param  array<string, mixed>  $status
+     * @return array<string, mixed>
+     */
+    private function finished(array $status): array
+    {
+        if ($status['status'] === 'complete') {
+            // Otherwise "update available" stays on until the next check.
+            Cache::forget('coolify:local-git');
+            InstanceSettings::query()->whereKey(0)->where('new_version_available', true)->first()?->update(['new_version_available' => false]);
+        }
+
+        return $status;
+    }
+
+    private function wasJustRequested(): bool
+    {
+        $requestedAt = (int) Cache::get(self::REQUESTED_AT, 0);
+
+        return $requestedAt > 0 && now()->getTimestamp() - $requestedAt < 60;
     }
 
     /**
@@ -194,7 +263,7 @@ class Upgrade extends Component
             return;
         }
 
-        $this->dispatch('gpsh-toast', title: $notice->title, body: $notice->body, seconds: 8);
+        $this->dispatch('gpsh-toast', title: $notice->title, body: $notice->body, seconds: 8, tone: 'error');
     }
 
     /**
@@ -226,8 +295,15 @@ class Upgrade extends Component
 
     private function latestUpgradeActivity(): ?Activity
     {
+        // Never the result of an earlier update while the new one starts.
+        $requestedAt = (int) Cache::get(self::REQUESTED_AT, 0);
+        $since = now()->subHours(6);
+        if ($requestedAt > $since->getTimestamp()) {
+            $since = now()->setTimestamp($requestedAt)->startOfSecond();
+        }
+
         return Activity::query()
-            ->where('created_at', '>=', now()->subHours(6))
+            ->where('created_at', '>=', $since)
             ->where(function ($query) {
                 $query->where('properties->command', 'like', '%upgrade-local.sh%')
                     ->orWhere('properties->command', 'like', '%/upgrade.sh%');
