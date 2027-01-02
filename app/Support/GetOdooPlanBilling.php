@@ -6,6 +6,7 @@ use App\Models\GetOdooPlan;
 use App\Models\GetOdooPlanOrder;
 use App\Models\GetOdooPlanSignup;
 use App\Models\Team;
+use App\Services\GetOdoo\GetOdooPaymentRecorder;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 
@@ -263,6 +264,11 @@ class GetOdooPlanBilling
                 'created_at' => $paidAt,
                 'updated_at' => $paidAt,
             ])->saveQuietly();
+        }
+
+        $payment = app(GetOdooPaymentRecorder::class)->recordOnline($order, $signup->wompi_transaction_id);
+        if ($paidAt !== null) {
+            $payment?->update(['paid_at' => $paidAt->copy()->timezone(config('app.timezone'))->toDateString()]);
         }
 
         return $order->fresh() ?? $order;

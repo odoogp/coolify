@@ -12,11 +12,47 @@ use Throwable;
 
 class SettleGetOdooServerPayment
 {
-    public function __construct(private ProvisionGetOdooServer $provisioner) {}
+    public function __construct(private ProvisionGetOdooServer $provisioner, private GetOdooPaymentRecorder $payments) {}
 
     public function settle(GetOdooServerOrder $order, string $transactionId): ?Server
     {
-        $claim = DB::transaction(function () use ($order, $transactionId) {
+        $alreadyPaid = in_array(GetOdooServerOrder::query()->whereKey($order->id)->value('status'), ['provisioned', 'paid'], true);
+        $server = $this->apply($order, $transactionId, ['awaiting_payment', 'failed']);
+
+        if ($server instanceof Server) {
+            $alreadyPaid
+                ? $this->payments->recordLate($order->refresh(), $transactionId)
+                : $this->payments->recordOnline($order->refresh(), $transactionId);
+        }
+
+        return $server;
+    }
+
+    /**
+     * The owner received the money another way. A new purchase creates its server, like an online payment;
+     * a renewal can also be marked as paid without moving the date.
+     */
+    public function settleByHand(GetOdooServerOrder $order, bool $renew): bool
+    {
+        $payable = ['awaiting_payment', 'awaiting_transfer', 'failed'];
+
+        if ($order->purpose === 'renewal' && ! $renew) {
+            return GetOdooServerOrder::query()
+                ->whereKey($order->id)
+                ->whereIn('status', $payable)
+                ->update(['status' => 'paid', 'wompi_link_url' => null]) === 1;
+        }
+
+        return $this->apply($order, null, $payable) instanceof Server
+            && $order->update(['wompi_link_url' => null]);
+    }
+
+    /**
+     * @param  list<string>  $payable
+     */
+    private function apply(GetOdooServerOrder $order, ?string $transactionId, array $payable): ?Server
+    {
+        $claim = DB::transaction(function () use ($order, $transactionId, $payable) {
             $fresh = GetOdooServerOrder::query()->whereKey($order->id)->lockForUpdate()->first();
 
             if (! $fresh instanceof GetOdooServerOrder) {
@@ -31,7 +67,7 @@ class SettleGetOdooServerPayment
                 return ['state' => 'busy'];
             }
 
-            if (! in_array($fresh->status, ['awaiting_payment', 'failed'], true)) {
+            if (! in_array($fresh->status, $payable, true)) {
                 return ['state' => 'busy'];
             }
 
@@ -96,7 +132,7 @@ class SettleGetOdooServerPayment
         }
     }
 
-    public function recordRenewal(GetOdooServerOrder $order): void
+    public function recordRenewal(GetOdooServerOrder $order, ?string $reference = null): void
     {
         $order->refresh();
         $server = $order->server;
@@ -105,6 +141,7 @@ class SettleGetOdooServerPayment
             $this->extendPaidUntil($server);
             GetOdooServerBilling::stampPreference($server);
             GetOdooServerBilling::syncSubscriptionFromOrder($server, $order);
+            $this->payments->recordSubscriptionCharge($order, $reference);
         }
     }
 

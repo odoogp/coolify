@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use App\Traits\HasGetOdooPayments;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class GetOdooServerOrder extends BaseModel
 {
+    use HasGetOdooPayments;
+
     protected $table = 'get_odoo_server_orders';
 
     protected $fillable = [

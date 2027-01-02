@@ -28,17 +28,21 @@ class CleanupStaleMultiplexedConnections implements ShouldQueue
     /**
      * Kill backgrounded ssh master processes that lost the ControlPath socket
      * race. Such processes are not masters, so ControlPersist never reaps them
-     * and they leak memory until the container restarts. A legitimate master
-     * always owns its socket file; an orphan has none.
+     * and they leak memory here and on the remote server until the container
+     * restarts. A legitimate master is the one answering on its socket. The
+     * path is the same for every connection to a server, so a file being there
+     * only proves that some master is alive, not that it is this one.
      *
      * Processes younger than the minimum age are skipped: a freshly forked
      * master creates its socket a few milliseconds after starting, so a young
      * process with no socket may simply be mid-establish rather than orphaned.
+     * Processes still carrying commands or terminals are always left alone.
      */
     private function cleanupOrphanedSshProcesses(): void
     {
         $muxDir = storage_path('app/ssh/mux');
         $minAge = (int) config('constants.ssh.mux_orphan_min_age');
+        $owners = [];
 
         foreach ($this->listProcesses() as $process) {
             // Backgrounded ssh master: current `ssh -fN` or legacy `ssh -fNM`.
@@ -51,12 +55,30 @@ class CleanupStaleMultiplexedConnections implements ShouldQueue
                 continue;
             }
 
-            if ($process['etimes'] >= $minAge
-                && ! file_exists($pathMatch[1])
-                && ! SshMultiplexingHelper::isMuxProcessRetiring($process['pid'], $pathMatch[1])) {
+            if ($process['etimes'] < $minAge) {
+                continue;
+            }
+
+            $muxSocket = $pathMatch[1];
+            if (file_exists($muxSocket)) {
+                $owners[$muxSocket] ??= SshMultiplexingHelper::muxSocketOwner($muxSocket) ?? '';
+                // Without a known owner this process could be the master itself.
+                if ($owners[$muxSocket] === '' || $owners[$muxSocket] === $process['pid']) {
+                    continue;
+                }
+            }
+
+            $isInUse = $this->muxProcessHasClients($process['pid'], $muxSocket)
+                ?? SshMultiplexingHelper::isMuxProcessRetiring($process['pid'], $muxSocket);
+            if (! $isInUse) {
                 $this->reapOrphan('ssh', $process);
             }
         }
+    }
+
+    protected function muxProcessHasClients(string $pid, string $muxSocket): ?bool
+    {
+        return SshMultiplexingHelper::muxProcessHasClients($pid, $muxSocket);
     }
 
     /**
@@ -97,9 +119,9 @@ class CleanupStaleMultiplexedConnections implements ShouldQueue
     }
 
     /**
-     * Reap a detected orphan process. When orphan reaping is disabled (the
-     * default), the orphan is only logged — a dry-run mode that lets operators
-     * verify what would be killed before enabling it for real.
+     * Reap a detected orphan process. When orphan reaping is disabled, the
+     * orphan is only logged — a dry-run mode that lets operators verify what
+     * would be killed.
      *
      * @param  array{pid: string, ppid: string, etimes: int, args: string}  $process
      */
@@ -115,7 +137,10 @@ class CleanupStaleMultiplexedConnections implements ShouldQueue
             return;
         }
 
-        Process::run('kill '.escapeshellarg($process['pid']));
+        // On a normal exit a former ssh master deletes its socket path, which by now belongs to the
+        // current connection. KILL skips that; the remote side still sees the connection close.
+        $signal = $kind === 'ssh' ? '-KILL ' : '';
+        Process::run('kill '.$signal.escapeshellarg($process['pid']));
         Log::info("Killed orphaned {$kind} process", [
             'pid' => $process['pid'],
             'etimes' => $process['etimes'],
@@ -132,7 +157,8 @@ class CleanupStaleMultiplexedConnections implements ShouldQueue
     {
         $ps = Process::run('ps -ww -eo pid=,ppid=,etimes=,args=');
         if ($ps->exitCode() !== 0) {
-            return [];
+            // The BusyBox ps of the Alpine image has neither -ww nor etimes.
+            return $this->listProcessesFromProc();
         }
 
         $processes = [];
@@ -145,6 +171,42 @@ class CleanupStaleMultiplexedConnections implements ShouldQueue
                 'ppid' => $matches[2],
                 'etimes' => (int) $matches[3],
                 'args' => $matches[4],
+            ];
+        }
+
+        return $processes;
+    }
+
+    /**
+     * @return list<array{pid: string, ppid: string, etimes: int, args: string}>
+     */
+    private function listProcessesFromProc(string $procPath = '/proc'): array
+    {
+        $uptime = (float) @file_get_contents("{$procPath}/uptime");
+        if ($uptime <= 0) {
+            return [];
+        }
+
+        $processes = [];
+        foreach (@scandir($procPath) ?: [] as $pid) {
+            if (! ctype_digit($pid)) {
+                continue;
+            }
+
+            // Processes may end while they are being read.
+            $stat = @file_get_contents("{$procPath}/{$pid}/stat");
+            $args = trim(str_replace("\0", ' ', (string) @file_get_contents("{$procPath}/{$pid}/cmdline")));
+            if ($stat === false || $args === '' || ! preg_match('/^\d+ \(.*\) (.*)$/s', trim($stat), $matches)) {
+                continue;
+            }
+
+            // After the name: state, ppid, … and starttime (field 22 of stat), in 1/100 s since boot.
+            $fields = preg_split('/\s+/', $matches[1]);
+            $processes[] = [
+                'pid' => $pid,
+                'ppid' => $fields[1],
+                'etimes' => max(0, (int) ($uptime - ((int) ($fields[19] ?? 0)) / 100)),
+                'args' => $args,
             ];
         }
 
@@ -194,9 +256,9 @@ class CleanupStaleMultiplexedConnections implements ShouldQueue
     }
 
     /**
-     * Close and delete a stale mux socket file. When orphan reaping is disabled
-     * (the default), the file is only logged — a dry-run mode that lets operators
-     * verify what would be removed before enabling it for real.
+     * Close and delete a stale mux socket file. When orphan reaping is disabled,
+     * the file is only logged — a dry-run mode that lets operators verify what
+     * would be removed.
      */
     private function removeMultiplexFile(string $muxFile, string $reason): void
     {

@@ -30,30 +30,38 @@
                             </span>
                         @endif
                     </button>
+                    <button type="button" wire:click="setTab('payments')"
+                        class="inline-flex items-center rounded-md px-3 py-1.5 text-xs font-medium transition-colors {{ $activeTab === 'payments' ? 'bg-white text-neutral-950 shadow-sm dark:bg-warning/15 dark:text-warning' : 'text-neutral-500 hover:text-neutral-900 dark:text-fg-dim dark:hover:text-fg' }}">
+                        {{ __('Payments') }}
+                    </button>
+                    <button type="button" wire:click="setTab('sequences')"
+                        class="inline-flex items-center rounded-md px-3 py-1.5 text-xs font-medium transition-colors {{ $activeTab === 'sequences' ? 'bg-white text-neutral-950 shadow-sm dark:bg-warning/15 dark:text-warning' : 'text-neutral-500 hover:text-neutral-900 dark:text-fg-dim dark:hover:text-fg' }}">
+                        {{ __('Sequences') }}
+                    </button>
                 </div>
             </div>
 
             <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
-                <div class="rounded-[10px] bg-white px-3 py-3 ring-1 ring-neutral-200/80 dark:bg-transparent dark:ring-white/[0.08]">
+                <div class="rounded-xl border border-neutral-200 bg-white px-4 py-3.5">
                     <div class="text-[11px] font-medium uppercase tracking-wide text-neutral-500 dark:text-fg-faint">{{ __('Organizations') }}</div>
                     <div class="mt-1 text-[20px] font-semibold tracking-tight">{{ $metrics['organizations'] }}</div>
                     <div class="mt-0.5 text-[11px] text-neutral-500 dark:text-fg-dim">
                         {{ __(':count recurring', ['count' => $metrics['recurring_orgs']]) }}
                     </div>
                 </div>
-                <div class="rounded-[10px] bg-white px-3 py-3 ring-1 ring-neutral-200/80 dark:bg-transparent dark:ring-white/[0.08]">
+                <div class="rounded-xl border border-neutral-200 bg-white px-4 py-3.5">
                     <div class="text-[11px] font-medium uppercase tracking-wide text-neutral-500 dark:text-fg-faint">{{ __('Client monthly') }}</div>
                     <div class="mt-1 text-[20px] font-semibold tracking-tight">${{ number_format($metrics['monthly_client_usd'], 2) }}</div>
                     <div class="mt-0.5 text-[11px] text-neutral-500 dark:text-fg-dim">{{ __('Plans :plans + servers :servers', ['plans' => '$'.number_format($metrics['monthly_plans_usd'], 2), 'servers' => '$'.number_format($metrics['monthly_servers_usd'], 2)]) }}</div>
                 </div>
-                <div class="rounded-[10px] bg-white px-3 py-3 ring-1 ring-neutral-200/80 dark:bg-transparent dark:ring-white/[0.08]">
+                <div class="rounded-xl border border-neutral-200 bg-white px-4 py-3.5">
                     <div class="text-[11px] font-medium uppercase tracking-wide text-neutral-500 dark:text-fg-faint">{{ __('Your server cost') }}</div>
                     <div class="mt-1 text-[20px] font-semibold tracking-tight">${{ number_format($metrics['owner_cost_usd'], 2) }}</div>
                     <div class="mt-0.5 text-[11px] text-neutral-500 dark:text-fg-dim">
                         {{ __(':sold sold · :connected connected', ['sold' => $metrics['sold_servers'], 'connected' => $metrics['connected_servers']]) }}
                     </div>
                 </div>
-                <div class="rounded-[10px] bg-white px-3 py-3 ring-1 ring-neutral-200/80 dark:bg-transparent dark:ring-white/[0.08]">
+                <div class="rounded-xl border border-neutral-200 bg-white px-4 py-3.5">
                     <div class="text-[11px] font-medium uppercase tracking-wide text-neutral-500 dark:text-fg-faint">{{ __('Pending invoices') }}</div>
                     <div class="mt-1 text-[20px] font-semibold tracking-tight">{{ $metrics['pending_invoices'] }}</div>
                     <div class="mt-0.5 text-[11px] text-neutral-500 dark:text-fg-dim">
@@ -178,7 +186,8 @@
                                             <div class="data-table-row getodoo-owner-billing-orgs-grid border-b border-neutral-200 last:border-b-0 dark:border-white/[0.07]"
                                                 wire:key="getodoo-plan-team-{{ $planTeam->id }}">
                                                 <div class="min-w-0">
-                                                    <div class="truncate text-[13px] font-medium">{{ $planTeam->name }}</div>
+                                                    <a class="block truncate text-[13px] font-medium hover:underline" title="{{ __('Open the client page') }}"
+                                                        href="{{ route('settings.getodoo-client', $planTeam->id) }}" {{ wireNavigate() }}>{{ $planTeam->name }}</a>
                                                     @if ($planTeam->members->count() > 1)
                                                         <div class="text-[11px] text-neutral-500 dark:text-fg-faint">
                                                             {{ __(':count members', ['count' => $planTeam->members->count()]) }}
@@ -567,6 +576,14 @@
                 @endif
 
                 <livewire:settings.get-odoo-invoices key="getodoo-invoices" />
+            @endif
+
+            @if ($activeTab === 'payments')
+                <livewire:settings.get-odoo-payments key="getodoo-payments" />
+            @endif
+
+            @if ($activeTab === 'sequences')
+                <livewire:settings.get-odoo-sequences key="getodoo-sequences" />
             @endif
         </div>
     </x-settings.layout>

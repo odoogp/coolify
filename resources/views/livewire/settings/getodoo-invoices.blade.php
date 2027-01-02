@@ -3,7 +3,9 @@
     $check = 'size-4 shrink-0 cursor-pointer rounded-[5px] border border-neutral-300 bg-white text-coollabs focus:ring-2 focus:ring-coollabs/40 focus:ring-offset-0 dark:border-white/[0.14] dark:bg-white/[0.045] dark:text-warning';
 @endphp
 
-<div>
+<div class="flex flex-col gap-6">
+    @include('livewire.settings.partials.getodoo-payment-form')
+
     <x-application.settings-section title="{{ __('Invoices') }}" flush>
         <p class="border-b border-neutral-200 px-4 py-3 text-[13px] leading-5 text-neutral-500 dark:border-white/[0.08] dark:text-fg-dim">
             {{ __('Server and plan charges. Download each one as a receipt without taxes, or all together in a zip.') }}
@@ -71,6 +73,12 @@
                     wire:target="exportExcel">
                     {{ __('Export to Excel') }}
                 </button>
+                @if ($payableSelected > 0)
+                    <button type="button" class="button" wire:click="openPaymentForm" wire:loading.attr="disabled"
+                        wire:target="openPaymentForm">
+                        {{ __('Record payment (:count)', ['count' => $payableSelected]) }}
+                    </button>
+                @endif
                 <button type="button" class="button button-highlighted" wire:click="downloadZip"
                     wire:loading.attr="disabled" wire:target="downloadZip" @disabled($receipts->isEmpty())>
                     <x-reicon name="upload" class="size-3.5 rotate-180" />
@@ -100,7 +108,7 @@
                                 <span>{{ __('Item') }}</span>
                                 <span class="text-right">{{ __('Amount') }}</span>
                                 <span>{{ __('Status') }}</span>
-                                <span class="sr-only">{{ __('Download') }}</span>
+                                <span class="sr-only">{{ __('Actions') }}</span>
                             </div>
 
                             @foreach ($rows as $receipt)

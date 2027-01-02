@@ -4619,16 +4619,16 @@ input[type="search"]::-webkit-search-results-decoration {
     padding-inline: 0.75rem 1rem;
 }
 
+/* It covers the full height of the row and fades in, so it never looks like a patch.
+   No blur here: a second one next to the blur of the box makes some browsers drop both. */
 .getodoo-owner-billing-orgs-grid.data-table-row > :last-child {
-    background: rgb(247 250 255 / 0.82);
-    box-shadow: -14px 0 16px -14px rgb(18 48 130 / 0.35);
-    -webkit-backdrop-filter: blur(10px);
-    backdrop-filter: blur(10px);
+    margin-block: -0.625rem;
+    padding-left: 2.5rem;
+    background: linear-gradient(90deg, transparent, rgb(238 244 255) 2rem);
 }
 
 .dark .getodoo-owner-billing-orgs-grid.data-table-row > :last-child {
-    background: rgb(20 31 62 / 0.86);
-    box-shadow: -14px 0 16px -14px rgb(0 0 0 / 0.7);
+    background: linear-gradient(90deg, transparent, rgb(19 29 57) 2rem);
 }
 
 .getodoo-owner-billing-orgs-grid.data-table-header > span {
@@ -4646,10 +4646,10 @@ input[type="search"]::-webkit-search-results-decoration {
 .getodoo-owner-billing-invoices-grid {
     display: grid;
     align-items: center;
-    /* check | number | date | client | item | amount | status | PDF */
-    grid-template-columns: 1rem 4.25rem 6rem minmax(7rem, 1fr) minmax(7rem, 1.1fr) 5rem 7.75rem 4.75rem;
+    /* check | number | date | client | item | amount | status | actions */
+    grid-template-columns: 1rem 4.25rem 5.5rem minmax(6.5rem, 1fr) minmax(6.5rem, 1.1fr) 4.25rem 9.25rem 11.75rem;
     column-gap: 0.625rem;
-    min-width: 50rem;
+    min-width: 55rem;
 }
 
 .getodoo-owner-billing-invoices-grid > * {
@@ -4712,6 +4712,32 @@ input[type="search"]::-webkit-search-results-decoration {
         justify-self: end;
         width: auto;
     }
+}
+
+.getodoo-owner-billing-payments-grid {
+    display: grid;
+    align-items: center;
+    /* number | date | client | journal | invoices | reference | amount | action */
+    grid-template-columns: 5.5rem 5.75rem minmax(6.5rem, 1fr) 7rem minmax(5.5rem, 0.8fr) minmax(6.5rem, 1fr) 5rem 5.5rem;
+    column-gap: 0.75rem;
+    min-width: 55rem;
+}
+
+.getodoo-owner-billing-payments-grid > * {
+    min-width: 0;
+}
+
+.getodoo-owner-billing-sequences-grid {
+    display: grid;
+    align-items: center;
+    /* name | prefix | next document | every year | action */
+    grid-template-columns: minmax(8rem, 1fr) minmax(7rem, 0.8fr) minmax(8rem, 1fr) 7rem 5rem;
+    column-gap: 0.75rem;
+    min-width: 40rem;
+}
+
+.getodoo-owner-billing-sequences-grid > * {
+    min-width: 0;
 }
 
 .getodoo-plans-table-grid {
@@ -7176,6 +7202,24 @@ html:is([data-theme="light"], [data-theme="dark"]) .gc-main :is(
     pointer-events: none;
     -webkit-backdrop-filter: var(--gc-frost);
     backdrop-filter: var(--gc-frost);
+}
+
+/* Tables are read line by line: a more solid glass, clear even where the browser skips the blur. */
+html[data-theme="light"] .gc-main .application-settings-section:has(.data-table) {
+    --gc-box: linear-gradient(135deg, rgb(255 255 255 / 0.84), rgb(255 255 255 / 0.72) 40%, rgb(255 255 255 / 0.76));
+}
+
+html[data-theme="dark"] .gc-main .application-settings-section:has(.data-table) {
+    --gc-box: linear-gradient(135deg, rgb(44 62 112 / 0.8), rgb(19 30 60 / 0.84) 45%, rgb(17 27 54 / 0.88));
+}
+
+html[data-tint="on"][data-theme="dark"] .gc-main .application-settings-section:has(.data-table) {
+    --gc-box: linear-gradient(135deg, color-mix(in srgb, color-mix(in srgb, var(--gc-tint) 34%, #1a2030) 82%, transparent), color-mix(in srgb, color-mix(in srgb, var(--gc-tint) 20%, #0e131f) 86%, transparent) 45%);
+}
+
+html[data-theme="dark"] .gc-main :is(input, textarea)::placeholder {
+    color: #8f9dbd;
+    opacity: 1;
 }
 
 /* Dialogs sit over a dark backdrop: almost solid, so they read well. */

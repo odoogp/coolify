@@ -12,7 +12,43 @@ use Throwable;
 
 class SettleGetOdooPlanPayment
 {
+    public function __construct(private GetOdooPaymentRecorder $payments) {}
+
     public function settle(GetOdooPlanOrder $order, string $transactionId): ?Team
+    {
+        $alreadyPaid = GetOdooPlanOrder::query()->whereKey($order->id)->value('status') === 'paid';
+        $team = $this->apply($order, $transactionId);
+
+        if ($team instanceof Team) {
+            $alreadyPaid
+                ? $this->payments->recordLate($order->refresh(), $transactionId)
+                : $this->payments->recordOnline($order->refresh(), $transactionId);
+        }
+
+        return $team;
+    }
+
+    /**
+     * The owner received the money another way. Without a renewal only the invoice changes.
+     */
+    public function settleByHand(GetOdooPlanOrder $order, bool $renew): bool
+    {
+        if ($renew) {
+            return $this->apply($order, null) instanceof Team && $this->closeLink($order);
+        }
+
+        return GetOdooPlanOrder::query()
+            ->whereKey($order->id)
+            ->whereIn('status', ['awaiting_payment', 'failed'])
+            ->update(['status' => 'paid', 'wompi_link_url' => null]) === 1;
+    }
+
+    private function closeLink(GetOdooPlanOrder $order): bool
+    {
+        return $order->update(['wompi_link_url' => null]);
+    }
+
+    private function apply(GetOdooPlanOrder $order, ?string $transactionId): ?Team
     {
         $claim = DB::transaction(function () use ($order, $transactionId) {
             $fresh = GetOdooPlanOrder::query()->whereKey($order->id)->lockForUpdate()->first();
@@ -59,7 +95,7 @@ class SettleGetOdooPlanPayment
         }
     }
 
-    public function recordRenewal(GetOdooPlanOrder|Team $target, ?GetOdooPlanOrder $order = null): void
+    public function recordRenewal(GetOdooPlanOrder|Team $target, ?GetOdooPlanOrder $order = null, ?string $reference = null): void
     {
         if ($target instanceof GetOdooPlanOrder) {
             $order = $target;
@@ -78,6 +114,12 @@ class SettleGetOdooPlanPayment
         }
         if ($order instanceof GetOdooPlanOrder) {
             GetOdooPlanBilling::syncSubscriptionFromOrder($team, $order);
+        } else {
+            GetOdooPlanBilling::ensureSignupOrderRecorded($team);
+            $order = GetOdooPlanOrder::query()->where('team_id', $team->id)->where('purpose', 'signup')->latest('id')->first();
+        }
+        if ($order instanceof GetOdooPlanOrder) {
+            $this->payments->recordSubscriptionCharge($order, $reference);
         }
     }
 

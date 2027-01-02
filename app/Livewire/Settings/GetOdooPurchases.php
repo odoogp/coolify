@@ -20,6 +20,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Response;
+use Livewire\Attributes\Url;
 use Livewire\Component;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
@@ -48,7 +49,8 @@ class GetOdooPurchases extends Component
 
     public bool $invoiceChargeNow = true;
 
-    /** clients | purchases | invoices */
+    /** clients | purchases | invoices | payments | sequences */
+    #[Url(as: 'tab')]
     public string $activeTab = 'clients';
 
     public string $clientSearch = '';
@@ -71,7 +73,7 @@ class GetOdooPurchases extends Component
             return;
         }
 
-        if (! in_array($this->activeTab, ['clients', 'purchases', 'invoices'], true)) {
+        if (! in_array($this->activeTab, ['clients', 'purchases', 'invoices', 'payments', 'sequences'], true)) {
             $this->activeTab = 'clients';
         }
 
@@ -82,7 +84,7 @@ class GetOdooPurchases extends Component
     {
         abort_unless(isInstanceOwner(), 403);
 
-        if (! in_array($tab, ['clients', 'purchases', 'invoices'], true)) {
+        if (! in_array($tab, ['clients', 'purchases', 'invoices', 'payments', 'sequences'], true)) {
             return;
         }
 

@@ -376,6 +376,11 @@ class Team extends Model implements SendsDiscord, SendsEmail, SendsPushover, Sen
         return $this->belongsTo(GetOdooPricingArea::class, 'getodoo_pricing_area_id');
     }
 
+    public function clientProfile()
+    {
+        return $this->hasOne(GetOdooClientProfile::class);
+    }
+
     public function getodooPlanOrders()
     {
         return $this->hasMany(GetOdooPlanOrder::class);

@@ -26,6 +26,11 @@
             'icon' => 'calendar',
         ];
         $settingsMenuSections['Configuration'][] = [
+            'label' => __('Receipt template'),
+            'route' => 'settings.receipt-template',
+            'icon' => 'code',
+        ];
+        $settingsMenuSections['Configuration'][] = [
             'label' => __('Regions'),
             'route' => 'settings.getodoo-regions',
             'icon' => 'globe',

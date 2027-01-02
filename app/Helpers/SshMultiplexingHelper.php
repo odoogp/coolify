@@ -108,6 +108,70 @@ class SshMultiplexingHelper
         }
     }
 
+    /**
+     * Close the shared connection of a server, if it has one.
+     *
+     * Deleting only the socket file leaves its ssh process connected forever: nothing can reach
+     * it anymore and the next command opens another connection, using memory on both servers.
+     */
+    public static function closeMultiplexedConnection(Server $server): void
+    {
+        $muxSocket = self::muxSocket($server);
+        if (! file_exists($muxSocket)) {
+            return;
+        }
+
+        self::removeMuxFile($server);
+
+        // A socket nobody listens on anymore is not removed by ssh.
+        @unlink($muxSocket);
+    }
+
+    /**
+     * Pid of the ssh process that answers on a socket, or null when none does.
+     */
+    public static function muxSocketOwner(string $muxSocket): ?string
+    {
+        $process = Process::run('timeout '.config('constants.ssh.mux_health_check_timeout').' ssh -O check -o ControlPath='.escapeshellarg($muxSocket).' localhost');
+
+        return preg_match('/pid=(\d+)/', $process->output().$process->errorOutput(), $matches) ? $matches[1] : null;
+    }
+
+    /**
+     * Whether commands or terminals are still running through a mux process, even when its socket
+     * file is gone. Null when it cannot be known. Clients may live in another container, so this
+     * looks at the connections the process itself holds instead of looking for its clients.
+     */
+    public static function muxProcessHasClients(string $pid, string $muxSocket, string $procPath = '/proc'): ?bool
+    {
+        $descriptors = @scandir("{$procPath}/{$pid}/fd");
+        $unixSockets = @file("{$procPath}/{$pid}/net/unix", FILE_IGNORE_NEW_LINES);
+        if ($descriptors === false || $unixSockets === false) {
+            return null;
+        }
+
+        $held = [];
+        foreach ($descriptors as $descriptor) {
+            if (preg_match('/^socket:\[(\d+)\]$/', (string) @readlink("{$procPath}/{$pid}/fd/{$descriptor}"), $matches)) {
+                $held[$matches[1]] = true;
+            }
+        }
+
+        foreach ($unixSockets as $line) {
+            // Num RefCount Protocol Flags Type St Inode Path. ssh binds "<ControlPath>.<random>";
+            // state 03 is an established connection, 01 is only the listening socket.
+            $fields = preg_split('/\s+/', trim($line), 8);
+            if (count($fields) === 8
+                && $fields[5] === '03'
+                && isset($held[$fields[6]])
+                && ($fields[7] === $muxSocket || str_starts_with($fields[7], $muxSocket.'.'))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public static function markMuxProcessAsRetiring(string $pid, string $muxSocket, ?string $processStartTime = null): void
     {
         $processStartTime ??= self::processStartTime($pid);
@@ -361,7 +425,8 @@ class SshMultiplexingHelper
 
     private static function muxControlCommand(Server $server, string $operation): string
     {
-        $command = "ssh -O {$operation} -o ControlPath=".self::muxSocket($server).' ';
+        // A frozen master would otherwise block the caller for as long as it stays frozen.
+        $command = 'timeout '.config('constants.ssh.mux_health_check_timeout')." ssh -O {$operation} -o ControlPath=".self::muxSocket($server).' ';
         if (data_get($server, 'settings.is_cloudflare_tunnel')) {
             $command .= '-o ProxyCommand="cloudflared access ssh --hostname %h" ';
         }

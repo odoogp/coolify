@@ -10,6 +10,7 @@ use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use RuntimeException;
+use Throwable;
 use ZipArchive;
 
 /**
@@ -21,14 +22,17 @@ class GetOdooReceipt
     public function __construct(public readonly GetOdooPlanOrder|GetOdooServerOrder $order) {}
 
     /**
-     * Every client charge, newest first.
+     * Every client charge, or only those of one organization, newest first.
      *
      * @return Collection<int, self>
      */
-    public static function all(): Collection
+    public static function all(?int $teamId = null): Collection
     {
-        return GetOdooPlanOrder::query()->with(['team.members', 'plan'])->get()->toBase()
-            ->merge(GetOdooServerOrder::query()->with(['team.members', 'server'])->get()->toBase())
+        $payments = 'paymentAllocations.payment.journal';
+        $ofTeam = fn ($query) => $query->where('team_id', $teamId);
+
+        return GetOdooPlanOrder::query()->with(['team.members', 'team.clientProfile', 'plan', $payments])->when($teamId !== null, $ofTeam)->get()->toBase()
+            ->merge(GetOdooServerOrder::query()->with(['team.members', 'team.clientProfile', 'server', $payments])->when($teamId !== null, $ofTeam)->get()->toBase())
             ->map(fn (GetOdooPlanOrder|GetOdooServerOrder $order): self => new self($order))
             ->sortByDesc(fn (self $receipt): array => [$receipt->order->created_at?->timestamp ?? 0, $receipt->order->id])
             ->values();
@@ -51,7 +55,7 @@ class GetOdooReceipt
 
     public function number(): string
     {
-        return ($this->kind() === 'plan' ? 'P-' : 'S-').str_pad((string) $this->order->id, 5, '0', STR_PAD_LEFT);
+        return $this->order->documentNumber();
     }
 
     public function date(): ?CarbonInterface
@@ -137,7 +141,70 @@ class GetOdooReceipt
         return $this->safeName(($this->date()?->format('Y-m-d') ?? 'sin-fecha').' '.$this->number().' '.$this->client()).'.pdf';
     }
 
-    public function pdf(): string
+    /**
+     * With the owner's own template when there is one. A template that fails never blocks the download.
+     */
+    public function pdf(?string $template = null): string
+    {
+        $template ??= GetOdooReceiptTemplate::saved();
+
+        if ($template !== null) {
+            try {
+                return GetOdooReceiptTemplate::pdf($template, $this->templateValues());
+            } catch (Throwable $exception) {
+                report($exception);
+            }
+        }
+
+        return $this->originalPdf();
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function templateValues(): array
+    {
+        $principal = $this->principal();
+        $profile = $this->order->team?->clientProfile;
+        $paid = $this->statusGroup() === 'paid';
+        $payment = $paid ? $this->order->activePayment() : null;
+
+        return [
+            'logo' => GetOdooReceiptTemplate::logo(),
+            'title' => $this->title(),
+            'number' => $this->number(),
+            'date' => $this->dateLabel(),
+            'status' => $this->order->statusLabel(),
+            'paid' => $paid ? '1' : '',
+            'item' => $this->item(),
+            'type' => $this->kindLabel(),
+            'amount' => '$'.number_format($this->amount(), 2),
+            'total_label' => $paid ? __('Total paid') : __('Total'),
+            'client.name' => $this->client(),
+            'client.contact' => (string) ($profile?->contact_name ?: $principal?->name),
+            'client.email' => (string) ($profile?->email ?: $principal?->email),
+            'client.phone' => (string) $profile?->phone,
+            'client.legal_name' => (string) $profile?->legal_name,
+            'client.tax_id' => (string) $profile?->tax_id,
+            'client.address' => (string) $profile?->address,
+            'client.city' => (string) $profile?->city,
+            'client.country' => (string) $profile?->country,
+            'payment.number' => (string) $payment?->documentNumber(),
+            'payment.date' => (string) ($payment?->paid_at->isoFormat('D MMM YYYY') ?? ($paid ? $this->dateLabel() : '')),
+            'payment.method' => (string) $payment?->journal->name,
+            'payment.type' => (string) $payment?->journal->typeLabel(),
+            'payment.reference' => $paid ? $this->paymentReference() : '',
+        ];
+    }
+
+    private function paymentReference(): string
+    {
+        $payment = $this->order->activePayment();
+
+        return trim((string) ($payment ? $payment->reference : $this->order->wompi_transaction_id));
+    }
+
+    private function originalPdf(): string
     {
         $left = 56.0;
         $right = SimplePdf::WIDTH - 56;
@@ -176,7 +243,12 @@ class GetOdooReceipt
             ->text($right, $y + 30, $amount.' USD', 14, true, align: 'right');
         $y += 66;
 
-        $reference = trim((string) $this->order->wompi_transaction_id);
+        $payment = $this->statusGroup() === 'paid' ? $this->order->activePayment() : null;
+        if ($payment !== null) {
+            $y = $pdf->paragraph($left, $y, $right - $left, __('Paid on :date by :method', ['date' => $payment->paid_at->isoFormat('D MMM YYYY'), 'method' => $payment->journal->name]), 9, color: $soft);
+        }
+
+        $reference = $this->paymentReference();
         if ($this->statusGroup() === 'paid' && $reference !== '') {
             $y = $pdf->paragraph($left, $y, $right - $left, __('Payment reference: :reference', ['reference' => $reference]), 9, color: $soft);
         }
@@ -200,10 +272,12 @@ class GetOdooReceipt
             throw new RuntimeException('The receipts package could not be created.');
         }
 
+        $template = GetOdooReceiptTemplate::saved();
+
         try {
             foreach ($receipts as $receipt) {
                 $folder = $receipt->safeName($receipt->client()).' ('.($receipt->order->team_id ?? 0).')';
-                $zip->addFromString($folder.'/'.$receipt->filename(), $receipt->pdf());
+                $zip->addFromString($folder.'/'.$receipt->filename(), $receipt->pdf($template));
             }
             $zip->close();
 

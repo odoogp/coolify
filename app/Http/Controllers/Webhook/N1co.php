@@ -366,7 +366,7 @@ class N1co extends Controller
 
         try {
             if ($type === 'SubscriptionPayment' && in_array($order->status, ['provisioned', 'paid'], true) && $order->server_id) {
-                $settle->recordRenewal($order);
+                $settle->recordRenewal($order, reference: $this->chargeReference($payload));
             } else {
                 $settle->settle($order, $subscriptionId !== '' ? $subscriptionId : 'n1co-'.$order->uuid);
             }
@@ -420,7 +420,7 @@ class N1co extends Controller
                 $signup->loadMissing('user');
                 $team = $signup->user?->teams()->where('getodoo_plan_id', $signup->plan_id)->first();
                 if ($team instanceof Team) {
-                    $planOrders->recordRenewal($team);
+                    $planOrders->recordRenewal($team, reference: $this->chargeReference($payload));
                     if ($subscriptionId !== '') {
                         $signup->update([
                             'n1co_subscription_id' => $subscriptionId,
@@ -472,7 +472,7 @@ class N1co extends Controller
 
         try {
             if ($type === 'SubscriptionPayment' && $order->status === 'paid' && $order->team_id) {
-                $settle->recordRenewal($order);
+                $settle->recordRenewal($order, reference: $this->chargeReference($payload));
             } else {
                 $settle->settle($order, $subscriptionId !== '' ? $subscriptionId : 'n1co-'.$order->uuid);
             }
@@ -646,6 +646,16 @@ class N1co extends Controller
         $paymentId = (string) data_get($payload, 'metadata.PaymentId', '');
 
         return $paymentId !== '' ? $paymentId : 'n1co-'.$orderCode;
+    }
+
+    /**
+     * What identifies one monthly charge of a subscription, when n1co sends it.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    private function chargeReference(array $payload): ?string
+    {
+        return trim((string) (data_get($payload, 'metadata.PaymentId') ?: data_get($payload, 'metadata.SubscriptionId', ''))) ?: null;
     }
 
     private function remember(string $eventId): void

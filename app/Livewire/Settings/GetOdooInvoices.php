@@ -3,6 +3,7 @@
 namespace App\Livewire\Settings;
 
 use App\Support\GetOdooReceipt;
+use App\Traits\RegistersGetOdooPayments;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -16,6 +17,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class GetOdooInvoices extends Component
 {
+    use RegistersGetOdooPayments;
+
     public const PER_PAGE = 25;
 
     /** Rows shown inside one open group; the zip and Excel files always include all of them. */
@@ -59,7 +62,7 @@ class GetOdooInvoices extends Component
 
     public function updated(string $property): void
     {
-        if (str_starts_with($property, 'selected')) {
+        if (str_starts_with($property, 'selected') || str_starts_with($property, 'pay')) {
             return;
         }
 
@@ -170,7 +173,7 @@ class GetOdooInvoices extends Component
             }
 
             fwrite($out, "\xEF\xBB\xBF");
-            fputcsv($out, [__('Number'), __('Date'), __('Client'), __('Principal'), __('Email'), __('Item'), __('Type'), __('Amount'), __('Status')], escape: '');
+            fputcsv($out, [__('Number'), __('Date'), __('Client'), __('Principal'), __('Email'), __('Item'), __('Type'), __('Amount'), __('Status'), __('Journal'), __('Payment date'), __('Reference')], escape: '');
             foreach ($receipts as $receipt) {
                 fputcsv($out, array_map($this->safeCell(...), [
                     $receipt->number(),
@@ -182,6 +185,9 @@ class GetOdooInvoices extends Component
                     $receipt->kindLabel(),
                     number_format($receipt->amount(), 2, '.', ''),
                     $receipt->order->statusLabel(),
+                    (string) $receipt->order->activePayment()?->journal?->name,
+                    (string) $receipt->order->activePayment()?->paid_at?->toDateString(),
+                    (string) $receipt->order->activePayment()?->reference,
                 ]), escape: '');
             }
             fclose($out);
@@ -205,6 +211,8 @@ class GetOdooInvoices extends Component
             'selectedCount' => $this->selectedIn($receipts)->count(),
             'paidTotal' => $this->total($receipts, 'paid'),
             'pendingTotal' => $this->total($receipts, 'pending'),
+            'payableSelected' => $this->selected === [] ? 0 : $this->payableReceipts($this->selected)->count(),
+            ...$this->paymentFormData(),
         ]);
     }
 
@@ -309,6 +317,11 @@ class GetOdooInvoices extends Component
         return round((float) $receipts
             ->filter(fn (GetOdooReceipt $receipt): bool => $receipt->statusGroup() === $status)
             ->sum(fn (GetOdooReceipt $receipt): float => $receipt->amount()), 2);
+    }
+
+    protected function allReceipts(): Collection
+    {
+        return GetOdooReceipt::all();
     }
 
     private function listChanged(): void

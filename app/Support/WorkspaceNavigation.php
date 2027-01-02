@@ -21,7 +21,7 @@ use Illuminate\Support\Collection;
 class WorkspaceNavigation
 {
     /** Settings page the platform owner opens from Billing, not from Platform. */
-    private const BILLING_ROUTES = ['server.billing', 'settings.getodoo-purchases'];
+    private const BILLING_ROUTES = ['server.billing', 'settings.getodoo-purchases', 'settings.getodoo-client'];
 
     /**
      * @return Collection<string, Collection<int, NavigationItem>>

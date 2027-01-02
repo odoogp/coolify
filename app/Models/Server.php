@@ -10,6 +10,7 @@ use App\Actions\Server\ValidatePrerequisites;
 use App\Domain\Odoo\OdooDomains;
 use App\Enums\ProxyTypes;
 use App\Events\ServerReachabilityChanged;
+use App\Helpers\SshMultiplexingHelper;
 use App\Helpers\SslHelper;
 use App\Jobs\CheckAndStartSentinelJob;
 use App\Jobs\CheckTraefikVersionForServerJob;
@@ -1443,7 +1444,7 @@ $siteAddress {
         $isFunctional = data_get($this->settings, 'is_reachable') && data_get($this->settings, 'is_usable') && data_get($this->settings, 'force_disabled') === false && ! $this->hasPlaceholderIp();
 
         if ($isFunctional === false) {
-            Storage::disk('ssh-mux')->delete($this->muxFilename());
+            SshMultiplexingHelper::closeMultiplexedConnection($this);
         }
 
         return $isFunctional;

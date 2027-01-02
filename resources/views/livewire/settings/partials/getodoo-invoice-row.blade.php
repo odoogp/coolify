@@ -5,7 +5,12 @@
     <div data-cell="number" class="text-[13px] tabular-nums">{{ $receipt->number() }}</div>
     <div data-cell="date" class="text-[13px]">{{ $receipt->dateLabel() }}</div>
     <div data-cell="client">
-        <div class="truncate text-[13px] font-medium" title="{{ $receipt->client() }}">{{ $receipt->client() }}</div>
+        @if ($receipt->order->team_id)
+            <a class="block truncate text-[13px] font-medium hover:underline" title="{{ $receipt->client() }}"
+                href="{{ route('settings.getodoo-client', $receipt->order->team_id) }}" {{ wireNavigate() }}>{{ $receipt->client() }}</a>
+        @else
+            <div class="truncate text-[13px] font-medium">{{ $receipt->client() }}</div>
+        @endif
         @if ($receipt->principal())
             <div class="truncate text-[12px] text-neutral-500 dark:text-fg-dim">{{ $receipt->principal()->email }}</div>
         @endif
@@ -15,11 +20,24 @@
         <div class="truncate text-[12px] text-neutral-500 dark:text-fg-dim">{{ $receipt->kindLabel() }}</div>
     </div>
     <div data-cell="amount" class="text-right text-[13px] tabular-nums">${{ number_format($receipt->amount(), 2) }}</div>
-    <div data-cell="status"><x-status-badge :status="$receipt->order->statusLabel()" :type="$receipt->order->statusType()" /></div>
-    <button type="button" data-cell="download" class="button" wire:click="downloadReceipt('{{ $receipt->key() }}')"
-        wire:loading.attr="disabled" wire:target="downloadReceipt('{{ $receipt->key() }}')"
-        aria-label="{{ __('Download receipt :number', ['number' => $receipt->number()]) }}">
-        <x-reicon name="upload" class="size-3.5 rotate-180" />
-        PDF
-    </button>
+    <div data-cell="status"><x-status-badge :status="$receipt->order->statusLabel()" :type="$receipt->order->statusType()" />
+        @if ($payment = $receipt->order->activePayment())
+            <div class="mt-1 truncate text-[12px] text-neutral-500 dark:text-fg-dim">{{ $payment->journal->name }} · {{ $payment->paid_at->isoFormat('D MMM YYYY') }}</div>
+        @endif
+    </div>
+    <div data-cell="download" class="flex items-center justify-end gap-1.5">
+        @if ($receipt->order->acceptsManualPayment())
+            <button type="button" class="button" wire:click="openPaymentForm('{{ $receipt->key() }}')"
+                wire:loading.attr="disabled" wire:target="openPaymentForm"
+                aria-label="{{ __('Record the payment of invoice :number', ['number' => $receipt->number()]) }}">
+                {{ __('Record payment') }}
+            </button>
+        @endif
+        <button type="button" class="button" wire:click="downloadReceipt('{{ $receipt->key() }}')"
+            wire:loading.attr="disabled" wire:target="downloadReceipt('{{ $receipt->key() }}')"
+            aria-label="{{ __('Download receipt :number', ['number' => $receipt->number()]) }}">
+            <x-reicon name="upload" class="size-3.5 rotate-180" />
+            PDF
+        </button>
+    </div>
 </div>

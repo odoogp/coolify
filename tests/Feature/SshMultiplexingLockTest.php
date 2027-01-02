@@ -480,3 +480,125 @@ it('keeps mux files for non-existent servers in dry-run mode', function () {
     expect(Storage::disk('ssh-mux')->exists($file))->toBeTrue();
     Process::assertNothingRan();
 });
+
+function reapOrphanedMasters(string $processes, string $owner, ?bool $hasClients): void
+{
+    config(['constants.ssh.mux_orphan_reap_enabled' => true]);
+    Process::fake([
+        'ps*' => Process::result(output: $processes),
+        '*-O check*' => Process::result(errorOutput: $owner === '' ? 'Connection refused' : "Master running (pid={$owner})"),
+        'kill*' => Process::result(exitCode: 0),
+    ]);
+
+    $job = new class extends CleanupStaleMultiplexedConnections
+    {
+        public ?bool $hasClients = null;
+
+        protected function muxProcessHasClients(string $pid, string $muxSocket): ?bool
+        {
+            return $this->hasClients;
+        }
+    };
+    $job->hasClients = $hasClients;
+    (new ReflectionMethod(CleanupStaleMultiplexedConnections::class, 'cleanupOrphanedSshProcesses'))->invoke($job);
+}
+
+it('reaps orphans even when a newer master owns the same socket path', function (string $owner, ?bool $hasClients, array $killed) {
+    $muxDir = storage_path('app/ssh/mux');
+    File::ensureDirectoryExists($muxDir);
+    $socket = $muxDir.'/mux_shared_'.uniqid();
+    File::put($socket, 'x');
+
+    try {
+        reapOrphanedMasters(
+            "111 1 5000 ssh -fN -o ControlMaster=auto -o ControlPath={$socket} root@1.2.3.4\n".
+            "222 1 5000 ssh -fN -o ControlMaster=auto -o ControlPath={$socket} root@1.2.3.4\n",
+            $owner,
+            $hasClients,
+        );
+    } finally {
+        File::delete($socket);
+    }
+
+    foreach (['111', '222'] as $pid) {
+        // KILL, so the orphan cannot delete the socket of the current master on its way out.
+        $wasKilled = fn ($process) => str_starts_with($process->command, 'kill -KILL') && str_contains($process->command, $pid);
+        in_array($pid, $killed) ? Process::assertRan($wasKilled) : Process::assertNotRan($wasKilled);
+    }
+})->with([
+    'the other one is idle' => ['222', false, ['111']],
+    'the other one still runs a command' => ['222', true, []],
+    'nobody answers on the socket' => ['', false, []],
+]);
+
+it('reaps a retired master once nothing runs through it', function () {
+    $socket = storage_path('app/ssh/mux/mux_retired_'.uniqid());
+    SshMultiplexingHelper::markMuxProcessAsRetiring('222', $socket);
+
+    reapOrphanedMasters("222 1 5000 ssh -fN -o ControlMaster=auto -o ControlPath={$socket} root@1.2.3.4\n", '', false);
+
+    Process::assertRan(fn ($process) => str_starts_with($process->command, 'kill') && str_contains($process->command, '222'));
+});
+
+it('knows whether commands still run through a mux process', function () {
+    $proc = sys_get_temp_dir().'/proc_'.uniqid();
+    File::ensureDirectoryExists("{$proc}/222/fd");
+    File::ensureDirectoryExists("{$proc}/222/net");
+    symlink('socket:[17985]', "{$proc}/222/fd/4");
+    $write = fn (string $line) => File::put("{$proc}/222/net/unix", "Num       RefCount Protocol Flags    Type St Inode Path\n{$line}\n");
+    $hasClients = fn (string $pid = '222') => SshMultiplexingHelper::muxProcessHasClients($pid, '/mux/mux_a', $proc);
+
+    $write('0000000000000000: 00000003 00000000 00000000 0001 03 17985 /mux/mux_a.KR0cWuHQ0s9ibTyB');
+    expect($hasClients())->toBeTrue();
+
+    $write('0000000000000000: 00000002 00000000 00010000 0001 01 17985 /mux/mux_a.KR0cWuHQ0s9ibTyB');
+    expect($hasClients())->toBeFalse();
+
+    $write('0000000000000000: 00000003 00000000 00000000 0001 03 99999 /mux/mux_a.KR0cWuHQ0s9ibTyB');
+    expect($hasClients())->toBeFalse()
+        ->and($hasClients('333'))->toBeNull();
+
+    File::deleteDirectory($proc);
+});
+
+it('closes the connection of an unavailable server instead of only deleting its socket', function () {
+    $server = makeMuxServer();
+    $server->settings->update(['is_reachable' => false]);
+    $socket = "/var/www/html/storage/app/ssh/mux/mux_{$server->uuid}";
+    File::ensureDirectoryExists(dirname($socket));
+    Process::fake([
+        '*-O check*' => Process::result(output: 'Master running (pid=222)'),
+        '*-O stop*' => Process::result(exitCode: 0),
+    ]);
+
+    expect($server->fresh()->isFunctional())->toBeFalse();
+    Process::assertNothingRan();
+
+    File::put($socket, 'x');
+    expect($server->fresh()->isFunctional())->toBeFalse()
+        ->and(file_exists($socket))->toBeFalse();
+    Process::assertRan(fn ($process) => str_contains($process->command, 'ssh -O stop'));
+});
+
+it('lists processes from /proc when ps lacks the needed options', function () {
+    $proc = sys_get_temp_dir().'/proc_'.uniqid();
+    File::ensureDirectoryExists("{$proc}/222");
+    File::ensureDirectoryExists("{$proc}/net");
+    File::put("{$proc}/uptime", '6000.50 100.00');
+    File::put("{$proc}/222/stat", '222 (ssh (x) y) S 1 222 222 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0 100000 0 0');
+    File::put("{$proc}/222/cmdline", "ssh\0-fN\0-o\0ControlPath=/mux/mux_a\0root@1.2.3.4\0");
+
+    $method = new ReflectionMethod(CleanupStaleMultiplexedConnections::class, 'listProcessesFromProc');
+
+    expect($method->invoke(new CleanupStaleMultiplexedConnections, $proc))->toBe([
+        ['pid' => '222', 'ppid' => '1', 'etimes' => 5000, 'args' => 'ssh -fN -o ControlPath=/mux/mux_a root@1.2.3.4'],
+    ]);
+
+    File::deleteDirectory($proc);
+});
+
+it('finds its own processes with whatever ps the image has', function () {
+    $method = new ReflectionMethod(CleanupStaleMultiplexedConnections::class, 'listProcesses');
+
+    expect(collect($method->invoke(new CleanupStaleMultiplexedConnections))->pluck('pid'))->toContain((string) getmypid());
+});
