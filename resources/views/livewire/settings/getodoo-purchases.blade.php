@@ -3,72 +3,53 @@
         {{ __('Billing | Coolify') }}
     </x-slot>
 
-    <x-settings.layout>
+    <x-billing.layout :active="$activeTab">
         <div class="application-settings-form flex w-full min-w-0 flex-col gap-6">
-            <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                <div class="min-w-0">
-                    <h1 class="text-[24px]! leading-7! font-semibold! tracking-tight!">{{ __('Billing') }}</h1>
-                    <p class="mt-1 max-w-2xl text-[13px] leading-5 text-neutral-500 dark:text-fg-dim">
-                        {{ __('Clients, purchases, and invoices in one place. Only the instance owner sees this.') }}
-                    </p>
-                </div>
-                <div class="inline-flex w-fit shrink-0 rounded-[10px] bg-neutral-100 p-1 dark:bg-white/[0.05]">
-                    <button type="button" wire:click="setTab('clients')"
-                        class="inline-flex items-center rounded-md px-3 py-1.5 text-xs font-medium transition-colors {{ $activeTab === 'clients' ? 'bg-white text-neutral-950 shadow-sm dark:bg-warning/15 dark:text-warning' : 'text-neutral-500 hover:text-neutral-900 dark:text-fg-dim dark:hover:text-fg' }}">
-                        {{ __('Clients') }}
-                    </button>
-                    <button type="button" wire:click="setTab('purchases')"
-                        class="inline-flex items-center rounded-md px-3 py-1.5 text-xs font-medium transition-colors {{ $activeTab === 'purchases' ? 'bg-white text-neutral-950 shadow-sm dark:bg-warning/15 dark:text-warning' : 'text-neutral-500 hover:text-neutral-900 dark:text-fg-dim dark:hover:text-fg' }}">
-                        {{ __('Purchases') }}
-                    </button>
-                    <button type="button" wire:click="setTab('invoices')"
-                        class="inline-flex items-center rounded-md px-3 py-1.5 text-xs font-medium transition-colors {{ $activeTab === 'invoices' ? 'bg-white text-neutral-950 shadow-sm dark:bg-warning/15 dark:text-warning' : 'text-neutral-500 hover:text-neutral-900 dark:text-fg-dim dark:hover:text-fg' }}">
-                        {{ __('Invoices') }}
-                        @if ($metrics['pending_invoices'] > 0)
-                            <span class="ml-1.5 inline-flex min-w-5 items-center justify-center rounded-full bg-coollabs/15 px-1.5 text-[10px] font-semibold text-coollabs dark:bg-warning/20 dark:text-warning">
-                                {{ $metrics['pending_invoices'] }}
-                            </span>
-                        @endif
-                    </button>
-                    <button type="button" wire:click="setTab('payments')"
-                        class="inline-flex items-center rounded-md px-3 py-1.5 text-xs font-medium transition-colors {{ $activeTab === 'payments' ? 'bg-white text-neutral-950 shadow-sm dark:bg-warning/15 dark:text-warning' : 'text-neutral-500 hover:text-neutral-900 dark:text-fg-dim dark:hover:text-fg' }}">
-                        {{ __('Payments') }}
-                    </button>
-                    <button type="button" wire:click="setTab('sequences')"
-                        class="inline-flex items-center rounded-md px-3 py-1.5 text-xs font-medium transition-colors {{ $activeTab === 'sequences' ? 'bg-white text-neutral-950 shadow-sm dark:bg-warning/15 dark:text-warning' : 'text-neutral-500 hover:text-neutral-900 dark:text-fg-dim dark:hover:text-fg' }}">
-                        {{ __('Sequences') }}
-                    </button>
-                </div>
+            @php
+                [$tabTitle, $tabDescription] = match ($activeTab) {
+                    'purchases' => [__('Purchases'), __('The plan and servers of each client.')],
+                    'invoices' => [__('Invoices'), __('What you charge, and what is still pending.')],
+                    'payments' => [__('Payments'), __('The money received and the invoices it covers.')],
+                    'journals' => [__('Journals'), __('Where the money comes in.')],
+                    'sequences' => [__('Sequences'), __('How invoices and payments are numbered.')],
+                    default => [__('Clients'), __('Who buys from you, and how each account is going.')],
+                };
+            @endphp
+            <div class="min-w-0">
+                <h1 class="text-[24px]! leading-7! font-semibold! tracking-tight!">{{ $tabTitle }}</h1>
+                <p class="mt-1 max-w-2xl text-[13px] leading-5 text-neutral-500 dark:text-fg-dim">{{ $tabDescription }}</p>
             </div>
 
+            @unless (in_array($activeTab, ['journals', 'sequences'], true))
             <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
                 <div class="rounded-xl border border-neutral-200 bg-white px-4 py-3.5">
-                    <div class="text-[11px] font-medium uppercase tracking-wide text-neutral-500 dark:text-fg-faint">{{ __('Organizations') }}</div>
+                    <div class="text-[12px] font-medium text-neutral-500 dark:text-fg-dim">{{ __('Organizations') }}</div>
                     <div class="mt-1 text-[20px] font-semibold tracking-tight">{{ $metrics['organizations'] }}</div>
                     <div class="mt-0.5 text-[11px] text-neutral-500 dark:text-fg-dim">
                         {{ __(':count recurring', ['count' => $metrics['recurring_orgs']]) }}
                     </div>
                 </div>
                 <div class="rounded-xl border border-neutral-200 bg-white px-4 py-3.5">
-                    <div class="text-[11px] font-medium uppercase tracking-wide text-neutral-500 dark:text-fg-faint">{{ __('Client monthly') }}</div>
+                    <div class="text-[12px] font-medium text-neutral-500 dark:text-fg-dim">{{ __('Client monthly') }}</div>
                     <div class="mt-1 text-[20px] font-semibold tracking-tight">${{ number_format($metrics['monthly_client_usd'], 2) }}</div>
                     <div class="mt-0.5 text-[11px] text-neutral-500 dark:text-fg-dim">{{ __('Plans :plans + servers :servers', ['plans' => '$'.number_format($metrics['monthly_plans_usd'], 2), 'servers' => '$'.number_format($metrics['monthly_servers_usd'], 2)]) }}</div>
                 </div>
                 <div class="rounded-xl border border-neutral-200 bg-white px-4 py-3.5">
-                    <div class="text-[11px] font-medium uppercase tracking-wide text-neutral-500 dark:text-fg-faint">{{ __('Your server cost') }}</div>
+                    <div class="text-[12px] font-medium text-neutral-500 dark:text-fg-dim">{{ __('Your server cost') }}</div>
                     <div class="mt-1 text-[20px] font-semibold tracking-tight">${{ number_format($metrics['owner_cost_usd'], 2) }}</div>
                     <div class="mt-0.5 text-[11px] text-neutral-500 dark:text-fg-dim">
                         {{ __(':sold sold · :connected connected', ['sold' => $metrics['sold_servers'], 'connected' => $metrics['connected_servers']]) }}
                     </div>
                 </div>
                 <div class="rounded-xl border border-neutral-200 bg-white px-4 py-3.5">
-                    <div class="text-[11px] font-medium uppercase tracking-wide text-neutral-500 dark:text-fg-faint">{{ __('Pending invoices') }}</div>
+                    <div class="text-[12px] font-medium text-neutral-500 dark:text-fg-dim">{{ __('Pending invoices') }}</div>
                     <div class="mt-1 text-[20px] font-semibold tracking-tight">{{ $metrics['pending_invoices'] }}</div>
                     <div class="mt-0.5 text-[11px] text-neutral-500 dark:text-fg-dim">
                         {{ __(':count on instance host', ['count' => $metrics['instance_clients']]) }}
                     </div>
                 </div>
             </div>
+            @endunless
 
             @if ($activeTab === 'clients')
                 <x-application.settings-section title="{{ __('Clients') }}" flush>
@@ -187,7 +168,7 @@
                                                 wire:key="getodoo-plan-team-{{ $planTeam->id }}">
                                                 <div class="min-w-0">
                                                     <a class="block truncate text-[13px] font-medium hover:underline" title="{{ __('Open the client page') }}"
-                                                        href="{{ route('settings.getodoo-client', $planTeam->id) }}" {{ wireNavigate() }}>{{ $planTeam->name }}</a>
+                                                        href="{{ route('billing.client', $planTeam->id) }}" {{ wireNavigate() }}>{{ $planTeam->name }}</a>
                                                     @if ($planTeam->members->count() > 1)
                                                         <div class="text-[11px] text-neutral-500 dark:text-fg-faint">
                                                             {{ __(':count members', ['count' => $planTeam->members->count()]) }}
@@ -582,9 +563,13 @@
                 <livewire:settings.get-odoo-payments key="getodoo-payments" />
             @endif
 
+            @if ($activeTab === 'journals')
+                <livewire:settings.get-odoo-journals key="getodoo-journals" />
+            @endif
+
             @if ($activeTab === 'sequences')
                 <livewire:settings.get-odoo-sequences key="getodoo-sequences" />
             @endif
         </div>
-    </x-settings.layout>
+    </x-billing.layout>
 </div>

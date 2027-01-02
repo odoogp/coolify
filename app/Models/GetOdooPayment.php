@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
 
 /**
  * Money received from a client through one journal. Its allocations say which invoices it paid.
@@ -81,6 +82,19 @@ class GetOdooPayment extends BaseModel
     public function scopePosted(Builder $query): void
     {
         $query->where('status', self::POSTED);
+    }
+
+    /**
+     * Payments of one client with money that no invoice uses, oldest first.
+     *
+     * @return Collection<int, self>
+     */
+    public static function creditsOf(int $teamId): Collection
+    {
+        return self::query()->with(['journal', 'allocations'])->where('team_id', $teamId)->posted()
+            ->orderBy('paid_at')->orderBy('id')->get()
+            ->filter(fn (self $payment): bool => $payment->unallocated() > 0)
+            ->values();
     }
 
     public function documentNumber(): string

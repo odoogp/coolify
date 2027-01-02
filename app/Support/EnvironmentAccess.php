@@ -20,7 +20,7 @@ class EnvironmentAccess
     /** Secciones del equipo o de sus servidores: nombran o contienen cosas de otros ambientes. */
     private const HIDDEN_ROUTES = [
         'admin.*', 'destination.*', 'getodoo.wompi.return', 'getodoo.n1co.return', 'getodoo.plan.order.return',
-        'gpsh.owner-jupyter', 'notifications.*', 'platform.*', 'security.*', 'server.*', 'settings.*',
+        'gpsh.owner-jupyter', 'notifications.*', 'platform.*', 'security.*', 'server.*', 'settings.*', 'billing.*',
         'shared-variables.*', 'source.*', 'storage.*', 'subscription.*', 'tags.*', 'team.admin-view',
         'team.danger-zone', 'team.index', 'team.member.*', 'terminal', 'workspace.*',
     ];

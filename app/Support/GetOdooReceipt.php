@@ -38,6 +38,20 @@ class GetOdooReceipt
             ->values();
     }
 
+    /** One invoice by its key, like plan-12 or server-7. */
+    public static function find(string $key): ?self
+    {
+        if (preg_match('/\A(plan|server)-(\d{1,18})\z/', $key, $match) !== 1) {
+            return null;
+        }
+
+        $order = $match[1] === 'plan'
+            ? GetOdooPlanOrder::query()->with(['team.members', 'team.clientProfile', 'plan', 'paymentAllocations.payment.journal'])->find((int) $match[2])
+            : GetOdooServerOrder::query()->with(['team.members', 'team.clientProfile', 'server', 'paymentAllocations.payment.journal'])->find((int) $match[2]);
+
+        return $order === null ? null : new self($order);
+    }
+
     public function key(): string
     {
         return $this->kind().'-'.$this->order->id;
@@ -92,6 +106,43 @@ class GetOdooReceipt
     public function amount(): float
     {
         return (float) $this->order->amount;
+    }
+
+    /** What the client still owes of this invoice. */
+    public function residual(): float
+    {
+        return in_array($this->statusGroup(), ['pending', 'failed'], true) ? $this->order->residual() : 0.0;
+    }
+
+    /** What the client already paid, also when it is only a part. */
+    public function collected(): float
+    {
+        return match ($this->statusGroup()) {
+            'paid' => $this->amount(),
+            'cancelled' => 0.0,
+            default => round($this->amount() - $this->residual(), 2),
+        };
+    }
+
+    public function isPartial(): bool
+    {
+        return $this->residual() > 0 && $this->collected() > 0;
+    }
+
+    public function statusLabel(): string
+    {
+        return $this->isPartial() ? __('Partial payment') : $this->order->statusLabel();
+    }
+
+    public function statusType(): string
+    {
+        return $this->isPartial() ? 'warning' : $this->order->statusType();
+    }
+
+    /** Settling this invoice creates a server, which costs money. */
+    public function createsServer(): bool
+    {
+        return $this->kind() === 'server' && $this->order->purpose !== 'renewal';
     }
 
     /** paid | pending | failed | cancelled */
@@ -174,7 +225,7 @@ class GetOdooReceipt
             'title' => $this->title(),
             'number' => $this->number(),
             'date' => $this->dateLabel(),
-            'status' => $this->order->statusLabel(),
+            'status' => $this->statusLabel(),
             'paid' => $paid ? '1' : '',
             'item' => $this->item(),
             'type' => $this->kindLabel(),
@@ -228,7 +279,7 @@ class GetOdooReceipt
         $pdf->text(360, 136, __('Date'), 9, color: $soft)
             ->text(360, 153, $this->dateLabel(), 11)
             ->text(360, 176, __('Status'), 9, color: $soft)
-            ->text(360, 193, $this->order->statusLabel(), 11, true, $this->statusGroup() === 'paid' ? '#1F7A4D' : '#0b1326');
+            ->text(360, 193, $this->statusLabel(), 11, true, $this->statusGroup() === 'paid' ? '#1F7A4D' : '#0b1326');
 
         $y = max($y, 210) + 26;
         $pdf->text($left, $y, __('Item'), 9, color: $soft)

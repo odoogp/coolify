@@ -21,16 +21,6 @@
             'icon' => 'servers',
         ];
         $settingsMenuSections['Configuration'][] = [
-            'label' => __('Billing'),
-            'route' => 'settings.getodoo-purchases',
-            'icon' => 'calendar',
-        ];
-        $settingsMenuSections['Configuration'][] = [
-            'label' => __('Receipt template'),
-            'route' => 'settings.receipt-template',
-            'icon' => 'code',
-        ];
-        $settingsMenuSections['Configuration'][] = [
             'label' => __('Regions'),
             'route' => 'settings.getodoo-regions',
             'icon' => 'globe',

@@ -32,7 +32,7 @@ class DecideWhatToDoWithUser
             return $next($request);
         }
         // Instance admins can access settings and admin routes regardless of subscription
-        if (isInstanceAdmin() && ($request->routeIs('settings.*') || $request->path() === 'admin')) {
+        if (isInstanceAdmin() && ($request->routeIs('settings.*', 'billing.*') || $request->path() === 'admin')) {
             return $next($request);
         }
         if (! auth()->user()->hasVerifiedEmail()) {

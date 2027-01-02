@@ -417,7 +417,7 @@ class Billing extends Component
             ->orderBy('name')
             ->get();
         $orders = GetOdooServerOrder::query()
-            ->with(['server', 'offer'])
+            ->with(['server', 'offer', 'paymentAllocations.payment.journal'])
             ->where('team_id', $teamId)
             ->latest('id')
             ->get();
@@ -425,7 +425,7 @@ class Billing extends Component
         $planOrders = collect();
         if ($team instanceof Team && $team->isGetOdooPlanTeam()) {
             GetOdooPlanBilling::ensureSignupOrderRecorded($team);
-            $planOrders = GetOdooPlanOrder::query()->with('plan')->where('team_id', $team->id)->latest('id')->get();
+            $planOrders = GetOdooPlanOrder::query()->with(['plan', 'paymentAllocations.payment.journal'])->where('team_id', $team->id)->latest('id')->get();
         }
 
         return view('livewire.server.billing', [

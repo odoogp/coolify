@@ -97,7 +97,7 @@ it('highlights the sidebar entry a page belongs to', function (string $route, st
     ['project.index', 'projects'],
     ['server.index', 'servers'],
     ['server.billing', 'billing'],
-    ['settings.getodoo-purchases', 'billing'],
+    ['billing.index', 'billing'],
     ['workspace.settings', 'settings'],
     ['team.index', 'settings'],
     ['notifications.email', 'settings'],

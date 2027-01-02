@@ -87,9 +87,6 @@ class GetOdooClient extends Component
     {
         $team = Team::query()->with(['getodooPlan', 'members'])->findOrFail($this->teamId);
         $receipts = $this->allReceipts();
-        $sum = fn (string $status): float => round((float) $receipts
-            ->filter(fn (GetOdooReceipt $receipt): bool => $receipt->statusGroup() === $status)
-            ->sum(fn (GetOdooReceipt $receipt): float => $receipt->amount()), 2);
 
         return view('livewire.settings.getodoo-client', [
             'team' => $team,
@@ -97,7 +94,7 @@ class GetOdooClient extends Component
             'servers' => $team->servers()->where('id', '!=', 0)->orderBy('name')->get(),
             'nextBilling' => $team->isGetOdooPlanTeam() ? GetOdooPlanBilling::nextPlanBillingDate($team) : null,
             'receipts' => $receipts,
-            'pendingTotal' => $sum('pending') + $sum('failed'),
+            'pendingTotal' => round((float) $receipts->sum(fn (GetOdooReceipt $receipt): float => $receipt->residual()), 2),
             'received' => (float) GetOdooPayment::query()->where('team_id', $team->id)->posted()->sum('amount'),
             'payments' => GetOdooPayment::query()
                 ->with(['journal', 'team', 'user', 'allocations.invoice'])
@@ -108,6 +105,11 @@ class GetOdooClient extends Component
             'payableSelected' => $this->selected === [] ? 0 : $this->payableReceipts($this->selected)->count(),
             ...$this->paymentFormData(),
         ]);
+    }
+
+    protected function paymentClientId(): ?int
+    {
+        return $this->teamId;
     }
 
     protected function allReceipts(): Collection

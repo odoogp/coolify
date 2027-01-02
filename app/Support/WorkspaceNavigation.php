@@ -20,8 +20,8 @@ use Illuminate\Support\Collection;
  */
 class WorkspaceNavigation
 {
-    /** Settings page the platform owner opens from Billing, not from Platform. */
-    private const BILLING_ROUTES = ['server.billing', 'settings.getodoo-purchases', 'settings.getodoo-client'];
+    /** What a client pays, and the billing section of the platform owner. */
+    private const BILLING_ROUTES = ['server.billing', 'billing.*'];
 
     /**
      * @return Collection<string, Collection<int, NavigationItem>>
@@ -159,7 +159,7 @@ class WorkspaceNavigation
             'description' => __('Your plan, payments and invoices'),
             'icon' => 'calendar',
             'href' => isInstanceOwner() && (int) currentTeam()?->id === 0
-                ? route('settings.getodoo-purchases')
+                ? route('billing.index')
                 : route('server.billing'),
             'routes' => self::BILLING_ROUTES,
         ];

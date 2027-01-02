@@ -8,6 +8,7 @@ use App\Models\GetOdooPaymentAllocation;
 use App\Models\GetOdooPlanOrder;
 use App\Models\GetOdooSequence;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
+use Illuminate\Support\Collection;
 
 /**
  * An invoice (plan or server order) and the payments that cover it.
@@ -43,14 +44,46 @@ trait HasGetOdooPayments
         return $this->morphMany(GetOdooPaymentAllocation::class, 'invoice');
     }
 
-    /** The valid payment of this invoice, if any. */
-    public function activePayment(): ?GetOdooPayment
+    /**
+     * Payments applied to this invoice, without the cancelled ones.
+     *
+     * @return Collection<int, GetOdooPaymentAllocation>
+     */
+    public function activeAllocations(): Collection
     {
         $this->loadMissing('paymentAllocations.payment.journal');
 
         return $this->paymentAllocations
-            ->map(fn (GetOdooPaymentAllocation $allocation): ?GetOdooPayment => $allocation->payment)
-            ->first(fn (?GetOdooPayment $payment): bool => $payment instanceof GetOdooPayment && ! $payment->isCancelled());
+            ->filter(fn (GetOdooPaymentAllocation $allocation): bool => $allocation->payment instanceof GetOdooPayment && ! $allocation->payment->isCancelled())
+            ->values();
+    }
+
+    /** What the payments have not covered yet. */
+    public function residual(): float
+    {
+        return max(0.0, round((float) $this->amount - (float) $this->activeAllocations()->sum('amount'), 2));
+    }
+
+    /** The valid payment of this invoice, if any. */
+    public function activePayment(): ?GetOdooPayment
+    {
+        return $this->activeAllocations()->first()?->payment;
+    }
+
+    /**
+     * How a paid invoice was paid, for the client: never the payment number, reference, notes or journal name.
+     */
+    public function paidWith(): ?string
+    {
+        if (! in_array($this->status, ['paid', 'provisioned'], true) || (float) $this->amount <= 0) {
+            return null;
+        }
+
+        $methods = $this->activeAllocations()
+            ->map(fn (GetOdooPaymentAllocation $allocation): string => $allocation->payment->journal->publicLabel())
+            ->unique();
+
+        return $methods->join(', ') ?: null;
     }
 
     /** Statuses a payment entered by hand can settle. */

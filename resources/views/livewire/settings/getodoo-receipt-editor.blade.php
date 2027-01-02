@@ -3,7 +3,7 @@
         {{ __('Receipt template') }} | GetCloud
     </x-slot>
 
-    <x-settings.layout>
+    <x-billing.layout active="template">
         <div class="application-settings-form flex w-full min-w-0 flex-col gap-6" x-data="{
             url: null,
             show(base64) {
@@ -67,5 +67,5 @@
                 </dl>
             </x-application.settings-section>
         </div>
-    </x-settings.layout>
+    </x-billing.layout>
 </div>

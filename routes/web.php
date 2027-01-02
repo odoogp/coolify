@@ -102,6 +102,8 @@ use App\Livewire\Server\TransferImport as ServerTransferImport;
 use App\Livewire\Settings\Advanced as SettingsAdvanced;
 use App\Livewire\Settings\Captcha as SettingsCaptcha;
 use App\Livewire\Settings\GetOdooClient as SettingsGetOdooClient;
+use App\Livewire\Settings\GetOdooInvoice as SettingsGetOdooInvoice;
+use App\Livewire\Settings\GetOdooPaymentPage as SettingsGetOdooPaymentPage;
 use App\Livewire\Settings\GetOdooPlans as SettingsGetOdooPlans;
 use App\Livewire\Settings\GetOdooPurchases as SettingsGetOdooPurchases;
 use App\Livewire\Settings\GetOdooReceiptEditor as SettingsGetOdooReceiptEditor;
@@ -243,9 +245,15 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/upgrade/log', [UpgradeWatchController::class, 'log'])->name('upgrade.log');
     Route::get('/settings/odoo', SettingsOdoo::class)->name('settings.odoo');
     Route::get('/settings/getodoo-servers', SettingsGetOdooServers::class)->name('settings.getodoo-servers');
-    Route::get('/settings/getodoo-purchases', SettingsGetOdooPurchases::class)->name('settings.getodoo-purchases');
-    Route::get('/settings/getodoo-clients/{teamId}', SettingsGetOdooClient::class)->whereNumber('teamId')->name('settings.getodoo-client');
-    Route::get('/settings/receipt-template', SettingsGetOdooReceiptEditor::class)->name('settings.receipt-template');
+    // Billing used to live inside the instance settings.
+    Route::redirect('/settings/getodoo-purchases', '/billing');
+    Route::redirect('/settings/getodoo-clients/{teamId}', '/billing/clients/{teamId}');
+    Route::redirect('/settings/receipt-template', '/billing/receipt-template');
+    Route::get('/billing', SettingsGetOdooPurchases::class)->name('billing.index');
+    Route::get('/billing/clients/{teamId}', SettingsGetOdooClient::class)->whereNumber('teamId')->name('billing.client');
+    Route::get('/billing/invoices/{key}', SettingsGetOdooInvoice::class)->where('key', '(plan|server)-[0-9]+')->name('billing.invoice');
+    Route::get('/billing/payments/{paymentId}', SettingsGetOdooPaymentPage::class)->whereNumber('paymentId')->name('billing.payment');
+    Route::get('/billing/receipt-template', SettingsGetOdooReceiptEditor::class)->name('billing.receipt-template');
     Route::get('/settings/getodoo-plans', SettingsGetOdooPlans::class)->name('settings.getodoo-plans');
     Route::get('/settings/getodoo-regions', SettingsGetOdooRegions::class)->name('settings.getodoo-regions');
     Route::get('/settings/github', SettingsGithub::class)->name('settings.github');

@@ -1,7 +1,11 @@
 <?php
 
+use App\Livewire\Server\Billing;
 use App\Livewire\Settings\GetOdooClient;
+use App\Livewire\Settings\GetOdooInvoice;
 use App\Livewire\Settings\GetOdooInvoices;
+use App\Livewire\Settings\GetOdooJournals;
+use App\Livewire\Settings\GetOdooPaymentPage;
 use App\Livewire\Settings\GetOdooPayments;
 use App\Livewire\Settings\GetOdooReceiptEditor;
 use App\Livewire\Settings\GetOdooSequences;
@@ -64,6 +68,7 @@ it('closes every new screen to clients', function (string $component, array $par
     [GetOdooPayments::class, []],
     [GetOdooReceiptEditor::class, []],
     [GetOdooSequences::class, []],
+    [GetOdooJournals::class, []],
     [GetOdooClient::class, ['team']],
 ]);
 
@@ -129,7 +134,7 @@ it('does not mix clients in one payment', function () {
     $keys = ['plan-'.($this->order)($this->luna)->id, 'plan-'.($this->order)($this->sol)->id];
 
     Livewire::test(GetOdooInvoices::class)->set('selected', $keys)->call('openPaymentForm')->assertSet('payKeys', [])
-        ->set('payKeys', $keys)->set('payJournalId', (string) ($this->journal)('cash')->id)->set('payDate', '2026-12-01')
+        ->set('payKeys', $keys)->set('payAmount', '100')->set('payJournalId', (string) ($this->journal)('cash')->id)->set('payDate', '2026-12-01')
         ->call('registerPayment')->assertHasErrors('payKeys');
 
     expect(GetOdooPayment::query()->count())->toBe(0);
@@ -206,7 +211,9 @@ it('filters payments by journal and lets the owner add journals', function () {
 
     Livewire::test(GetOdooPayments::class)
         ->set('search', 'luna')->assertViewHas('total', 1)
-        ->set('journalFilter', (string) ($this->journal)('wompi')->id)->assertViewHas('total', 0)
+        ->set('journalFilter', (string) ($this->journal)('wompi')->id)->assertViewHas('total', 0);
+
+    Livewire::test(GetOdooJournals::class)
         ->set('journalName', 'Banco Uno')->call('addJournal')->assertHasNoErrors()
         ->set('journalName', 'Banco Uno')->call('addJournal')->assertHasErrors('journalName')
         ->call('toggleJournal', ($this->journal)('wompi')->id);
@@ -226,7 +233,7 @@ it('shows one client with only their records and saves their details', function 
         ->call('openPaymentForm', 'plan-'.$other->id)->assertSet('payKeys', []);
 
     expect($this->luna->fresh()->clientProfile->address)->toBe('Calle 12');
-    $this->get(route('settings.getodoo-client', $this->luna->id))->assertOk();
+    $this->get(route('billing.client', $this->luna->id))->assertOk();
 });
 
 it('records the invoices that were paid before payments existed', function () {
@@ -265,7 +272,7 @@ it('uses the saved template, never runs code in it, and escapes client text', fu
 
     Livewire::test(GetOdooReceiptEditor::class)->call('restore')->assertSet('html', GetOdooReceiptTemplate::original());
     expect(GetOdooReceiptTemplate::saved())->toBeNull();
-    $this->get(route('settings.receipt-template'))->assertOk();
+    $this->get(route('billing.receipt-template'))->assertOk();
 });
 
 it('numbers each kind of invoice and each journal with its own sequence', function () {
@@ -315,10 +322,123 @@ it('never repeats a number when the counter goes back', function () {
 });
 
 it('gives a new journal its own sequence', function () {
-    Livewire::test(GetOdooPayments::class)->set('journalName', 'Agrícola')->set('journalType', 'bank')->call('addJournal')->assertHasNoErrors()
+    Livewire::test(GetOdooJournals::class)->set('journalName', 'Agrícola')->set('journalType', 'bank')->call('addJournal')->assertHasNoErrors()
         ->set('journalName', 'Agri dos')->set('journalType', 'check')->call('addJournal')->assertHasNoErrors();
 
     $prefixes = GetOdooJournal::query()->whereIn('name', ['Agrícola', 'Agri dos'])->get()
         ->map(fn (GetOdooJournal $journal) => GetOdooSequence::query()->find($journal->sequence_id)->prefix);
     expect($prefixes[0])->toBe('AGRI-')->and($prefixes->unique())->toHaveCount(2);
+});
+
+it('closes the invoice and payment pages to clients', function () {
+    $order = ($this->order)($this->luna);
+    $payment = GetOdooPayment::query()->create(['journal_id' => ($this->journal)('cash')->id, 'team_id' => $this->luna->id, 'amount' => 10, 'paid_at' => '2026-12-01', 'origin' => 'manual']);
+    $this->get(route('billing.invoice', 'plan-'.$order->id))->assertOk()->assertSee('P-00001');
+    $this->get(route('billing.payment', $payment->id))->assertOk()->assertSee('EFE-00001');
+    $this->get(route('billing.invoice', 'plan-999'))->assertNotFound();
+
+    $this->actingAs($this->ana);
+    session(['currentTeam' => $this->luna]);
+    Livewire::test(GetOdooInvoice::class, ['key' => 'plan-'.$order->id])->assertForbidden();
+    Livewire::test(GetOdooPaymentPage::class, ['paymentId' => $payment->id])->assertForbidden();
+});
+
+it('keeps an invoice pending with a partial payment and renews only when it is complete', function () {
+    $order = ($this->order)($this->luna);
+    $page = Livewire::test(GetOdooInvoice::class, ['key' => 'plan-'.$order->id]);
+    $page->call('openPaymentForm', 'plan-'.$order->id)->assertSet('payAmount', '50.00')->set('payAmount', '20,50')->call('registerPayment')->assertHasNoErrors();
+
+    expect($order->fresh()->status)->toBe('awaiting_payment')
+        ->and($order->fresh()->residual())->toBe(29.5)
+        ->and($this->luna->fresh()->getodoo_plan_paid_until->toDateString())->toBe('2026-11-28');
+
+    $page->call('openPaymentForm', 'plan-'.$order->id)->assertSet('payAmount', '29.50')->set('payAmount', '40')->call('registerPayment')->assertHasNoErrors();
+    $last = GetOdooPayment::query()->latest('id')->first();
+    expect($order->fresh()->status)->toBe('paid')
+        ->and($last->unallocated())->toBe(10.5)
+        ->and($this->luna->fresh()->getodoo_plan_paid_until->toDateString())->toBe('2026-12-28');
+
+    // Separating the first part reopens the invoice and takes back the month the last part gave.
+    $page->call('unapply', $order->fresh()->paymentAllocations()->orderBy('id')->value('id'));
+    expect($order->fresh()->status)->toBe('awaiting_payment')
+        ->and($order->fresh()->residual())->toBe(20.5)
+        ->and($this->luna->fresh()->getodoo_plan_paid_until->toDateString())->toBe('2026-11-28')
+        ->and(GetOdooPayment::creditsOf($this->luna->id))->toHaveCount(2);
+});
+
+it('uses one payment without invoice to cover two invoices of its client', function () {
+    Livewire::test(GetOdooPayments::class)->call('openCreditForm')->set('payAmount', '110')->call('registerPayment')->assertHasErrors('payTeamId')
+        ->set('payTeamId', (string) $this->luna->id)->call('registerPayment')->assertHasNoErrors();
+    $payment = GetOdooPayment::query()->sole();
+    expect($payment->unallocated())->toBe(110.0);
+
+    $first = ($this->order)($this->luna);
+    $second = ($this->order)($this->luna, ['purpose' => 'extra']);
+    $other = ($this->order)($this->sol);
+
+    Livewire::test(GetOdooPaymentPage::class, ['paymentId' => $payment->id])
+        ->assertSee($first->number)->assertDontSee('Taller Sol')
+        ->set('selected', ['plan-'.$first->id, 'plan-'.$second->id, 'plan-'.$other->id])
+        ->call('applySelected')->assertDispatched('success');
+
+    expect($first->fresh()->status)->toBe('paid')->and($second->fresh()->status)->toBe('paid')
+        ->and($other->fresh()->status)->toBe('awaiting_payment')
+        ->and($payment->fresh()->unallocated())->toBe(10.0)
+        ->and($this->luna->fresh()->getodoo_plan_paid_until->toDateString())->toBe('2026-12-28');
+
+    // The credit of one client never pays the invoice of another.
+    Livewire::test(GetOdooInvoice::class, ['key' => 'plan-'.$other->id])->call('applyPayment', $payment->id)->assertDispatched('error');
+    expect($other->fresh()->residual())->toBe(50.0);
+});
+
+it('keeps the surplus as credit when an invoice with a partial payment is paid online', function () {
+    $order = ($this->order)($this->luna);
+    Livewire::test(GetOdooInvoice::class, ['key' => 'plan-'.$order->id])->call('openPaymentForm', 'plan-'.$order->id)->set('payAmount', '20')->call('registerPayment');
+    app(SettleGetOdooPlanPayment::class)->settle($order->fresh(), 'pay-9');
+    app(SettleGetOdooPlanPayment::class)->settle($order->fresh(), 'pay-9');
+
+    $online = GetOdooPayment::query()->where('origin', 'online')->sole();
+    expect($order->fresh()->status)->toBe('paid')->and($online->unallocated())->toBe(20.0);
+
+    $manual = $order->fresh()->paymentAllocations()->orderBy('id')->first();
+    Livewire::test(GetOdooInvoice::class, ['key' => 'plan-'.$order->id])->call('unapply', $manual->id)->assertDispatched('error');
+    expect($order->fresh()->status)->toBe('paid');
+});
+
+it('gives the credit back when the invoice cannot be settled', function () {
+    $order = ($this->order)($this->luna);
+    $payment = GetOdooPayment::query()->create(['journal_id' => ($this->journal)('cash')->id, 'team_id' => $this->luna->id, 'amount' => 50, 'paid_at' => '2026-12-01', 'origin' => 'manual']);
+    $this->mock(SettleGetOdooPlanPayment::class)->shouldReceive('settleByHand')->andThrow(new RuntimeException('no'));
+
+    Livewire::test(GetOdooInvoice::class, ['key' => 'plan-'.$order->id])->call('applyPayment', $payment->id)->assertDispatched('warning');
+    expect($payment->fresh()->unallocated())->toBe(50.0)->and($order->fresh()->status)->toBe('awaiting_payment');
+});
+
+it('draws the hover ring without touching the layer that blurs the glass', function () {
+    expect(file_get_contents(resource_path('css/theme-accent.css')))->not->toContain(':hover::before');
+});
+
+it('shows clients only whether the invoice is paid and with what method', function () {
+    ($this->journal)('transfer')->update(['name' => 'Cuenta 4455 Banco Uno']);
+    $order = ($this->order)($this->luna);
+    ($this->order)($this->luna, ['purpose' => 'extra']);
+    Livewire::test(GetOdooInvoice::class, ['key' => 'plan-'.$order->id])->call('openPaymentForm', 'plan-'.$order->id)
+        ->set('payReference', 'REF-SECRETA')->set('payNote', 'Nota interna')->call('registerPayment')->assertHasNoErrors();
+
+    $this->actingAs($this->ana);
+    session(['currentTeam' => $this->luna]);
+    Livewire::test(Billing::class)
+        ->assertSee(__('Paid'))->assertSee(__('Paid with :method', ['method' => __('Wire transfer')]))->assertSee(__('Pending payment'))
+        ->assertDontSee('TRA-00001')->assertDontSee('REF-SECRETA')->assertDontSee('Nota interna')->assertDontSee('4455');
+
+    foreach (['billing.index', 'billing.receipt-template'] as $route) {
+        expect($this->get(route($route))->status())->not->toBe(200);
+    }
+});
+
+it('keeps billing out of the instance settings and sends old links to the new place', function () {
+    $this->get(route('billing.index', ['tab' => 'sequences']))->assertOk()->assertSee(route('billing.receipt-template'));
+    $this->get(route('settings.getodoo-plans'))->assertOk()->assertDontSee(route('billing.receipt-template'));
+    $this->get('/settings/getodoo-purchases')->assertRedirect('/billing');
+    $this->get('/settings/getodoo-clients/'.$this->luna->id)->assertRedirect('/billing/clients/'.$this->luna->id);
 });

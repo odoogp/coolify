@@ -7,7 +7,6 @@ use App\Models\GetOdooPayment;
 use App\Models\GetOdooPlan;
 use App\Models\GetOdooPlanOrder;
 use App\Models\GetOdooServerOrder;
-use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -43,8 +42,9 @@ class GetOdooPaymentRecorder
     public function recordLate(GetOdooPlanOrder|GetOdooServerOrder $order, ?string $reference): void
     {
         $order->unsetRelation('paymentAllocations');
+        $alreadyRecorded = GetOdooPayment::query()->where('external_key', $this->key($order))->exists();
 
-        if ($order->activePayment()?->origin !== GetOdooPayment::ORIGIN_MANUAL) {
+        if ($alreadyRecorded || $order->activePayment() === null) {
             return;
         }
 
@@ -83,19 +83,16 @@ class GetOdooPaymentRecorder
         });
     }
 
-    public function allocate(
-        GetOdooPayment $payment,
-        GetOdooPlanOrder|GetOdooServerOrder $order,
-        ?CarbonInterface $periodFrom = null,
-        ?CarbonInterface $periodTo = null,
-    ): void {
-        $order->paymentAllocations()->create([
-            'payment_id' => $payment->id,
-            'amount' => $order->amount,
-            'period_from' => $periodFrom?->toDateString(),
-            'period_to' => $periodTo?->toDateString(),
-        ]);
+    /** Anything over what the invoice still owes stays as a credit of the client. */
+    private function allocate(GetOdooPayment $payment, GetOdooPlanOrder|GetOdooServerOrder $order): void
+    {
         $order->unsetRelation('paymentAllocations');
+        $amount = min((float) $payment->amount, $order->residual());
+
+        if ($amount > 0) {
+            $order->paymentAllocations()->create(['payment_id' => $payment->id, 'amount' => $amount]);
+            $order->unsetRelation('paymentAllocations');
+        }
     }
 
     private function onlinePayment(GetOdooPlanOrder|GetOdooServerOrder $order, string $key, ?string $reference): GetOdooPayment

@@ -13,12 +13,14 @@
         @foreach ($payments as $payment)
             <div class="data-table-row getodoo-owner-billing-payments-grid border-b border-neutral-200 last:border-b-0 dark:border-white/[0.07]"
                 wire:key="getodoo-payment-{{ $payment->id }}">
-                <div class="text-[13px] tabular-nums">{{ $payment->documentNumber() }}</div>
+                <div class="text-[13px] tabular-nums">
+                    <a class="font-medium hover:underline" href="{{ route('billing.payment', $payment->id) }}" {{ wireNavigate() }}>{{ $payment->documentNumber() }}</a>
+                </div>
                 <div class="text-[13px]">{{ $payment->paid_at->isoFormat('D MMM YYYY') }}</div>
                 <div>
                     @if ($payment->team_id)
                         <a class="block truncate text-[13px] font-medium hover:underline" title="{{ $payment->client() }}"
-                            href="{{ route('settings.getodoo-client', $payment->team_id) }}" {{ wireNavigate() }}>{{ $payment->client() }}</a>
+                            href="{{ route('billing.client', $payment->team_id) }}" {{ wireNavigate() }}>{{ $payment->client() }}</a>
                     @else
                         <div class="truncate text-[13px] font-medium">{{ $payment->client() }}</div>
                     @endif

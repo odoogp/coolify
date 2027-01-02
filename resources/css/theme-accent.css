@@ -111,6 +111,8 @@ html[data-theme="crystal"] main .grid > :is(a, article).rounded-xl.shadow-sm {
     --ring-radius: 28px;
 }
 
+/* The ring is an ::after: the ::before of these boxes holds the blur of the glass
+   (app.css), and taking it on hover left the background sharp behind the text. */
 /* Project and dashboard cards keep their own radius and do not run the
    spinning outline. overflow:hidden on those tiles clips the ring, so the
    highlight blinks as it travels the corner. */
@@ -139,7 +141,7 @@ html[data-theme="crystal"] main .grid > :is(a, article).rounded-xl.shadow-sm {
     .box-boarding,
     .empty-state,
     .application-settings-section
-):not(.coolbox-loading):hover::before {
+):not(.coolbox-loading, .is-section-highlight):hover::after {
     content: "";
     position: absolute;
     inset: calc((var(--card-border-width, 0px) + 2px) * -1);
@@ -185,7 +187,7 @@ html[data-theme="crystal"] main .grid > :is(a, article).rounded-xl.shadow-sm {
         .box-boarding,
         .empty-state,
         .application-settings-section
-    ):hover::before {
+    ):hover::after {
         animation: none;
     }
 }

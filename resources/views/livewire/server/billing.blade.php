@@ -11,7 +11,7 @@
             </div>
             <div class="flex flex-wrap items-center gap-2">
                 @if (isInstanceOwner())
-                    <a href="{{ route('settings.getodoo-purchases') }}" {{ wireNavigate() }} class="button w-fit shrink-0 whitespace-nowrap">
+                    <a href="{{ route('billing.index') }}" {{ wireNavigate() }} class="button w-fit shrink-0 whitespace-nowrap">
                         <x-reicon name="calendar" class="size-3.5" />
                         {{ __('Billing center') }}
                     </a>
@@ -114,6 +114,9 @@
                                     </div>
                                     <div>
                                         <x-status-badge :status="$order->statusLabel()" :type="$order->statusType()" />
+                                        @if ($paidWith = $order->paidWith())
+                                            <p class="mt-1 truncate text-[12px] text-neutral-500 dark:text-fg-dim">{{ __('Paid with :method', ['method' => $paidWith]) }}</p>
+                                        @endif
                                     </div>
                                     <div class="flex flex-wrap justify-end gap-2">
                                         @if ($order->isPayable())
@@ -238,6 +241,9 @@
                                         </div>
                                         <div>
                                             <x-status-badge :status="$order->statusLabel()" :type="$order->statusType()" />
+                                            @if ($paidWith = $order->paidWith())
+                                                <p class="mt-1 truncate text-[12px] text-neutral-500 dark:text-fg-dim">{{ __('Paid with :method', ['method' => $paidWith]) }}</p>
+                                            @endif
                                         </div>
                                         <div class="flex justify-end gap-2">
                                             @if (! $server && in_array($order->status, ['awaiting_payment', 'failed'], true))

@@ -184,7 +184,7 @@ class GetOdooInvoices extends Component
                     $receipt->item(),
                     $receipt->kindLabel(),
                     number_format($receipt->amount(), 2, '.', ''),
-                    $receipt->order->statusLabel(),
+                    $receipt->statusLabel(),
                     (string) $receipt->order->activePayment()?->journal?->name,
                     (string) $receipt->order->activePayment()?->paid_at?->toDateString(),
                     (string) $receipt->order->activePayment()?->reference,
@@ -314,9 +314,11 @@ class GetOdooInvoices extends Component
      */
     private function total(Collection $receipts, string $status): float
     {
-        return round((float) $receipts
-            ->filter(fn (GetOdooReceipt $receipt): bool => $receipt->statusGroup() === $status)
-            ->sum(fn (GetOdooReceipt $receipt): float => $receipt->amount()), 2);
+        return round((float) $receipts->sum(fn (GetOdooReceipt $receipt): float => match (true) {
+            $status === 'paid' => $receipt->collected(),
+            $receipt->statusGroup() === $status => $receipt->residual(),
+            default => 0.0,
+        }), 2);
     }
 
     protected function allReceipts(): Collection

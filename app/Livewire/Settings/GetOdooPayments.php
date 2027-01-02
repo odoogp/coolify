@@ -4,22 +4,24 @@ namespace App\Livewire\Settings;
 
 use App\Models\GetOdooJournal;
 use App\Models\GetOdooPayment;
-use App\Models\GetOdooSequence;
-use App\Services\GetOdoo\RegisterGetOdooPayment;
-use DomainException;
+use App\Support\GetOdooReceipt;
+use App\Traits\RegistersGetOdooPayments;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
-use Illuminate\Validation\Rule;
+use Illuminate\Support\Collection;
 use Livewire\Component;
 
 /**
- * Owner-only list of the money received, by journal, and the journals themselves.
+ * Owner-only list of the money received, by journal.
  */
 class GetOdooPayments extends Component
 {
+    use RegistersGetOdooPayments;
+
     public const PER_PAGE = 25;
+
+    /** @var list<string> */
+    public array $selected = [];
 
     public string $search = '';
 
@@ -32,10 +34,6 @@ class GetOdooPayments extends Component
     public string $dateTo = '';
 
     public int $page = 1;
-
-    public string $journalName = '';
-
-    public string $journalType = 'bank';
 
     public function boot(): void
     {
@@ -64,50 +62,6 @@ class GetOdooPayments extends Component
         $this->page++;
     }
 
-    public function cancelPayment(int $paymentId, RegisterGetOdooPayment $register): void
-    {
-        try {
-            $register->cancel(GetOdooPayment::query()->findOrFail($paymentId));
-            $this->dispatch('success', __('The payment was cancelled and its invoices are pending again.'));
-        } catch (DomainException $exception) {
-            $this->dispatch('error', $exception->getMessage());
-        }
-    }
-
-    public function addJournal(): void
-    {
-        $this->journalName = trim($this->journalName);
-        $this->validate([
-            'journalName' => ['required', 'string', 'max:80', Rule::unique('get_odoo_journals', 'name')],
-            'journalType' => ['required', Rule::in(array_diff(GetOdooJournal::TYPES, ['gateway']))],
-        ], [], ['journalName' => __('Name'), 'journalType' => __('Type')]);
-
-        DB::transaction(function (): void {
-            $journal = GetOdooJournal::query()->create([
-                'code' => Str::limit(Str::slug($this->journalName), 30, '').'-'.Str::lower(Str::random(5)),
-                'name' => $this->journalName,
-                'type' => $this->journalType,
-            ]);
-
-            // Its own numbering from the first payment; the owner can change it in Sequences.
-            $prefix = Str::upper(Str::limit(Str::slug($this->journalName, ''), 4, '')) ?: 'D';
-            $prefix .= GetOdooSequence::query()->where('prefix', $prefix.'-')->exists() ? $journal->id.'-' : '-';
-            $journal->update(['sequence_id' => GetOdooSequence::query()->create(['name' => $journal->name, 'prefix' => $prefix])->id]);
-        });
-
-        $this->reset('journalName', 'journalType');
-        $this->dispatch('success', __('Journal created.'));
-    }
-
-    public function toggleJournal(int $journalId): void
-    {
-        $journal = GetOdooJournal::query()->findOrFail($journalId);
-
-        if (! $journal->isGateway()) {
-            $journal->update(['is_active' => ! $journal->is_active]);
-        }
-    }
-
     public function render(): View
     {
         $query = $this->filtered();
@@ -127,9 +81,14 @@ class GetOdooPayments extends Component
             'lastPage' => $lastPage,
             'received' => (float) (clone $query)->posted()->sum('amount'),
             'journals' => GetOdooJournal::query()->orderBy('id')->get(),
-            'journalTotals' => (clone $query)->posted()->selectRaw('journal_id, sum(amount) as total')->groupBy('journal_id')->pluck('total', 'journal_id'),
             'filterCount' => ($this->journalFilter !== '' ? 1 : 0) + ($this->typeFilter !== '' ? 1 : 0) + ($this->dateFrom !== '' || $this->dateTo !== '' ? 1 : 0),
+            ...$this->paymentFormData(),
         ]);
+    }
+
+    protected function allReceipts(): Collection
+    {
+        return GetOdooReceipt::all();
     }
 
     /**

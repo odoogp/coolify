@@ -13,10 +13,10 @@
         {{ $team->name }} | GetCloud
     </x-slot>
 
-    <x-settings.layout>
+    <x-billing.layout active="clients">
         <div class="application-settings-form flex w-full min-w-0 flex-col gap-6">
             <div>
-                <a href="{{ route('settings.getodoo-purchases') }}" {{ wireNavigate() }}
+                <a href="{{ route('billing.index') }}" {{ wireNavigate() }}
                     class="text-[13px] text-neutral-500 hover:underline dark:text-fg-dim">{{ __('Back to clients') }}</a>
                 <h1 class="mt-1 text-[24px]! leading-7! font-semibold! tracking-tight!">{{ $team->name }}</h1>
                 @if ($principal)
@@ -71,6 +71,9 @@
             </x-application.settings-section>
 
             <x-application.settings-section title="{{ __('Payments') }}" flush>
+                <x-slot:actions>
+                    <button type="button" class="button" wire:click="openCreditForm" wire:loading.attr="disabled" wire:target="openCreditForm">{{ __('Record payment') }}</button>
+                </x-slot:actions>
                 @if ($payments->isEmpty())
                     <x-empty size="sm" title="{{ __('No payments yet.') }}"
                         description="{{ __('Online payments appear here by themselves.') }}" icon-name="calendar" />
@@ -149,5 +152,5 @@
                 @endforeach
             </x-application.settings-section>
         </div>
-    </x-settings.layout>
+    </x-billing.layout>
 </div>

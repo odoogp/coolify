@@ -20,6 +20,7 @@ class GetOdooPaymentAllocation extends Model
         'amount',
         'period_from',
         'period_to',
+        'user_id',
     ];
 
     protected function casts(): array
@@ -39,6 +40,22 @@ class GetOdooPaymentAllocation extends Model
     public function invoice(): MorphTo
     {
         return $this->morphTo();
+    }
+
+    /** Applied by the gateway notice, not by the owner. */
+    public function isAutomatic(): bool
+    {
+        return $this->user_id === null && $this->payment->origin === GetOdooPayment::ORIGIN_ONLINE;
+    }
+
+    /** Key of the page of the invoice, or null when it was removed. */
+    public function invoiceKey(): ?string
+    {
+        return match (true) {
+            $this->invoice instanceof GetOdooPlanOrder => 'plan-'.$this->invoice->id,
+            $this->invoice instanceof GetOdooServerOrder => 'server-'.$this->invoice->id,
+            default => null,
+        };
     }
 
     public function invoiceNumber(): string

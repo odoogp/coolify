@@ -49,7 +49,7 @@ class GetOdooPurchases extends Component
 
     public bool $invoiceChargeNow = true;
 
-    /** clients | purchases | invoices | payments | sequences */
+    /** clients | purchases | invoices | payments | journals | sequences */
     #[Url(as: 'tab')]
     public string $activeTab = 'clients';
 
@@ -73,7 +73,7 @@ class GetOdooPurchases extends Component
             return;
         }
 
-        if (! in_array($this->activeTab, ['clients', 'purchases', 'invoices', 'payments', 'sequences'], true)) {
+        if (! in_array($this->activeTab, ['clients', 'purchases', 'invoices', 'payments', 'journals', 'sequences'], true)) {
             $this->activeTab = 'clients';
         }
 
@@ -84,7 +84,7 @@ class GetOdooPurchases extends Component
     {
         abort_unless(isInstanceOwner(), 403);
 
-        if (! in_array($tab, ['clients', 'purchases', 'invoices', 'payments', 'sequences'], true)) {
+        if (! in_array($tab, ['clients', 'purchases', 'invoices', 'payments', 'journals', 'sequences'], true)) {
             return;
         }
 

@@ -50,6 +50,12 @@ class GetOdooJournal extends BaseModel
         return self::labelFor($this->type);
     }
 
+    /** What a client may read: the gateway by its name, and only the type of the owner's own accounts. */
+    public function publicLabel(): string
+    {
+        return $this->isGateway() ? $this->name : $this->typeLabel();
+    }
+
     public static function labelFor(string $type): string
     {
         return match ($type) {
