@@ -6,5 +6,5 @@ return [
      * changed in each one is in GETCLOUD_CHANGELOG.md. scripts/upgrade-local.sh reads this line.
      * It is not constants.coolify.version, the Coolify base that compatibility checks compare.
      */
-    'version' => '1.1.0',
+    'version' => '1.1.1',
 ];

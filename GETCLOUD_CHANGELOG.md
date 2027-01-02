@@ -2,6 +2,11 @@
 
 Versiones según [SemVer](https://semver.org/lang/es/): MAYOR.MENOR.PARCHE. La más nueva va primero.
 
+## 1.1.1 (2027-01-02)
+
+### Corregido
+- La plantilla del recibo, en Facturación, abre de nuevo en lugar de mostrar un error 500.
+
 ## 1.1.0 (2027-01-02)
 
 ### Nuevo

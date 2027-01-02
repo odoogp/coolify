@@ -189,6 +189,8 @@ COPY --chown=www-data:www-data templates ./templates
 COPY --chown=www-data:www-data resources/views ./resources/views
 # GetCloud Resources: the monitor container program and the page GetCloud serves.
 COPY --chown=www-data:www-data resources/getcloud-monitor ./resources/getcloud-monitor
+# Original receipt template that the owner edits in Billing.
+COPY --chown=www-data:www-data resources/documents ./resources/documents
 COPY --chown=www-data:www-data scripts ./scripts
 # Terminal program that SecureRealtimeTerminalJob installs in the realtime container.
 COPY --chown=www-data:www-data docker/coolify-realtime/terminal-server.js docker/coolify-realtime/terminal-utils.js ./docker/coolify-realtime/
